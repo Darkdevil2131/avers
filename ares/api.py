@@ -32,6 +32,7 @@ class ProjectInput(BaseModel):
 class RunInput(BaseModel):
     question: str = Field(min_length=8, max_length=2000)
     external: bool = False
+    crossref: bool = False
     claim_id: str | None = Field(default=None, min_length=1, max_length=64)
 class SourceInput(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
@@ -167,6 +168,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
     @app.post("/projects/{project_id}/runs", status_code=201)
     def create_run(project_id: str, body: RunInput, tasks: BackgroundTasks,
                    user=Depends(limited), idempotency_key: str | None = Header(default=None, max_length=100)):
+        if body.crossref and not body.external:
+            raise HTTPException(422, "Crossref requires external literature collection")
         identifier = str(uuid4())
         with storage.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -179,7 +182,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             if existing:
                 old = require_run(db, project_id, existing["run_id"])
                 if (old["question"] != body.question or bool(old["external"]) != body.external
-                        or old["claim_id"] != body.claim_id):
+                        or bool(old["crossref"]) != body.crossref or old["claim_id"] != body.claim_id):
                     raise HTTPException(409, "Idempotency key belongs to another request")
                 return old
             if body.claim_id and not db.execute(
@@ -190,6 +193,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             if pending >= 20:
                 raise HTTPException(429, "Project research queue is full (20 active jobs); wait for completion or cancel a job", headers={"Retry-After": "10"})
             db.execute("INSERT INTO runs VALUES(?,?,?,?)", (identifier, project_id, body.question, now()))
+            if body.crossref:
+                db.execute("INSERT INTO run_crossref(run_id) VALUES(?)", (identifier,))
             if body.claim_id:
                 db.execute("INSERT INTO run_claims VALUES(?,?,?)", (identifier, project_id, body.claim_id))
             db.execute("INSERT INTO run_state(run_id,status,external,request_key,project_id) VALUES(?,?,?,?,?)",

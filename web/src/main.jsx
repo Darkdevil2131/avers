@@ -14,6 +14,8 @@ const STAGES = {
   collection_summary: 'Source collection recorded',
   reasoner_started: 'Preparing local reasoning', reasoner_completed: 'Local reasoning finished', planner_decision: 'Research strategy adjusted', queued: 'Research queued', plan: 'Research plan created',
   external_search_started: 'Searching Europe PMC',
+  abstract_search_started: 'Searching Crossref for licensed abstracts',
+  abstract_search_completed: 'Crossref search finished',
   spider_fetch: 'Fetching open-access document', document_ingested: 'Full text stored', document_rejected: 'Document unavailable or license rejected', memory_retrieval: 'Retrieving project evidence', extract: 'Extracting candidate findings', critic: 'Checking evidence limits', hypothesize: 'Proposing follow-up tests', external_search_completed: 'Metadata received', external_search_failed: 'Source unavailable',
   parallel_document_fetch: 'Fetching documents in parallel',
   research_branches_joined: 'Project and literature searches joined',
@@ -115,7 +117,7 @@ export function App() {
     try {
       const created = await api('/projects/' + project.id + '/runs', {
         method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ question, external, ...(selectedClaim ? {claim_id: selectedClaim.id} : {}) }),
+        body: JSON.stringify({ question, external, crossref: external, ...(selectedClaim ? {claim_id: selectedClaim.id} : {}) }),
       });
       setEvents([]); setReport(null); setRun({ ...created, question }); setTab('research');
       await refresh(project.id);
@@ -247,7 +249,7 @@ export function App() {
             <label htmlFor="question">What would you like to investigate?</label>
             <textarea id="question" value={question} onChange={event => setQuestion(event.target.value)} minLength={8} maxLength={2000} required placeholder="How does humidity affect the stability of protective coatings?" rows={2}/>
             {selectedClaim && <p>Assessing reviewed claim: {selectedClaim.statement} <button type="button" className="quiet" onClick={() => setSelectedClaim(null)}>Clear selection</button></p>}
-            <div className="question-actions"><label className="checkbox"><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)}/> Collect open-access literature</label><button className="primary" disabled={!project || busy || project.role === 'viewer'}>Start research <span>↗</span></button></div>
+            <div className="question-actions"><label className="checkbox"><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)}/> Search Europe PMC, NCBI PMC and Crossref with this question</label><button className="primary" disabled={!project || busy || project.role === 'viewer'}>Start research <span>↗</span></button></div>
           </form>
           <div className="results-grid">
             <section className="report-panel">
@@ -269,6 +271,7 @@ export function App() {
                 {report.retrieval && <p className="warning">Retrieval: {report.retrieval.mode} · {report.retrieval.dense_available ? 'Dense embeddings + keyword search' : report.retrieval.reason || 'No indexed passages'}</p>}
                 {report.collection && <section aria-label="Source collection"><h3>Source collection</h3>
                   <p>Status: {report.collection.status.replaceAll('_', ' ')} · {report.collection.metadata_records} metadata records · {report.collection.fulltext_stored} full texts stored</p>
+                  {report.collection.crossref && <p>Crossref abstracts · {report.collection.crossref.status.replaceAll('_', ' ')} · {report.collection.abstracts_stored} stored</p>}
                   <p>{report.collection.scope}</p>
                   {report.collection.bounded && <p className="warning">The collection limit was reached. This search is incomplete.</p>}
                   {report.collection.errors.map((item,i)=><div className="warning" key={i}>
@@ -290,11 +293,11 @@ export function App() {
                 {report.critique && <details><summary>Evidence critic decision</summary><p>{report.critique.reason}</p>{report.critique.missing_checks.map(x=><p key={x}>{x}</p>)}{report.critique.potential_disagreements.map((pair,i)=><DisagreementReview key={i} pair={pair}/>)}{report.critique.rejected_proposals?.map((r,i)=><p key={'rejected'+i}>Rejected model proposal: {r.check.reasons.join('; ')}</p>)}</details>}
                 {report.hypotheses?.map((h,i)=><article className="citation" key={'h'+i}><h3>Follow-up proposal · requires review</h3><p>{h.statement}</p>{!h.evidence_refs?.length && <blockquote>{h.basis_quote}</blockquote>}<p>{h.mechanism}</p><p>Falsification: {h.falsification}</p><ExperimentPlan plan={h.experiment_plan} evidence={h.evidence_refs}/><PriorArt screen={h.prior_art}/>{h.kind !== 'exposure_comparison_candidate' && <ProposalReview check={h.consistency_check}/>}<p>No experiment has been executed. Novelty has not been established.</p></article>)}
                 {report.citations.map(citation => <article className="citation" key={citation.label}>
-                  <div className="citation-heading"><span className="citation-label">{citation.label}</span><span>{citation.origin.endsWith('_metadata') ? 'Bibliographic metadata' : citation.origin.endsWith('_fulltext') ? 'Licensed full-text passage' : 'Source passage'}</span></div>
+                  <div className="citation-heading"><span className="citation-label">{citation.label}</span><span>{citation.origin.endsWith('_metadata') ? 'Bibliographic metadata' : citation.origin.endsWith('_fulltext') ? 'Licensed full-text passage' : citation.origin === 'crossref_abstract' ? 'Licensed publisher abstract via Crossref' : 'Source passage'}</span></div>
                   <h4>{citation.title}</h4>{citation.pdf_pages?.length > 0 && <p>PDF pages {citation.pdf_pages.map(item => item.page + (item.method === 'ocr' ? ' (OCR)' : '')).join(', ')}</p>}<blockquote>{citation.quote}</blockquote>
                   <div className="citation-meta"><a href={safeLink(citation.url)} target="_blank" rel="noreferrer">{citation.url}</a><span>Characters {citation.start_offset}–{citation.end_offset}</span></div>
                   {project.role === 'owner' && <div><button className="quiet" onClick={async()=>{try{await api('/projects/'+project.id+'/runs/'+run.id+'/feedback',{method:'POST',body:JSON.stringify({source_id:citation.source_id,relevant:true})});setError('Relevance feedback saved for future similar queries.')}catch(e){setError(e.message)}}}>Useful source</button><button className="quiet" onClick={async()=>{try{await api('/projects/'+project.id+'/runs/'+run.id+'/feedback',{method:'POST',body:JSON.stringify({source_id:citation.source_id,relevant:false})});setError('Relevance feedback saved for future similar queries.')}catch(e){setError(e.message)}}}>Not relevant</button></div>}
-                  <details><summary>Provenance</summary><p>{citation.license_status}</p><code>SHA-256 {citation.digest}</code><p>Stored {new Date(citation.retrieved_at).toLocaleString()}</p></details>
+                  <details><summary>Provenance</summary><p>{citation.license_status}</p>{citation.attribution?.length > 0 && <p>{citation.attribution.join(', ')}</p>}<code>SHA-256 {citation.digest}</code><p>Stored {new Date(citation.retrieved_at).toLocaleString()}</p></details>
                 </article>)}
                 <div className="limitations"><h4>Assessment limits</h4>{report.limitations.map(item => <p key={item}>{item}</p>)}</div>
               </> : <div className="empty-report"><span>⌕</span><h3>{running ? 'Following the research workflow' : 'A clear path back to every source'}</h3><p>{running ? 'Progress appears as the backend finishes each step.' : 'Add source text and start a question to build an evidence report with exact citations.'}</p></div>}

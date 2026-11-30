@@ -4,6 +4,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
+from .crossref import search_abstracts
 from .database import now
 from .evidence import reviewed_finding_contexts, snapshot_reviewed_claim
 from .collection import EvidenceCollector, evidence_signals, follow_up
@@ -38,7 +39,10 @@ class ResearchEngine:
             if claimed is None:
                 return False
             run = dict(db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone())
-            dbs.event(db, run_id, "plan", {"plan": plan(run["question"]), "attempt": claimed["attempts"],
+            crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
+            research_plan = plan(run["question"])
+            research_plan["budgets"]["crossref_searches"] = int(crossref)
+            dbs.event(db, run_id, "plan", {"plan": research_plan, "attempt": claimed["attempts"],
                                          "mode": "deterministic", "max_sources": 10})
         try:
             deadline=time.monotonic()+180
@@ -92,6 +96,10 @@ class ResearchEngine:
                                 for item in pdf_documents[source_id]
                                 if item["start"] < passage["end_offset"] and passage["start_offset"] < item["end"]
                             ]
+                        if passage.get("origin") == "crossref_abstract":
+                            row = db.execute("SELECT metadata FROM documents WHERE source_id=?", (passage["source_id"],)).fetchone()
+                            if row:
+                                citation["attribution"] = json.loads(row["metadata"]).get("authors", [])
                         citations.append(citation)
                 return citations, retrieval
 
@@ -118,14 +126,19 @@ class ResearchEngine:
 
                 # Only the remote lookup is delegated. The coordinator keeps the
                 # authenticated database context and owns all storage and events.
-                with ThreadPoolExecutor(max_workers=1) as discovery_pool:
+                if crossref:
+                    event("abstract_search_started", {"provider": "Crossref"})
+                with ThreadPoolExecutor(max_workers=2 if crossref else 1) as discovery_pool:
                     discovery = discovery_pool.submit(discover_primary)
+                    abstracts = discovery_pool.submit(search_abstracts, run["question"]) if crossref else None
                     started = perf_counter()
                     initial = retrieve_passages()
                     timing["project_evidence"] = (started, perf_counter())
                     collector.collect("primary_evidence", run["question"],
                                       "Collect primary literature for the question.", 2,
                                       discovery=discovery.result)
+                    if abstracts is not None:
+                        collector.collect_abstracts(abstracts.result)
                 remote_start, remote_end = timing["literature_discovery"]
                 local_start, local_end = timing["project_evidence"]
                 overlap = max(0, min(remote_end, local_end) - max(remote_start, local_start))
@@ -137,7 +150,8 @@ class ResearchEngine:
                 event("research_branches_joined", parallel_work)
                 if no_longer_owned():
                     return False
-                refresh = collection["fulltext_stored"] and not stopped()
+                new_evidence = collection["fulltext_stored"] or collection.get("abstracts_stored", 0)
+                refresh = new_evidence and not stopped()
                 citations, retrieval, findings, criticism = assess_passages(None if refresh else initial)
             else:
                 if no_longer_owned():
@@ -249,7 +263,7 @@ class ResearchEngine:
                 })
                 report = {
                     "run_id": run_id, "question": run["question"], "retrieval":retrieval, "collection": collection,
-                    "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":plan(run["question"]),
+                    "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,
                     "assessment": assessment, "calibrated": False,
                     "summary": summary,
                     "summary_status": "evidence coverage",
@@ -272,7 +286,7 @@ class ResearchEngine:
                     "revision": revision.lower() if re.fullmatch(r"[a-fA-F0-9]{40}", revision) else None,
                     "attempt": claimed["attempts"], "external_collection_requested": bool(claimed["external"]),
                     "planner_policy": "context-aware-follow-up-v2",
-                    "finding_selection": "study-diverse-v1",
+                    "finding_selection": "study-diverse-lexical-v2",
                     "parallel_work": parallel_work,
                 }
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
@@ -293,6 +307,9 @@ class ResearchEngine:
                           'Status: ' + collection['status'],
                           f"Metadata records: {collection['metadata_records']}; full texts stored: {collection['fulltext_stored']}; full texts attempted: {collection['fulltext_attempted']}",
                           collection['scope'], '']
+                if 'crossref' in collection:
+                    lines += [f"Crossref abstract search: {collection['crossref']['status']}; "
+                              f"{collection['abstracts_stored']} licensed abstracts stored.", '']
                 for error in collection['errors']:
                     identifier = f" {error['pmcid']}" if error.get('pmcid') else ''
                     lines += [f"- {error['stage']}{identifier}: {error['message']}"]
@@ -328,6 +345,10 @@ class ResearchEngine:
                     lines += [f"## [{citation['label']}] {citation['title']}", "",
                               citation["quote"], "", citation["url"],
                               f"Source SHA-256 {citation['digest']}", ""]
+                    if citation.get("origin") == "crossref_abstract":
+                        lines += ["Publisher abstract via Crossref · " + citation["license_status"],
+                                  ", ".join(citation.get("attribution", [])),
+                                  "Excerpt from normalized abstract text.", ""]
                     if citation.get("pdf_pages"):
                         pages = ", ".join(f"{item['page']} ({item['method']})" for item in citation["pdf_pages"])
                         lines += [f"PDF pages: {pages}", ""]

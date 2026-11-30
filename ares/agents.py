@@ -1,3 +1,4 @@
+import math
 import re
 from collections import Counter
 from .evidence import compare_reviewed_findings
@@ -18,7 +19,37 @@ def plan(question):
                          {'action':'check_context_and_counterevidence','reason':'Matching text alone cannot establish a scientific conclusion'}],
             'budgets':{'search_requests':2,'fulltext_documents':4,'citation_depth':1,'passages':8,'deadline_seconds':180},
             'planner':'explicit-policy-v1','general_reasoning_model':False}
-def extract(citations,question, *, diversify=False):
+def rank_lexical_findings(findings, question):
+    """Score eligible observation sentences using BM25 over this run's candidate sentences."""
+    eligible = []
+    frequencies = Counter()
+    query = terms(question)
+    for finding in findings:
+        statement = finding['statement']
+        # A neutral methods sentence can contain the requested measurements.
+        if not DIRECTION.search(statement) and not extract_exposure(statement, finding['start_offset']):
+            continue
+        words = [word.casefold() for word in WORDS.findall(statement) if word.casefold() not in STOP]
+        if words:
+            counts = Counter(words)
+            eligible.append((finding, counts, len(words)))
+            frequencies.update(counts.keys())
+    if not eligible:
+        return []
+    size = len(eligible)
+    average = sum(length for _, _, length in eligible) / size
+    ranked = []
+    for finding, counts, length in eligible:
+        score = 0.0
+        for term in sorted(query.intersection(counts)):
+            inverse_frequency = math.log1p((size - frequencies[term] + 0.5) / (frequencies[term] + 0.5))
+            normalizer = 1.2 * (0.25 + 0.75 * length / average)
+            score += inverse_frequency * counts[term] * 2.2 / (counts[term] + normalizer)
+        ranked.append(dict(finding, method='lexical-sentence-bm25-v1', selection_score=score))
+    return sorted(ranked, key=lambda finding: -finding['selection_score'])
+
+
+def extract(citations,question, *, diversify=False, rank_fallback=False):
     """Extract candidates verbatim; no generated claims or guessed study attributes."""
     findings=[];q=terms(question)
     seen=set()
@@ -52,7 +83,10 @@ def extract(citations,question, *, diversify=False):
             finding['method']='context-weighted-sentence-reranker-v2'
         findings.sort(key=lambda f:-f['selection_score'])
     except (ImportError,OSError,ValueError,RuntimeError):
-        findings=[f for f in findings if DIRECTION.search(f['statement'])]
+        if rank_fallback:
+            findings = rank_lexical_findings(findings, question)
+        else:
+            findings=[f for f in findings if DIRECTION.search(f['statement'])]
     # Keep a small review queue; scores measure relevance, never entailment/truth.
     if diversify:
         by_label = {citation['label']: citation for citation in citations}
@@ -68,7 +102,7 @@ def extract(citations,question, *, diversify=False):
     return selected
 
 def extract_for_report(citations, question):
-    return extract(citations, question, diversify=True)
+    return extract(citations, question, diversify=True, rank_fallback=True)
 
 
 def critique(findings,citations,reviewed_contexts=None):
