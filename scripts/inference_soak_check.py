@@ -36,7 +36,7 @@ def stop(process):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--users', type=int, default=3, choices=range(1, 11))
+    parser.add_argument('--users', type=int, default=3, choices=range(1, 31))
     parser.add_argument('--rounds', type=int, default=3, choices=range(1, 11))
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
@@ -158,6 +158,8 @@ def main():
                                             for c in report['citations'])
                                         job['assessment'] = report['assessment']
                                         rejected = report['critique'].get('rejected_proposals', [])
+                                        job['model_proposals_retained'] = sum(
+                                            p['kind'] == 'model_generated_candidate' for p in report['hypotheses'])
                                         job['rejected_candidates'] = len(rejected)
                                         job['rejected_candidate_details'] = [
                                             {'statement': item['candidate']['statement'],
@@ -180,6 +182,11 @@ def main():
                 for process in processes:
                     stop(process)
     result['elapsed_seconds'] = round(time.monotonic() - started, 2)
+    jobs = result['jobs']
+    elapsed = sorted(job['queue_to_report_seconds'] for job in jobs)
+    result['queue_p95_seconds'] = elapsed[(95 * len(elapsed) + 99) // 100 - 1] if elapsed else None
+    result['model_proposals_retained'] = sum(job.get('model_proposals_retained', 0) for job in jobs)
+    result['model_proposals_rejected'] = sum(job.get('rejected_candidates', 0) for job in jobs)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open('x', encoding='utf-8') as output:
         json.dump(result, output, indent=2)
