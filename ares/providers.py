@@ -161,7 +161,7 @@ class EuropePMC:
                 return result
             except Exception as fallback:
                 attempts = [primary_attempt, fulltext_failure('NCBI BioC', fallback)]
-                if attempts[-1]['reason'] in {'invalid_or_unreadable_content', 'not_found'}:
+                if attempts[-1]['reason'] in {'invalid_or_unreadable_content', 'not_found', 'identity_mismatch'}:
                     try:
                         result = self.pmc_record(pmcid)
                     except (OSError, http.client.HTTPException, ValueError, SyntaxError, DefusedXmlException, ProviderError) as archive_error:

@@ -303,7 +303,7 @@ class ResearchEngine:
                     "revision": revision.lower() if re.fullmatch(r"[a-fA-F0-9]{40}", revision) else None,
                     "attempt": claimed["attempts"], "external_collection_requested": bool(claimed["external"]),
                     "planner_policy": "answer-coverage-follow-up-v3",
-                    "finding_selection": "study-diverse-lexical-v3",
+                    "finding_selection": "study-diverse-lexical-v4",
                     "parallel_work": parallel_work,
                 }
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):

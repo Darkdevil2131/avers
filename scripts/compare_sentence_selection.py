@@ -14,7 +14,7 @@ ARCHIVE = 'https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz
 DIGEST = '11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be'
 
 
-def load_corpus():
+def load_corpus(split='dev'):
     cache = os.environ.get('ARES_SCIFACT_ARCHIVE')
     with (open(cache, 'rb') if cache else urllib.request.urlopen(ARCHIVE, timeout=45)) as response:
         raw = response.read(20_000_001)
@@ -26,7 +26,7 @@ def load_corpus():
             if not entry.isfile() or entry.size > 20_000_000:
                 raise ValueError('Unexpected dataset member.')
             return [json.loads(line) for line in tar.extractfile(entry) if line.strip()]
-        return records('claims_dev.jsonl'), {str(d['doc_id']): d for d in records('corpus.jsonl')}
+        return records('claims_' + split + '.jsonl'), {str(d['doc_id']): d for d in records('corpus.jsonl')}
 
 
 def previous_claims():
@@ -50,7 +50,7 @@ def main():
     claims, corpus = load_corpus()
     excluded = previous_claims()
     counts = {policy: dict(top=0, any_match=0, selected=0, matches=0, empty=0)
-              for policy in ('original', 'ranked', 'reported')}
+              for policy in ('original', 'ranked', 'reported', 'passage')}
     cases = []
     for claim in claims:
         if claim['id'] in excluded or not claim.get('evidence'):
@@ -65,7 +65,7 @@ def main():
         case = {'claim_id': claim['id']}
         for policy, total in counts.items():
             findings = extract(citations, claim['claim'], diversify=True, rank_fallback=policy != 'original',
-                               include_reported=policy == 'reported')
+                               include_reported=policy in {'reported', 'passage'}, weight_passages=policy == 'passage')
             if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
                 raise RuntimeError('This benchmark requires the model-free runtime.')
             hits = [any(f['statement'] in sent or sent in f['statement'] for sent in rationale[f['source_id']])

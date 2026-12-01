@@ -70,9 +70,10 @@ def verify_findings(bundle):
     original = report.get('findings', [])
     policy = (report.get('execution') or {}).get('finding_selection')
     rerun = extract(report['citations'], report['question'],
-                    diversify=policy in {'study-diverse-v1', 'study-diverse-lexical-v2', 'study-diverse-lexical-v3'},
-                    rank_fallback=policy in {'study-diverse-lexical-v2', 'study-diverse-lexical-v3'},
-                    include_reported=policy == 'study-diverse-lexical-v3')
+                    diversify=policy in {'study-diverse-v1', 'study-diverse-lexical-v2', 'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
+                    rank_fallback=policy in {'study-diverse-lexical-v2', 'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
+                    include_reported=policy in {'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
+                    weight_passages=policy == 'study-diverse-lexical-v4')
     fields = ('citation', 'source_id', 'statement', 'start_offset', 'end_offset', 'method')
     saved = [{key: item[key] for key in fields} for item in original]
     current = [{key: item[key] for key in fields} for item in rerun]

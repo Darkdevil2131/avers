@@ -26,7 +26,7 @@ PLANNED_RESULT = re.compile(r'\b(?:aim(?:s|ed)?|hypothesi[sz]e[d]?|will|would|co
 QUESTION_WORDS = set('what where which when how why does did can have has showed found observed reported measured results'.split())
 
 
-def rank_lexical_findings(findings, question, *, include_reported=False):
+def rank_lexical_findings(findings, question, *, include_reported=False, passage_order=None):
     """Score eligible observation sentences using BM25 over this run's candidate sentences."""
     eligible = []
     frequencies = Counter()
@@ -36,7 +36,9 @@ def rank_lexical_findings(findings, question, *, include_reported=False):
         # A neutral methods sentence can contain the requested measurements.
         if not DIRECTION.search(statement) and not extract_exposure(statement, finding['start_offset']):
             shared = (terms(statement) & query) - QUESTION_WORDS
-            if (not include_reported or len(shared) < 2 or not REPORTED_RESULT.search(statement)
+            descriptive = (passage_order is not None and len(shared) >= 3
+                           and len(shared) >= 0.4 * len(query - QUESTION_WORDS))
+            if (not include_reported or len(shared) < 2 or not (REPORTED_RESULT.search(statement) or descriptive)
                     or PLANNED_RESULT.search(statement) or statement.rstrip().endswith('?')):
                 continue
         words = [word.casefold() for word in WORDS.findall(statement) if word.casefold() not in STOP]
@@ -55,11 +57,17 @@ def rank_lexical_findings(findings, question, *, include_reported=False):
             inverse_frequency = math.log1p((size - frequencies[term] + 0.5) / (frequencies[term] + 0.5))
             normalizer = 1.2 * (0.25 + 0.75 * length / average)
             score += inverse_frequency * counts[term] * 2.2 / (counts[term] + normalizer)
-        ranked.append(dict(finding, method='lexical-sentence-bm25-v1', selection_score=score))
+        method = 'lexical-sentence-bm25-v1'
+        if passage_order is not None:
+            # The retriever ranked the complete passage. Preserve a bounded part of
+            # that signal when a short sentence shares words with several papers.
+            score *= 1.0 + 1.0 / (1 + passage_order[finding['citation']])
+            method = 'passage-weighted-lexical-v1'
+        ranked.append(dict(finding, method=method, selection_score=score))
     return sorted(ranked, key=lambda finding: -finding['selection_score'])
 
 
-def extract(citations,question, *, diversify=False, rank_fallback=False, include_reported=False):
+def extract(citations,question, *, diversify=False, rank_fallback=False, include_reported=False, weight_passages=False):
     """Extract candidates verbatim; no generated claims or guessed study attributes."""
     findings=[];q=terms(question)
     seen=set()
@@ -94,7 +102,9 @@ def extract(citations,question, *, diversify=False, rank_fallback=False, include
         findings.sort(key=lambda f:-f['selection_score'])
     except (ImportError,OSError,ValueError,RuntimeError):
         if rank_fallback:
-            findings = rank_lexical_findings(findings, question, include_reported=include_reported)
+            passage_order = {c['label']: i for i, c in enumerate(citations)} if weight_passages else None
+            findings = rank_lexical_findings(findings, question, include_reported=include_reported,
+                                             passage_order=passage_order)
         else:
             findings=[f for f in findings if DIRECTION.search(f['statement'])]
     # Keep a small review queue; scores measure relevance, never entailment/truth.
@@ -112,7 +122,7 @@ def extract(citations,question, *, diversify=False, rank_fallback=False, include
     return selected
 
 def extract_for_report(citations, question):
-    return extract(citations, question, diversify=True, rank_fallback=True, include_reported=True)
+    return extract(citations, question, diversify=True, rank_fallback=True, include_reported=True, weight_passages=True)
 
 
 def critique(findings,citations,reviewed_contexts=None):
