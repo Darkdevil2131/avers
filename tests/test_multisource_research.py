@@ -162,3 +162,6 @@ def test_explicit_condition_question_excludes_topical_excerpt_without_values(tmp
     assert comparison['required_stage'] == 'conditioning'
     assert comparison['status'] == 'single_source_candidate'
     assert comparison['observations'][0]['source_id'] == matched['id']
+    assert '25 °C and 60% RH' in report['summary']
+    assert 'conditioning' in report['summary']
+    assert report['summary'] in report['markdown']

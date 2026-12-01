@@ -158,7 +158,7 @@ class ResearchEngine:
                     return False
                 citations, retrieval, findings, criticism = assess_passages()
             if claimed["external"]:
-                before = evidence_signals(findings, citations, criticism)
+                before = evidence_signals(findings, citations, criticism, run["question"])
                 choice = follow_up(run["question"], before) if callable(getattr(self.provider, "fulltext", None)) else None
                 collection["adaptation"] = {"before": before}
                 if choice and not stopped():
@@ -179,7 +179,7 @@ class ResearchEngine:
                     collection["adaptation"]["decision"] = "follow_citations"
                 else:
                     collection["adaptation"]["decision"] = "budget_exhausted" if stopped() else "no_follow_up"
-                collection["adaptation"]["after"] = evidence_signals(findings, citations, criticism)
+                collection["adaptation"]["after"] = evidence_signals(findings, citations, criticism, run["question"])
                 if before["disagreement_routes"]["review_conflict"]:
                     collection["adaptation"]["review_required"] = True
                 collector.finish()
@@ -242,6 +242,23 @@ class ResearchEngine:
                 summary = "No extracted observation stated both requested conditions. Review the cited methods or add more evidence."
             else:
                 summary = "No substantive observation was extracted for this question."
+            if count and comparison["required_conditions"]:
+                by_span = {(f["source_id"], f["start_offset"]): f for f in findings}
+                readings = []
+                for obs in comparison["observations"]:
+                    values = by_span[(obs["source_id"], obs["start_offset"])]["reported_exposure"]
+                    temperature = values["temperature"]
+                    humidity = values["relative_humidity"]
+                    readings.append(f"[{obs['citation']}] {temperature['stage']}: "
+                                    f"{temperature['quote']} and {humidity['quote']}.")
+                summary = " ".join(readings) + (" Corroborating evidence is still needed." if count == 1 else "")
+            elif count > 1:
+                labels = {obs["citation"] for obs in comparison["observations"]}
+                pair = next((item for item in criticism['potential_disagreements']
+                             if {item['left'], item['right']} <= labels), None)
+                if pair:
+                    summary = (f"[{pair['left']}] and [{pair['right']}] report potentially opposing observations. "
+                               "Check the study conditions before interpreting the difference.")
             with dbs.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 # Lock and fence the final transaction against cancellation and lease recovery.
@@ -266,7 +283,7 @@ class ResearchEngine:
                     "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,
                     "assessment": assessment, "calibrated": False,
                     "summary": summary,
-                    "summary_status": "evidence coverage",
+                    "summary_status": "reported measurements" if count and comparison["required_conditions"] else "evidence coverage",
                     "evidence_comparison": comparison,
                     "citations": citations,
                     "limitations": [
@@ -285,8 +302,8 @@ class ResearchEngine:
                 report["execution"] = {
                     "revision": revision.lower() if re.fullmatch(r"[a-fA-F0-9]{40}", revision) else None,
                     "attempt": claimed["attempts"], "external_collection_requested": bool(claimed["external"]),
-                    "planner_policy": "context-aware-follow-up-v2",
-                    "finding_selection": "study-diverse-lexical-v2",
+                    "planner_policy": "answer-coverage-follow-up-v3",
+                    "finding_selection": "study-diverse-lexical-v3",
                     "parallel_work": parallel_work,
                 }
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):

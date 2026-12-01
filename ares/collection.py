@@ -4,12 +4,12 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 from .providers import ProviderError
-from .study_identifiers import study_identifier
+from .study_identifiers import compare_evidence, study_identifier
 
 MAX_SEARCHES = 2
 
 
-def evidence_signals(findings, citations, criticism):
+def evidence_signals(findings, citations, criticism, question=None):
     """Counts describe retrieval coverage, never study quality or independence."""
     by_label = {citation['label']: citation for citation in citations}
     studies = {
@@ -30,7 +30,13 @@ def evidence_signals(findings, citations, criticism):
             routes['context_mismatch'] += 1
         else:
             routes['unresolved'] += 1
+    coverage = {}
+    if question is not None:
+        comparison = compare_evidence(findings, citations, question)
+        coverage = {'answerable_source_groups': comparison['study_identifiers'],
+                    'required_conditions': comparison['required_conditions']}
     return {
+        **coverage,
         'candidate_findings': len(findings),
         'candidate_study_ids': len(studies),
         'potential_disagreements': len(pairs),
@@ -62,9 +68,12 @@ def follow_up(question, signals):
     if routes['context_mismatch']:
         return ('compare_study_conditions', base + ' AND ("test conditions" OR protocol OR "study design")',
                 'Opposing findings differ in reviewed context or explicitly reported conditions. Search for methods and comparable evidence.')
-    if signals['candidate_study_ids'] < 2:
+    if signals.get('required_conditions') and not signals['answerable_source_groups']:
+        return ('find_reported_conditions', base + ' AND (methods OR protocol OR conditioning)',
+                'Retrieved findings do not state the requested measurements at the requested stage.')
+    if signals.get('answerable_source_groups', signals['candidate_study_ids']) < 2:
         return ('broaden_search', ' OR '.join(f'"{word}"' for word in tokens),
-                'The first retrieval found candidates from fewer than two study identifiers.')
+                'Fewer than two distinct source groups supplied a usable observation.')
     return None
 
 

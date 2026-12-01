@@ -19,7 +19,14 @@ def plan(question):
                          {'action':'check_context_and_counterevidence','reason':'Matching text alone cannot establish a scientific conclusion'}],
             'budgets':{'search_requests':2,'fulltext_documents':4,'citation_depth':1,'passages':8,'deadline_seconds':180},
             'planner':'explicit-policy-v1','general_reasoning_model':False}
-def rank_lexical_findings(findings, question):
+REPORTED_RESULT = re.compile(
+    r'\b(?:found|observed|demonstrated|showed|revealed|reported|predicted|identified|'
+    r'detected|measured|confirmed|accounted for|corresponded to|was higher|was lower)\b', re.I)
+PLANNED_RESULT = re.compile(r'\b(?:aim(?:s|ed)?|hypothesi[sz]e[d]?|will|would|could|propos(?:e|ed)|whether)\b', re.I)
+QUESTION_WORDS = set('what where which when how why does did can have has showed found observed reported measured results'.split())
+
+
+def rank_lexical_findings(findings, question, *, include_reported=False):
     """Score eligible observation sentences using BM25 over this run's candidate sentences."""
     eligible = []
     frequencies = Counter()
@@ -28,7 +35,10 @@ def rank_lexical_findings(findings, question):
         statement = finding['statement']
         # A neutral methods sentence can contain the requested measurements.
         if not DIRECTION.search(statement) and not extract_exposure(statement, finding['start_offset']):
-            continue
+            shared = (terms(statement) & query) - QUESTION_WORDS
+            if (not include_reported or len(shared) < 2 or not REPORTED_RESULT.search(statement)
+                    or PLANNED_RESULT.search(statement) or statement.rstrip().endswith('?')):
+                continue
         words = [word.casefold() for word in WORDS.findall(statement) if word.casefold() not in STOP]
         if words:
             counts = Counter(words)
@@ -49,7 +59,7 @@ def rank_lexical_findings(findings, question):
     return sorted(ranked, key=lambda finding: -finding['selection_score'])
 
 
-def extract(citations,question, *, diversify=False, rank_fallback=False):
+def extract(citations,question, *, diversify=False, rank_fallback=False, include_reported=False):
     """Extract candidates verbatim; no generated claims or guessed study attributes."""
     findings=[];q=terms(question)
     seen=set()
@@ -84,7 +94,7 @@ def extract(citations,question, *, diversify=False, rank_fallback=False):
         findings.sort(key=lambda f:-f['selection_score'])
     except (ImportError,OSError,ValueError,RuntimeError):
         if rank_fallback:
-            findings = rank_lexical_findings(findings, question)
+            findings = rank_lexical_findings(findings, question, include_reported=include_reported)
         else:
             findings=[f for f in findings if DIRECTION.search(f['statement'])]
     # Keep a small review queue; scores measure relevance, never entailment/truth.
@@ -102,7 +112,7 @@ def extract(citations,question, *, diversify=False, rank_fallback=False):
     return selected
 
 def extract_for_report(citations, question):
-    return extract(citations, question, diversify=True, rank_fallback=True)
+    return extract(citations, question, diversify=True, rank_fallback=True, include_reported=True)
 
 
 def critique(findings,citations,reviewed_contexts=None):

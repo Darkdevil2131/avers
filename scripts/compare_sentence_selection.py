@@ -15,7 +15,8 @@ DIGEST = '11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be'
 
 
 def load_corpus():
-    with urllib.request.urlopen(ARCHIVE, timeout=45) as response:
+    cache = os.environ.get('ARES_SCIFACT_ARCHIVE')
+    with (open(cache, 'rb') if cache else urllib.request.urlopen(ARCHIVE, timeout=45)) as response:
         raw = response.read(20_000_001)
     if hashlib.sha256(raw).hexdigest() != DIGEST:
         raise ValueError('SciFact archive differs from the pinned release.')
@@ -49,7 +50,7 @@ def main():
     claims, corpus = load_corpus()
     excluded = previous_claims()
     counts = {policy: dict(top=0, any_match=0, selected=0, matches=0, empty=0)
-              for policy in ('original', 'ranked')}
+              for policy in ('original', 'ranked', 'reported')}
     cases = []
     for claim in claims:
         if claim['id'] in excluded or not claim.get('evidence'):
@@ -63,7 +64,8 @@ def main():
             rationale[doc_id] = {sentences[i] for g in groups for i in g['sentences']}
         case = {'claim_id': claim['id']}
         for policy, total in counts.items():
-            findings = extract(citations, claim['claim'], diversify=True, rank_fallback=policy == 'ranked')
+            findings = extract(citations, claim['claim'], diversify=True, rank_fallback=policy != 'original',
+                               include_reported=policy == 'reported')
             if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
                 raise RuntimeError('This benchmark requires the model-free runtime.')
             hits = [any(f['statement'] in sent or sent in f['statement'] for sent in rationale[f['source_id']])
@@ -80,7 +82,7 @@ def main():
     print(json.dumps({'scope': 'Given gold abstracts; model-free sentence selection; public development data.',
                       'archive_sha256': DIGEST, 'cases': cases, 'counts': counts}, sort_keys=True))
     rows = [f"Compared {len(cases)} annotated claims outside the previously recorded claim IDs. "
-            "Both policies received the same annotated abstracts. This measures sentence selection only.",
+            "All policies received the same annotated abstracts. This measures sentence selection only.",
             "", "| Policy | Top match | Any match | Matching / selected | Empty |",
             "| --- | ---: | ---: | ---: | ---: |"]
     for policy, c in counts.items():

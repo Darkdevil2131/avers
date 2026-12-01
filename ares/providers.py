@@ -1,7 +1,9 @@
+import gzip
+import http.client
 import json
 import copy
 import re
-from .documents import DocumentIdentityError, DocumentLimitError, UnsupportedLicense, parse_jats,parse_bioc
+from .documents import DocumentIdentityError, DocumentLimitError, UnsupportedLicense, parse_jats,parse_bioc,parse_pmc_record
 import threading
 import time
 import urllib.error
@@ -59,6 +61,7 @@ class EuropePMC:
     concurrent_fulltext = True
     def __init__(self):
         self.lock = threading.Lock()
+        self.oai_lock = threading.Lock()
         self.pacing_lock = threading.Lock()
         self.last_request = {'europe': 0.0, 'ncbi': 0.0}
         self.cache = {}
@@ -92,7 +95,7 @@ class EuropePMC:
                 return (records, {'provider': 'Europe PMC', 'fallback_used': False}) if with_provenance else records
             self.pace_request('europe')
             params = urllib.parse.urlencode({"query": query, "format": "json",
-                                              "pageSize": min(limit, 10), "resultType": "core"})
+                                              "pageSize": min(limit, 10), "resultType": "lite"})
             request = urllib.request.Request(ENDPOINT + "?" + params, headers={"User-Agent": "ARES/0.2"})
             try:
                 with self.opener.open(request, timeout=15) as response:
@@ -102,7 +105,9 @@ class EuropePMC:
                 records = json.loads(raw)["resultList"]["result"]
                 if not isinstance(records, list) or any(not isinstance(r, dict) for r in records):
                     raise ValueError("Invalid search result structure")
-            except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError, ProviderError) as exc:
+            except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, ProviderError) as exc:
+                if require_titles and isinstance(exc, (OSError, http.client.HTTPException)):
+                    return self.ncbi_titles(query, limit)
                 if require_titles:
                     raise ProviderError('Europe PMC title search is unavailable') from exc
                 records = self.ncbi_search(query,limit)
@@ -156,7 +161,56 @@ class EuropePMC:
                 return result
             except Exception as fallback:
                 attempts = [primary_attempt, fulltext_failure('NCBI BioC', fallback)]
-                raise ProviderError('Full text could not be collected from either provider.', attempts=attempts) from fallback
+                if attempts[-1]['reason'] in {'invalid_or_unreadable_content', 'not_found'}:
+                    try:
+                        result = self.pmc_record(pmcid)
+                    except (OSError, http.client.HTTPException, ValueError, SyntaxError, DefusedXmlException, ProviderError) as archive_error:
+                        attempts.append(fulltext_failure('NCBI PMC OAI', archive_error))
+                    else:
+                        result['document']['fulltext_attempts'] = attempts + [{'provider': 'NCBI PMC OAI', 'reason': 'collected'}]
+                        return result
+                raise ProviderError('Full text could not be collected from the available providers.', attempts=attempts) from fallback
+
+    def pmc_record(self, pmcid):
+        params = urllib.parse.urlencode({'verb': 'GetRecord', 'metadataPrefix': 'pmc',
+                                         'identifier': 'oai:pubmedcentral.nih.gov:' + pmcid[3:]})
+        request = urllib.request.Request('https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?' + params,
+                                         headers={'User-Agent': 'ARES/0.5', 'Accept-Encoding': 'gzip'})
+        with self.oai_lock:
+            self.pace_request('ncbi')
+            with self.opener.open(request, timeout=12) as response:
+                if response.headers.get('Content-Encoding', '').casefold() == 'gzip':
+                    with gzip.GzipFile(fileobj=response) as stream:
+                        raw = stream.read(4_000_001)
+                else:
+                    raw = response.read(4_000_001)
+        return parse_pmc_record(raw, pmcid)
+
+    def ncbi_titles(self, query, limit):
+        records = self.ncbi_search(query, limit)
+        if not records:
+            return []
+        ids = [r['pmcid'][3:] for r in records]
+        params = urllib.parse.urlencode({'db': 'pmc', 'id': ','.join(ids), 'retmode': 'json'})
+        request = urllib.request.Request('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?' + params,
+                                         headers={'User-Agent': 'ARES/0.5'})
+        try:
+            self.pace_request('ncbi')
+            with self.opener.open(request, timeout=10) as response:
+                raw = response.read(1_000_001)
+            if len(raw) > 1_000_000:
+                raise ValueError('Title response too large')
+            items = json.loads(raw)['result']
+            titles = []
+            for record, uid in zip(records, ids):
+                item = items[uid]
+                title = item['title']
+                if str(item['uid']) != uid or not isinstance(title, str) or not title.strip():
+                    raise ValueError('Missing or mismatched title')
+                titles.append(dict(record, title=title.strip(), text=title.strip(), origin='ncbi_summary_metadata'))
+            return titles
+        except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError) as exc:
+            raise ProviderError('Literature title search is unavailable') from exc
 
     def ncbi_search(self,query,limit):
         self.pace_request('ncbi')
