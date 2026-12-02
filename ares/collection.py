@@ -30,6 +30,11 @@ def evidence_signals(findings, citations, criticism, question=None):
             routes['context_mismatch'] += 1
         else:
             routes['unresolved'] += 1
+    for note in criticism.get('comparison_notes', []):
+        if note['reason'] == 'review-conflict':
+            routes['review_conflict'] += 1
+        elif note['reason'] in {'context-mismatched', 'exposure_levels_differ'}:
+            routes['context_mismatch'] += 1
     coverage = {}
     if question is not None:
         comparison = compare_evidence(findings, citations, question)

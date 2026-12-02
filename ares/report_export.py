@@ -33,6 +33,8 @@ def export_markdown(saved, payload, changed, review_links_changed=False):
     if reasoner.get('retry'):
         lines += ['One model correction attempt followed a potential opposition; the result remains scientifically unvalidated.']
     lines += ['- '+x for x in reasoner.get('critic_warnings',[])]
+    for note in (payload.get('critique') or {}).get('comparison_notes', []):
+        lines += [f"Evidence comparison [{note['left']}] / [{note['right']}]: " + note['reason'].replace('_', ' ')]
     for pair in (payload.get('critique') or {}).get('potential_disagreements',[]):
         lines += ['', '### Potential evidence disagreement — requires review',
                   f"[{pair['left']}] / [{pair['right']}]: {pair['reason']}"]

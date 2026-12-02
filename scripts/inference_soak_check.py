@@ -1,6 +1,6 @@
 """Exercise repeated local-model jobs through an isolated API and worker.
 
-This uses a temporary SQLite database and synthetic sources. It starts no remote
+This uses a temporary SQLite database with synthetic or pinned QASPER sources. It starts no remote
 services and does not establish scientific validity or production capacity.
 """
 
@@ -37,6 +37,7 @@ def stop(process):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', choices=['investigate', 'evidence_only'], default='investigate')
+    parser.add_argument('--corpus', choices=['synthetic', 'qasper'], default='synthetic')
     parser.add_argument('--users', type=int, default=3, choices=range(1, 31))
     parser.add_argument('--rounds', type=int, default=3, choices=range(1, 11))
     parser.add_argument('--output', required=True, type=Path)
@@ -59,9 +60,15 @@ def main():
               'jobs': [], 'health_checks': 0, 'health_max_ms': 0,
               'errors': [], 'all_jobs_completed': False, 'all_inferences_completed': False,
               'scope': 'Synthetic data, localhost HTTP, one worker and disposable SQLite.',
-              'limits': ['No scientific validity assessment.',
+              'limits': ['Paragraph overlap measures retrieval relevance only. No expert scientific assessment.',
                          'No production host, PostgreSQL, or always-on cost verification.',
-                         'Memory usage is not measured by this test.']}
+                         'Reported peak RSS covers one model subprocess on Linux, excluding the API, database and other workers.']}
+    cases = None
+    if args.corpus == 'qasper':
+        from qasper_workload import read_papers, select_cases, SHA256
+        cases = select_cases(read_papers(), args.users)
+        result.update(corpus='QASPER test v0.3', corpus_sha256=SHA256,
+                      scope='One real NLP paper and one reader question per user, offline after preparation, one worker and SQLite.')
     started = time.monotonic()
     processes = []
     with tempfile.TemporaryDirectory(prefix='ares-soak-') as folder:
@@ -107,16 +114,22 @@ def main():
                 projects = []
                 for i in range(args.users):
                     with client(i) as session:
-                        response = session.post('/projects', json={'name': f'Synthetic test user {i}'})
+                        response = session.post('/projects', json={'name': f'Isolated workload user {i}'})
                         response.raise_for_status()
                         project_id = response.json()['id']
-                        text = (f'Synthetic test source for user {i}. Coating adhesion decreased after exposure '
-                                'to high humidity. Water uptake was measured before the adhesion test.')
-                        response = session.post(f'/projects/{project_id}/sources', json={
-                            'url': f'https://example.org/synthetic-soak-{i}', 'title': 'Synthetic coating fixture',
-                            'text': text, 'license_status': 'synthetic test content'})
+                        if cases:
+                            source = cases[i]['source']
+                            question = cases[i]['question']
+                        else:
+                            text = (f'Synthetic test source for user {i}. Coating adhesion decreased after exposure '
+                                    'to high humidity. Water uptake was measured before the adhesion test.')
+                            source = {'url': f'https://example.org/synthetic-soak-{i}', 'title': 'Synthetic coating fixture',
+                                      'text': text, 'license_status': 'synthetic test content'}
+                            question = 'How might humidity affect coating adhesion?'
+                        response = session.post(f'/projects/{project_id}/sources', json=source)
                         response.raise_for_status()
-                        projects.append({'id': project_id, 'source': response.json()['id'], 'text': text})
+                        projects.append({'id': project_id, 'source': response.json()['id'],
+                                         'text': source['text'], 'question': question})
                 worker = spawn([sys.executable, '-m', 'ares.cli', 'worker'], worker_env)
                 with httpx.Client(base_url=base_url, timeout=5, trust_env=False) as health:
                     for round_number in range(args.rounds):
@@ -124,7 +137,7 @@ def main():
                             with client(index) as session:
                                 begin = time.monotonic()
                                 response = session.post(f"/projects/{projects[index]['id']}/runs", json={
-                                    'question': 'How might humidity affect coating adhesion?', 'external': False, 'mode': args.mode})
+                                    'question': projects[index]['question'], 'external': False, 'mode': args.mode})
                                 response.raise_for_status()
                                 return {'id': response.json()['id'], 'started': begin,
                                         'submission_ms': round((time.monotonic() - begin) * 1000, 2)}
@@ -156,6 +169,12 @@ def main():
                                         report = response.json()
                                         job['reasoner_status'] = report['reasoner']['status']
                                         job['reasoner_reason'] = report['reasoner'].get('reason')
+                                        reasoner = report['reasoner']
+                                        attempts = [a for a in (reasoner.get('initial_attempt'), reasoner) if a]
+                                        job['model_attempts'] = [
+                                            {key: attempt[key] for key in ('status','model_sha256','peak_process_rss_kib','generation_seconds') if key in attempt}
+                                            for attempt in attempts if args.mode == 'investigate'
+                                        ]
                                         job['retrieval_mode'] = report['retrieval']['mode']
                                         job['reranked'] = report['retrieval'].get('reranked', False)
                                         job['citation_count'] = len(report['citations'])
@@ -163,6 +182,14 @@ def main():
                                             c['source_id'] == projects[i]['source'] and
                                             c['quote'] == projects[i]['text'][c['start_offset']:c['end_offset']]
                                             for c in report['citations'])
+                                        if cases:
+                                            job['paper_id'] = cases[i]['paper_id']
+                                            job['question_id'] = cases[i]['question_id']
+                                            job['model_generation_verified'] = (
+                                                args.mode == 'investigate' and all(a.get('model_sha256') == model_hash for a in attempts))
+                                            job['annotated_paragraph_selected'] = any(
+                                                finding['statement'] in paragraph
+                                                for finding in report['findings'] for paragraph in cases[i]['gold'])
                                         job['assessment'] = report['assessment']
                                         rejected = report['critique'].get('rejected_proposals', [])
                                         job['model_proposals_retained'] = sum(
@@ -186,6 +213,15 @@ def main():
                     job.get('reasoner_status') == expected for job in result['jobs'])
                 result['all_inferences_completed'] = (
                     result['requested_mode_completed'] if args.mode == 'investigate' else None)
+                if cases:
+                    result['jobs_matching_annotated_paragraph'] = sum(
+                        job.get('annotated_paragraph_selected', False) for job in result['jobs'])
+                    result['quality_denominator'] = args.users * args.rounds
+                    result['jobs_with_verified_generation'] = sum(
+                        job.get('model_generation_verified', False) for job in result['jobs'])
+                    if args.mode == 'investigate':
+                        result['publication_workload_completed'] = (
+                            result['all_jobs_completed'] and result['jobs_with_verified_generation'] == args.users * args.rounds)
             except Exception as exc:
                 result['errors'].append({'type': type(exc).__name__, 'message': str(exc)[:300]})
             finally:
@@ -197,12 +233,17 @@ def main():
     result['queue_p95_seconds'] = elapsed[(95 * len(elapsed) + 99) // 100 - 1] if elapsed else None
     result['model_proposals_retained'] = sum(job.get('model_proposals_retained', 0) for job in jobs)
     result['model_proposals_rejected'] = sum(job.get('rejected_candidates', 0) for job in jobs)
+    rss = [a['peak_process_rss_kib'] for job in jobs for a in job.get('model_attempts', []) if 'peak_process_rss_kib' in a]
+    result['max_model_process_rss_kib'] = max(rss, default=None)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open('x', encoding='utf-8') as output:
         json.dump(result, output, indent=2)
         output.write('\n')
     print(json.dumps(result, indent=2), flush=True)
-    if not result.get('requested_mode_completed'):
+    # Published-paper workload checks real generation and exact citations. Output rejections
+    # and paragraph selection remain explicit quality outcomes, independent of job completion.
+    gate = 'publication_workload_completed' if cases and args.mode == 'investigate' else 'requested_mode_completed'
+    if not result.get(gate):
         raise SystemExit(1)
 
 

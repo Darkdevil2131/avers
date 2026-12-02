@@ -63,17 +63,22 @@ def replay_markdown(bundle):
 def verify_findings(bundle):
     """Rerun extraction over archived passages using the current local models."""
     replay_markdown(bundle)
+    from . import rationale_ranker
     from .agents import extract
     from .retrieval import DENSE, RERANKER_MODEL
 
     report = bundle['report']
     original = report.get('findings', [])
     policy = (report.get('execution') or {}).get('finding_selection')
-    rerun = extract(report['citations'], report['question'],
-                    diversify=policy in {'study-diverse-v1', 'study-diverse-lexical-v2', 'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
-                    rank_fallback=policy in {'study-diverse-lexical-v2', 'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
-                    include_reported=policy in {'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
-                    weight_passages=policy == 'study-diverse-lexical-v4')
+    learned = policy == rationale_ranker.POLICY
+    if learned:
+        rerun = rationale_ranker.extract(report['citations'], report['question'])
+    else:
+        rerun = extract(report['citations'], report['question'],
+                        diversify=policy in {'study-diverse-v1', 'study-diverse-lexical-v2', 'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
+                        rank_fallback=policy in {'study-diverse-lexical-v2', 'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
+                        include_reported=policy in {'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
+                        weight_passages=policy == 'study-diverse-lexical-v4')
     fields = ('citation', 'source_id', 'statement', 'start_offset', 'end_offset', 'method')
     saved = [{key: item[key] for key in fields} for item in original]
     current = [{key: item[key] for key in fields} for item in rerun]
@@ -84,7 +89,11 @@ def verify_findings(bundle):
     ) else None
     identity_verified = bool(recorded_hash and current_hash and recorded_hash == current_hash
                              and recorded_model.get('model') == RERANKER_MODEL)
-    identity_mismatch = bool(recorded_hash and not identity_verified)
+    if learned:
+        recorded_hash = report['execution'].get('selector_sha256')
+        current_hash = rationale_ranker.load_model()[1]
+        identity_verified = current_hash == recorded_hash
+    identity_mismatch = (learned or bool(recorded_hash)) and not identity_verified
     return {
         'match': saved == current and not identity_mismatch,
         'saved_count': len(saved),

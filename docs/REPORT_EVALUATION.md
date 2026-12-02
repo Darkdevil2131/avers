@@ -32,3 +32,32 @@ The evidence report workflow ran on 50 additional publicly annotated claims and 
 ```sh
 ARES_LEXICAL_ONLY=1 PYTHONPATH=. python scripts/evaluate_research_reports.py --split train --exclude-previous-cohorts --output /tmp/ares-study-disjoint.json
 ```
+
+## Experimental supervised rationale ranking
+
+The default worker retains `study-diverse-lexical-v4` from commit `e56dc987`. To enable the candidate on an isolated worker or inline API, set `ARES_FINDING_SELECTOR=scifact-linear-v1` and restart it. To roll back, remove the setting and restart. Each new report records its selection policy and the candidate model's SHA-256. Historical replay uses the policy recorded in the archive and checks the model digest. The candidate uses local scalar weights and ranks exact source sentences using query coverage, title and passage relevance, position, and indicators of reported findings. The scores do not measure scientific truth.
+
+The candidate was trained from 91 separate SciFact training claims, 59 of which supplied both a retrieved positive and a negative example. The fitted model used 1,957 pairwise examples. Its held-out cohort contained 50 additional annotated claims with disjoint annotated studies and eight unannotated controls. The training corpus and 1,000-abstract test corpus share no paper IDs or identical abstract texts. Each tagged claim was submitted to the API and queued worker, with no gold labels supplied to the application. The baseline selectors saw the exact same retrieved passages. This corpus deliberately includes the gold papers. It does not measure unrestricted discovery.
+
+| Outcome on the same 50 annotated cases | First eligible sentences in passage order | Existing worker selector | Experimental selector | Proposed target |
+| --- | ---: | ---: | ---: | ---: |
+| First finding matches a rationale | 3 | 16 | 23 | At least 43 |
+| Any of up to three findings matches | 22 | 18 | 24 | At least 45 |
+
+The retriever found an annotated paper in 46/50 cases for all three selectors. All 58 reports abstained from a scientific verdict. All 638 checked citation and finding spans matched the original texts. Eight unannotated controls cannot establish calibrated abstention. The selector remains experimental. This evaluation does not establish contradiction F1, expert acceptance or inference capacity.
+
+[Case-level results](rationale-ranker-holdout-v1.json). [SciFact](https://aclanthology.org/2020.emnlp-main.609/) was published by Wadden and colleagues. The pinned dataset provides claims and evidence annotations under CC BY 4.0 and S2ORC abstracts under ODC-By 1.0. The repository distributes derived numerical weights and evaluation identifiers. [SciFact license](https://github.com/allenai/scifact/blob/master/LICENSE.md).
+
+Run from the repository root with application dependencies installed. Output must be a new file. Training writes a candidate artifact to the requested destination. Evaluation reads the version bundled with the application. Optionally set `ARES_SCIFACT_ARCHIVE` to the pinned archive for offline operation.
+
+```sh
+OPENBLAS_NUM_THREADS=1 PYTHONPATH=. python scripts/benchmark_rationale_ranker.py train --output /tmp/ares-rationale-weights.json
+cmp /tmp/ares-rationale-weights.json ares/rationale_weights_v1.json
+PYTHONPATH=. python scripts/benchmark_rationale_ranker.py evaluate --output /tmp/ares-rationale-evaluation.json
+```
+
+### Published-paper inference workload
+
+The public runner also supports `scripts/inference_soak_check.py --corpus qasper --users 30 --rounds 1 --output /tmp/qasper.json` with the pinned local model. The corpus is the SHA-256-verified QASPER v0.3 test archive. The first eligible reader question for each of 30 distinct NLP papers is submitted as written. Each project contains only its own complete extracted paper within the application's source-size limit. Answer annotations stay with the evaluator. The selection includes only questions with at least one available annotated text paragraph. The output separately records report completion, pinned inference-process returns, rejected proposals, citation integrity, and whether a selected sentence occurred in an annotated paragraph. This is paper-conditioned question answering with SQLite and one worker. It does not test live discovery, scientific correctness of a generated hypothesis, or deployed capacity. Questions and papers come from Dasigi et al. (2021), [QASPER](https://huggingface.co/datasets/allenai/qasper), CC BY 4.0 dataset.
+
+The optional evidence critic `ARES_EVIDENCE_CRITIC=outcome-clauses-v1` compares simple English clauses with explicitly named outcomes. It handles leading or trailing exposure clauses, opposing exposure changes, changed outcomes, and ambiguous negation. Different reviewed conditions and conflicting reviewer records are routed to context review. Both Markdown/PDF and the workspace disclose these notes. The default is `lexical-v1`. Remove the setting and restart to roll back. This is a bounded review rule. Performance on expert-labeled contradictions and the proposed macro-F1 gate remain unmeasured.

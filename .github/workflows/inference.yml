@@ -6,6 +6,7 @@ on:
       - 'ares/local_reasoner.py'
       - 'requirements-reasoner.txt'
       - 'scripts/inference_soak_check.py'
+      - 'scripts/qasper_workload.py'
       - 'scripts/prepare_reasoner.py'
       - '.github/workflows/inference.yml'
 permissions:
@@ -14,6 +15,10 @@ jobs:
   queued-inference:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        corpus: [synthetic, qasper]
     timeout-minutes: 45
     env:
       HF_HUB_DISABLE_TELEMETRY: '1'
@@ -33,4 +38,5 @@ jobs:
         env:
           ARES_REASONER_MODEL: state/reasoner/qwen2.5-1.5b-instruct-q4_k_m.gguf
           HF_HUB_OFFLINE: '1'
-        run: PYTHONPATH=. python scripts/inference_soak_check.py --users 30 --rounds 1 --output /tmp/inference.json
+          ARES_FINDING_SELECTOR: ${{ matrix.corpus == 'qasper' && 'scifact-linear-v1' || 'study-diverse-lexical-v4' }}
+        run: PYTHONPATH=. python scripts/inference_soak_check.py --corpus ${{ matrix.corpus }} --users 30 --rounds 1 --output /tmp/inference.json

@@ -13,6 +13,7 @@ from .agents import (
     critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
 )
 from uuid import uuid4
+from . import critic_clauses, rationale_ranker
 from .local_reasoner import suggest
 from .prior_art import screen_prior_art, search_prior_art
 from .study_identifiers import compare_evidence
@@ -90,6 +91,14 @@ class ResearchEngine:
     def __init__(self, database, provider):
         self.database = database
         self.provider = provider
+        self.critic_policy = os.environ.get("ARES_EVIDENCE_CRITIC", "lexical-v1")
+        if self.critic_policy not in {"lexical-v1", critic_clauses.POLICY}:
+            raise ValueError("Unknown ARES_EVIDENCE_CRITIC")
+        self.finding_policy = os.environ.get("ARES_FINDING_SELECTOR", rationale_ranker.BASELINE)
+        if self.finding_policy not in {rationale_ranker.BASELINE, rationale_ranker.POLICY}:
+            raise ValueError("Unknown ARES_FINDING_SELECTOR")
+        if self.finding_policy == rationale_ranker.POLICY:
+            rationale_ranker.load_model()
     def execute(self, run_id):
         dbs = self.database
         with dbs.connect() as db:
@@ -172,10 +181,12 @@ class ResearchEngine:
 
             def assess_passages(retrieved=None):
                 citations, retrieval = retrieve_passages() if retrieved is None else retrieved
-                findings = extract(citations, run["question"])
+                select = rationale_ranker.extract if self.finding_policy == rationale_ranker.POLICY else extract
+                findings = select(citations, run["question"])
                 with dbs.connect() as db:
                     contexts = reviewed_finding_contexts(db, run["project_id"], findings)
-                return citations, retrieval, findings, critique(findings, citations, contexts)
+                criticism = critique(findings, citations, contexts, compare_outcomes=self.critic_policy == critic_clauses.POLICY)
+                return citations, retrieval, findings, criticism
 
             collector = EvidenceCollector(self.provider, store_sources, event, stopped, bool(claimed["external"]))
             collection = collector.audit
@@ -345,9 +356,11 @@ class ResearchEngine:
                     "revision": revision.lower() if re.fullmatch(r"[a-fA-F0-9]{40}", revision) else None,
                     "attempt": claimed["attempts"], "external_collection_requested": bool(claimed["external"]),
                     "planner_policy": "answer-coverage-follow-up-v3",
-                    "finding_selection": "study-diverse-lexical-v4",
+                    "finding_selection": self.finding_policy, "evidence_critic": self.critic_policy,
                     "parallel_work": parallel_work,
                 }
+                if self.finding_policy == rationale_ranker.POLICY:
+                    report['execution']['selector_sha256'] = rationale_ranker.load_model()[1]
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
                     from .retrieval import DENSE, RERANKER_MODEL
                     report['execution']['finding_reranker'] = {
