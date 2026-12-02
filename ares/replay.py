@@ -52,6 +52,18 @@ def replay_markdown(bundle):
         source = sources[finding['source_id']]['text']
         if source[start:end] != finding['statement']:
             raise ValueError('Archived finding does not match its source span.')
+    screen = report.get('claim_screen')
+    if screen is not None:
+        claim = report.get('reviewed_claim') or {}
+        if not claim.get('claim_id') or claim['claim_id'] != screen.get('claim_id'):
+            raise ValueError('Archived screening references a different claim.')
+        for item in screen['items']:
+            citation = citations.get(item['citation'])
+            if (not citation or citation['source_id'] != item['source_id']
+                    or citation.get('origin', '').endswith('_metadata')
+                    or not citation['start_offset'] <= item['start_offset'] < item['end_offset'] <= citation['end_offset']
+                    or sources[item['source_id']]['text'][item['start_offset']:item['end_offset']] != item['statement']):
+                raise ValueError('Archived claim screening has an invalid evidence span.')
     proposals = [*report.get('hypotheses', []), *(item['candidate'] for item in
                  (report.get('critique') or {}).get('rejected_proposals', []))]
     for proposal in proposals:

@@ -1,3 +1,4 @@
+import Calculations from './Calculations';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReviewedClaim from './ReviewedClaim';
 import { createRoot } from 'react-dom/client';
@@ -159,14 +160,6 @@ export function App() {
       if (report) setReport(await api('/projects/' + project.id + '/runs/' + run.id + '/report'));
     } catch (exc) { setError(exc.message); } finally { setBusy(false); }
   }
-  async function tool(event) {
-    event.preventDefault(); setBusy(true);
-    const values = new FormData(event.currentTarget).get('values').split(/[\s,]+/).filter(Boolean).map(Number);
-    try {
-      const result = await api('/projects/' + project.id + '/tools/describe_sample', { method: 'POST', body: JSON.stringify({ parameters: { values } }) });
-      setModal({ type: 'tool', result: result.result });
-    } catch (exc) { setError(exc.message); } finally { setBusy(false); }
-  }
   async function uploadPdf(event) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -281,7 +274,7 @@ export function App() {
                   <p>{report.execution.finding_selection === 'scifact-linear-v1' ? 'Experimental sentence ranker trained on annotated scientific abstracts.' : 'Recorded selection policy'} <code>{report.execution.finding_selection}</code></p>
                   {report.execution.selector_sha256 && <p>Model SHA-256 <code>{report.execution.selector_sha256}</code></p>}
                 </details>}
-                {report.reviewed_claim && <ReviewedClaim claim={report.reviewed_claim}/>}
+                {report.reviewed_claim && <ReviewedClaim claim={report.reviewed_claim} screen={report.claim_screen}/>}
                 {report.evidence_comparison?.observations.length > 0 && <section aria-label="Evidence across sources">
                   <h3>Evidence across sources</h3>
                   <p>{report.evidence_comparison.scope}</p>
@@ -291,6 +284,12 @@ export function App() {
                   </article>)}
                 </section>}
                 {report.retrieval && <p className="warning">Retrieval: {report.retrieval.mode} · {report.retrieval.dense_available ? 'Dense embeddings + keyword search' : report.retrieval.reason || 'No indexed passages'}</p>}
+                {report.retrieval?.applied_feedback?.length > 0 && <details>
+                  <summary>Relevance feedback used ({report.retrieval.applied_feedback.length})</summary>
+                  {report.retrieval.applied_feedback.map(review => <p key={review.review_id}>
+                    Source {review.source_id} · {review.relevant ? 'useful' : 'not relevant'} · reviewed {review.reviewed_at}
+                  </p>)}
+                </details>}
                 {report.collection && <section aria-label="Source collection"><h3>Source collection</h3>
                   <p>Status: {report.collection.status.replaceAll('_', ' ')} · {report.collection.metadata_records} metadata records · {report.collection.fulltext_stored} full texts stored</p>
                   {report.collection.crossref && <p>Crossref abstracts · {report.collection.crossref.status.replaceAll('_', ' ')} · {report.collection.abstracts_stored} stored</p>}
@@ -351,7 +350,7 @@ export function App() {
       {modal.type === 'pdf' && <form onSubmit={uploadPdf}><h2>Upload research PDF</h2><p>Up to 2 MB and 40 pages. English OCR runs on up to eight pages without a text layer.</p><label>PDF file<input name="file" type="file" accept=".pdf,application/pdf" required/></label><label>Title<input name="title" maxLength={500}/></label><label>Study identifier<input name="study_id" maxLength={500} placeholder="DOI or study ID, if known"/></label><label>License or permission<input name="license_status" required maxLength={200}/></label><button className="primary" disabled={busy}>Upload PDF</button></form>}
       {modal.type === 'source' && <form onSubmit={addSource}><h2>Add a source</h2><button type="button" className="secondary" onClick={() => setModal({type:'pdf'})}>Upload a PDF</button><p>Paste text you have permission to store. The original text is preserved for exact citations.</p><label>Title<input name="title" maxLength={500} placeholder="Study title"/></label><label>Source URL or reference<input name="url" required maxLength={2000} placeholder="https://…"/></label><label>License or permission<input name="license_status" required maxLength={200} placeholder="CC BY 4.0, or your permission to use this text"/></label><label>Study identifier<input name="study_id" maxLength={500} placeholder="DOI or trial ID, if known"/></label><label>Source text<textarea name="text" required maxLength={100000} rows={7}/></label><button className="primary" disabled={busy}>Save source</button></form>}
       {modal.type === 'review' && <form onSubmit={review}><h2>Review source</h2><p>{modal.source.title}</p><label>Status<select name="status" defaultValue={modal.source.status}><option>active</option><option>retracted</option><option>excluded</option></select></label><label>Reason and supporting reference<textarea name="reason" required minLength={8} maxLength={2000} rows={4}/></label><button className="primary" disabled={busy}>Record review</button></form>}
-      {modal.type === 'tool' && <form onSubmit={tool}><h2>Describe a sample</h2><p>Calculate the mean, sample standard deviation, and range of explicit observations.</p><label>Values, separated by commas<textarea name="values" required rows={4} placeholder="12, 15, 18, 21"/></label><button className="primary" disabled={busy}>Calculate</button>{modal.result && <dl className="tool-result">{Object.entries(modal.result).map(([key, value]) => <React.Fragment key={key}><dt>{key.replaceAll('_', ' ')}</dt><dd>{value.toLocaleString(undefined, { maximumFractionDigits: 6 })}</dd></React.Fragment>)}</dl>}</form>}
+      {modal.type === 'tool' && <Calculations key={project.id} api={api} project={project}/>}
     </div></div>}
   </div>;
 }

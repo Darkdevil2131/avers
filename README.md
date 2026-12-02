@@ -74,3 +74,5 @@ A real 30-user HTTP workload passes against SQLite and PostgreSQL. See [measured
 ## Evidence and workflow update
 
 Sentence boundaries and passage context now inform evidence selection. Paired first-choice matches improved from 19/30 to 20/30 on the development sample and 8/24 to 10/24 on distinct claims; overall candidate precision regressed on the latter. A live full-text HTTP/worker/model-RAG workflow passed exact citation checks. See [measured improvements and limitations](docs/IMPROVEMENTS_2026_11_12.md). This is not scientific production approval or permanent hosting.
+
+[Optional claim screening, scientific evaluation and uncertainty calculations](docs/CLAIM_SCREENING.md)
