@@ -76,6 +76,43 @@ def parse_jats(raw: bytes, pmcid: str):
         raise DocumentLimitError('XML exceeds 4 MB budget')
     parse_input = JATS_EXTERNAL_DOCTYPE.sub(rb'\1', raw, count=1)
     root=ET.fromstring(parse_input, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    return _article_document(raw, pmcid, root)
+
+
+def parse_pmc_record(raw, pmcid):
+    """Validate the OAI envelope and preserve the exact received XML for replay."""
+    if len(raw) > 4_000_000:
+        raise DocumentLimitError('XML exceeds 4 MB budget')
+    envelope = ET.fromstring(raw, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    ns = '{http://www.openarchives.org/OAI/2.0/}'
+    if envelope.tag != ns + 'OAI-PMH':
+        raise DocumentIdentityError('Unexpected OAI envelope')
+    records = envelope.findall(f'{ns}GetRecord/{ns}record')
+    if len(records) != 1:
+        raise DocumentIdentityError('Expected a single PMC record')
+    header = records[0].find(ns + 'header')
+    if (header is None or header.get('status') == 'deleted'
+            or header.findtext(ns + 'identifier') != 'oai:pubmedcentral.nih.gov:' + pmcid[3:]):
+        raise DocumentIdentityError('PMC record identity mismatched')
+    metadata = records[0].find(ns + 'metadata')
+    if metadata is None or len(metadata) != 1:
+        raise ValueError('No single article in PMC record')
+    article = metadata[0]
+    prefix, _, name = article.tag.rpartition('}')
+    if name != 'article':
+        raise ValueError('Expected JATS article')
+    if prefix:
+        namespace = prefix + '}'
+        for node in article.iter():
+            if node.tag.startswith(namespace):
+                node.tag = node.tag[len(namespace):]
+    result = _article_document(raw, pmcid, article)
+    result.update(origin='ncbi_oai_fulltext', url=f'https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/')
+    result['document'].update(original_format='oai_pmh_jats', envelope_identity='matched')
+    return result
+
+
+def _article_document(raw, pmcid, root):
     text = _text
     reported_ids = [text(node) for node in root.findall('./front/article-meta/article-id')
                     if node.get('pub-id-type', '').lower() in {'pmc', 'pmcid'}]

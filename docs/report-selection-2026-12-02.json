@@ -1,0 +1,1606 @@
+{
+  "dataset_sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+  "public_split": "train",
+  "baseline_v3": {
+    "first_selection_matches": 16,
+    "any_selection_matches": 21,
+    "matches": 21,
+    "selected": 135
+  },
+  "documents": 1000,
+  "totals": {
+    "complete_rationale_sentence_retrieved": 41,
+    "annotated_claims": 50,
+    "retrieved_any_annotated_document": 48,
+    "first_selection_matches": 23,
+    "any_selection_matches": 25,
+    "annotated_document_retrieved_but_no_matching_selection": 23,
+    "matches": 25,
+    "selected": 140,
+    "inconclusive_reports": 58,
+    "unannotated_controls": 8,
+    "controls_inconclusive": 8
+  },
+  "cases": [
+    {
+      "claim_id": 1249,
+      "annotated_documents": [
+        "7209559"
+      ],
+      "retrieved_documents": [
+        "7209559",
+        "3613041",
+        "37731372",
+        "16812091",
+        "26000593",
+        "46112052",
+        "2547636",
+        "20610390"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 736,
+      "annotated_documents": [
+        "5389095"
+      ],
+      "retrieved_documents": [
+        "5389095",
+        "24335068",
+        "2356950",
+        "8219248",
+        "18126445",
+        "121001457",
+        "31564409",
+        "36558211"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1065,
+      "annotated_documents": [
+        "20418809"
+      ],
+      "retrieved_documents": [
+        "20418809",
+        "32587939",
+        "22973574",
+        "18450716",
+        "45414636",
+        "6550579",
+        "2316374",
+        "8551160"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 553,
+      "annotated_documents": [
+        "1471041"
+      ],
+      "retrieved_documents": [
+        "1471041",
+        "10675756",
+        "26735018",
+        "44420873",
+        "11868606",
+        "37269418",
+        "601033",
+        "2194320"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1324,
+      "annotated_documents": [
+        "19912367"
+      ],
+      "retrieved_documents": [
+        "19912367",
+        "20418809",
+        "4653837",
+        "207972",
+        "11862753",
+        "4303075",
+        "5567223",
+        "36398420"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1284,
+      "annotated_documents": [
+        "3578380"
+      ],
+      "retrieved_documents": [
+        "3578380",
+        "44384384",
+        "997143",
+        "10072941",
+        "13293033",
+        "24077493",
+        "11884867",
+        "20554003"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1361,
+      "annotated_documents": [
+        "15058155",
+        "15488881"
+      ],
+      "retrieved_documents": [
+        "15488881",
+        "15058155",
+        "38587347",
+        "11181416",
+        "1782201",
+        "29347970",
+        "14615911",
+        "28071965"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 951,
+      "annotated_documents": [
+        "21414718"
+      ],
+      "retrieved_documents": [
+        "21414718",
+        "26047921",
+        "25504006",
+        "18041692",
+        "1192458",
+        "29347970",
+        "12824568",
+        "8246090"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 669,
+      "annotated_documents": [
+        "25148216"
+      ],
+      "retrieved_documents": [
+        "25148216",
+        "1744097",
+        "42009630",
+        "6493422",
+        "11289247",
+        "6315132",
+        "31882215",
+        "39465575"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 952,
+      "annotated_documents": [
+        "3355397"
+      ],
+      "retrieved_documents": [
+        "3355397",
+        "24581365",
+        "43334921",
+        "1759213",
+        "4828631",
+        "12145359",
+        "7613033",
+        "24396137"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1268,
+      "annotated_documents": [
+        "52072815"
+      ],
+      "retrieved_documents": [
+        "52072815",
+        "5939172",
+        "17236106",
+        "18340282",
+        "24019260",
+        "1974176",
+        "11071351",
+        "25157790"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1114,
+      "annotated_documents": [
+        "12824568"
+      ],
+      "retrieved_documents": [
+        "12824568",
+        "11041152",
+        "24555417",
+        "35345807",
+        "9122283",
+        "4303075",
+        "36474",
+        "9239963"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 22,
+      "annotated_documents": [
+        "6490571"
+      ],
+      "retrieved_documents": [
+        "6490571",
+        "14682243",
+        "73473433",
+        "45548062",
+        "10071552",
+        "39984099",
+        "14390137",
+        "5704562"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1006,
+      "annotated_documents": [
+        "4926049"
+      ],
+      "retrieved_documents": [
+        "4926049",
+        "5436081",
+        "13907427",
+        "8219248",
+        "5760247",
+        "2316374",
+        "34071621",
+        "24384587"
+      ],
+      "selected_matches": [
+        true,
+        false
+      ],
+      "prior_matches": [
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 653,
+      "annotated_documents": [
+        "24384587"
+      ],
+      "retrieved_documents": [
+        "17421851",
+        "24384587",
+        "2587396",
+        "2844490",
+        "11233339",
+        "22705234",
+        "39559521",
+        "20054396"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        true
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1003,
+      "annotated_documents": [
+        "14332945",
+        "4319844",
+        "4899981"
+      ],
+      "retrieved_documents": [
+        "14332945",
+        "4899981",
+        "4319844",
+        "15913433",
+        "52944377",
+        "11401602",
+        "19165076",
+        "1569031"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        true
+      ],
+      "prior_matches": [
+        false,
+        true
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 265,
+      "annotated_documents": [
+        "2033917"
+      ],
+      "retrieved_documents": [
+        "2033917",
+        "24558930",
+        "600808",
+        "20054396",
+        "11041152",
+        "24555417",
+        "20418809",
+        "35004872"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 927,
+      "annotated_documents": [
+        "16390264"
+      ],
+      "retrieved_documents": [
+        "16390264",
+        "14726759",
+        "24906548",
+        "9274291",
+        "45920278",
+        "7419612",
+        "10162553",
+        "3878434"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1042,
+      "annotated_documents": [
+        "17421851"
+      ],
+      "retrieved_documents": [
+        "21363424",
+        "7426741",
+        "17421851",
+        "6070278",
+        "11968641",
+        "22309946",
+        "34071621",
+        "35004872"
+      ],
+      "selected_matches": [
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 88,
+      "annotated_documents": [
+        "7521113"
+      ],
+      "retrieved_documents": [
+        "22406695",
+        "5567223",
+        "7521113",
+        "22973574",
+        "8764879",
+        "39465575",
+        "25300426",
+        "12966719"
+      ],
+      "selected_matches": [
+        true,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 86,
+      "annotated_documents": [
+        "22406695",
+        "7521113"
+      ],
+      "retrieved_documents": [
+        "22406695",
+        "7521113",
+        "22973574",
+        "12966719",
+        "2605032",
+        "3835423",
+        "27129115",
+        "38784540"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 149,
+      "annotated_documents": [
+        "6227220"
+      ],
+      "retrieved_documents": [
+        "6227220",
+        "10463997",
+        "40090058",
+        "22478394",
+        "13380011",
+        "25599283",
+        "18450716",
+        "25969485"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 885,
+      "annotated_documents": [
+        "6477536"
+      ],
+      "retrieved_documents": [
+        "6477536",
+        "9967265",
+        "20754359",
+        "2328272",
+        "10749308",
+        "27129115",
+        "7552215",
+        "10072941"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1054,
+      "annotated_documents": [
+        "10072941"
+      ],
+      "retrieved_documents": [
+        "10072941",
+        "44384384",
+        "3578380",
+        "2048139",
+        "39368721",
+        "31363207",
+        "15984735",
+        "10128893"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 34,
+      "annotated_documents": [
+        "11705328"
+      ],
+      "retrieved_documents": [
+        "18557974",
+        "11705328",
+        "4442799",
+        "20083834",
+        "33409100",
+        "36654066",
+        "712078",
+        "25969485"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 942,
+      "annotated_documents": [
+        "11527199"
+      ],
+      "retrieved_documents": [
+        "11527199",
+        "44265107",
+        "3878434",
+        "11349166",
+        "23841828",
+        "43587663",
+        "86129154",
+        "20428155"
+      ],
+      "selected_matches": [],
+      "prior_matches": [],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 227,
+      "annotated_documents": [
+        "26973393"
+      ],
+      "retrieved_documents": [
+        "26973393",
+        "18682109",
+        "4662264",
+        "86694016",
+        "26231129",
+        "24384587",
+        "9113824",
+        "11335781"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1323,
+      "annotated_documents": [
+        "19912367"
+      ],
+      "retrieved_documents": [
+        "20418809",
+        "19912367",
+        "4653837",
+        "207972",
+        "11862753",
+        "4303075",
+        "5567223",
+        "36398420"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 283,
+      "annotated_documents": [
+        "1974176"
+      ],
+      "retrieved_documents": [
+        "1974176",
+        "10071552",
+        "11071351",
+        "4474874",
+        "52072815",
+        "27466734",
+        "25157790",
+        "13448422"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 93,
+      "annotated_documents": [
+        "2692522"
+      ],
+      "retrieved_documents": [
+        "6000423",
+        "14092737",
+        "2692522",
+        "15414628",
+        "6493422",
+        "2316374",
+        "17412260",
+        "5774746"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 953,
+      "annotated_documents": [
+        "3355397"
+      ],
+      "retrieved_documents": [
+        "3355397",
+        "1759213",
+        "43334921",
+        "18340282",
+        "12145359",
+        "20428155",
+        "43587663",
+        "56893404"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 668,
+      "annotated_documents": [
+        "25148216"
+      ],
+      "retrieved_documents": [
+        "25148216",
+        "1744097",
+        "11289247",
+        "6493422",
+        "39465575",
+        "31882215",
+        "29347970",
+        "9675944"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 964,
+      "annotated_documents": [
+        "4162857"
+      ],
+      "retrieved_documents": [
+        "4067274",
+        "4162857",
+        "7860396",
+        "57121667",
+        "10650521",
+        "23420615",
+        "2264455",
+        "16167746"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 764,
+      "annotated_documents": [
+        "7552215"
+      ],
+      "retrieved_documents": [
+        "28419824",
+        "36003142",
+        "29634262",
+        "13714201",
+        "4353857",
+        "13843341",
+        "10463997",
+        "24323369"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 12,
+      "annotated_documents": [
+        "33409100"
+      ],
+      "retrieved_documents": [
+        "33409100",
+        "11705328",
+        "4550036",
+        "27466734",
+        "18557974",
+        "25259746",
+        "26231129",
+        "23848916"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 394,
+      "annotated_documents": [
+        "11360768"
+      ],
+      "retrieved_documents": [
+        "11360768",
+        "70455704",
+        "35714909",
+        "4550036",
+        "45153864",
+        "41310252",
+        "1365188",
+        "26611834"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 579,
+      "annotated_documents": [
+        "34139429"
+      ],
+      "retrieved_documents": [
+        "34139429",
+        "37029185",
+        "19675911",
+        "5884524",
+        "1759213",
+        "7419612",
+        "24097933",
+        "11360768"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1182,
+      "annotated_documents": [
+        "14541844"
+      ],
+      "retrieved_documents": [
+        "8909176",
+        "14541844",
+        "4414481",
+        "516867",
+        "35345807",
+        "1754001",
+        "4324278",
+        "6588614"
+      ],
+      "selected_matches": [
+        false,
+        true,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 792,
+      "annotated_documents": [
+        "3610080"
+      ],
+      "retrieved_documents": [
+        "3610080",
+        "9274291",
+        "474325",
+        "57121667",
+        "30861948",
+        "35186640",
+        "29022271",
+        "6477536"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        true
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1148,
+      "annotated_documents": [
+        "4828631"
+      ],
+      "retrieved_documents": [
+        "4828631",
+        "52072815",
+        "140098548",
+        "829646",
+        "3355397",
+        "19205326",
+        "24155601",
+        "8428935"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1351,
+      "annotated_documents": [
+        "28369117"
+      ],
+      "retrieved_documents": [
+        "28369117",
+        "21598000",
+        "18126445",
+        "2015929",
+        "8087082",
+        "13969173",
+        "16939583",
+        "12932176"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 667,
+      "annotated_documents": [
+        "6493422"
+      ],
+      "retrieved_documents": [
+        "6493422",
+        "12582729",
+        "7948486",
+        "2316374",
+        "279052",
+        "15983148",
+        "11289247",
+        "29347970"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        true,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 369,
+      "annotated_documents": [
+        "6826100"
+      ],
+      "retrieved_documents": [
+        "6826100",
+        "9675944",
+        "86129154",
+        "3882374",
+        "4303075",
+        "3360421",
+        "16375102",
+        "14191255"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1327,
+      "annotated_documents": [
+        "22194407",
+        "24241932"
+      ],
+      "retrieved_documents": [
+        "24241932",
+        "20610390",
+        "31363207",
+        "44384384",
+        "25742130",
+        "33835579",
+        "22963769",
+        "22194407"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        true
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1072,
+      "annotated_documents": [
+        "4824840"
+      ],
+      "retrieved_documents": [
+        "4824840",
+        "3878434",
+        "22194407",
+        "14082855",
+        "24581365",
+        "40754510",
+        "1831916",
+        "9967265"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1312,
+      "annotated_documents": [
+        "24177706"
+      ],
+      "retrieved_documents": [
+        "24177706",
+        "30774694",
+        "28264919",
+        "33030946",
+        "24384587",
+        "10443642",
+        "1550937",
+        "22973574"
+      ],
+      "selected_matches": [
+        false
+      ],
+      "prior_matches": [
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 370,
+      "annotated_documents": [
+        "1550937"
+      ],
+      "retrieved_documents": [
+        "1550937",
+        "5567223",
+        "52893592",
+        "12582729",
+        "9787715",
+        "13923140",
+        "22049489",
+        "2356950"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 506,
+      "annotated_documents": [
+        "7433668"
+      ],
+      "retrieved_documents": [
+        "30774694",
+        "13764090",
+        "25878014",
+        "35651106",
+        "38043606",
+        "22705234",
+        "11868606",
+        "6493422"
+      ],
+      "selected_matches": [
+        false
+      ],
+      "prior_matches": [
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 1205,
+      "annotated_documents": [
+        "5558754"
+      ],
+      "retrieved_documents": [
+        "5558754",
+        "26107000",
+        "33835579",
+        "22922353",
+        "1748921",
+        "14275671",
+        "25499612",
+        "16422880"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 482,
+      "annotated_documents": [
+        "10991183"
+      ],
+      "retrieved_documents": [
+        "10991183",
+        "33076846",
+        "43880096",
+        "21179714",
+        "4662264",
+        "25842866",
+        "30041895",
+        "18126445"
+      ],
+      "selected_matches": [
+        true,
+        false,
+        false
+      ],
+      "prior_matches": [
+        true,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": true,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 18,
+      "annotated_documents": [],
+      "retrieved_documents": [
+        "4429932",
+        "30226988",
+        "18062308",
+        "3329824",
+        "16390264",
+        "1389264",
+        "43334921",
+        "76415938"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 19,
+      "annotated_documents": [],
+      "retrieved_documents": [
+        "27686445",
+        "2424794",
+        "13230773",
+        "33796570",
+        "10765888",
+        "24558930",
+        "9304312",
+        "45487164"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 20,
+      "annotated_documents": [],
+      "retrieved_documents": [
+        "27686445",
+        "2424794",
+        "13230773",
+        "33796570",
+        "10765888",
+        "24558930",
+        "9304312",
+        "45487164"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 21,
+      "annotated_documents": [],
+      "retrieved_documents": [
+        "13843341",
+        "16390264",
+        "45461275",
+        "45920278",
+        "5884524",
+        "33203108",
+        "3690068",
+        "36003142"
+      ],
+      "selected_matches": [],
+      "prior_matches": [],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 24,
+      "annotated_documents": [],
+      "retrieved_documents": [
+        "4468861",
+        "6421734",
+        "601033",
+        "7751726",
+        "19945096",
+        "18488986",
+        "10165723",
+        "2048139"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 25,
+      "annotated_documents": [],
+      "retrieved_documents": [
+        "24150328",
+        "3462075",
+        "15984735",
+        "52072815",
+        "14823313",
+        "16390264",
+        "75636923",
+        "25259746"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 26,
+      "annotated_documents": [],
+      "retrieved_documents": [
+        "3613041",
+        "46112052",
+        "601033",
+        "1373287",
+        "29634262",
+        "10582939",
+        "18025240",
+        "45461275"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    },
+    {
+      "claim_id": 27,
+      "annotated_documents": [],
+      "retrieved_documents": [
+        "3613041",
+        "46112052",
+        "29634262",
+        "1373287",
+        "601033",
+        "39368721",
+        "7613033",
+        "10128893"
+      ],
+      "selected_matches": [
+        false,
+        false,
+        false
+      ],
+      "prior_matches": [
+        false,
+        false,
+        false
+      ],
+      "complete_rationale_sentence_retrieved": false,
+      "assessment": "inconclusive"
+    }
+  ],
+  "scope": "Public SciFact annotated claims outside historical benchmark IDs, with all annotated papers included in one shared 1000-abstract corpus. Report creation, queued worker, lexical retrieval and evidence selection via disposable SQLite. No article IDs or labels are passed in the submitted questions.",
+  "limits": "Restricted corpus, no live discovery or local model inference. Unannotated controls have no supplied rationale. An inconclusive assessment alone does not demonstrate calibrated abstention."
+}

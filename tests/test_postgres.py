@@ -110,3 +110,26 @@ def test_postgres_worker_heartbeat_cannot_be_forged_by_api():
                 with app_db.connect() as db:
                     db.execute(statement)
     assert runtime_status(app_db, False)['ready'] is False
+
+
+def test_postgres_evidence_mode_and_isolated_progress(monkeypatch):
+    from ares.api import create_app
+    from ares.postgres import PRINCIPAL
+    from test_evidence_mode import QUESTION
+    from test_research import source
+
+    monkeypatch.setenv('ARES_LEXICAL_ONLY', '1')
+    app = create_app(os.environ['ARES_TEST_POSTGRES'], {'progress-owner':'p'*40,'outsider':'x'*40})
+    c = TestClient(app, headers={'Authorization':'Bearer '+'p'*40})
+    pid = c.post('/projects', json={'name':'Progress and storage'}).json()['id']
+    source(c, pid)
+    url = f'/projects/{pid}/runs'
+    rid = c.post(url, json={'question':QUESTION, 'mode':'evidence_only'}).json()['id']
+    assert c.get(f'{url}/{rid}/report').json()['reasoner']['status'] == 'not_requested'
+    principal = PRINCIPAL.set('outsider')
+    try:
+        with app.state.storage.connect() as db:
+            assert db.execute('SELECT run_id FROM evidence_only_runs WHERE run_id=?', (rid,)).fetchone() is None
+            assert db.execute('SELECT payload FROM run_events WHERE run_id=?', (rid,)).fetchone() is None
+    finally:
+        PRINCIPAL.reset(principal)

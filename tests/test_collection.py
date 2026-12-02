@@ -343,3 +343,50 @@ def test_follow_up_uses_retrieved_evidence_and_keeps_request_budget(
         assert baseline_report['collection']['adaptation']['after']['candidate_study_ids'] < (
             audit['adaptation']['after']['candidate_study_ids']
         )
+
+
+def test_archive_response_keeps_original_bytes_and_checks_identity():
+    import hashlib
+    from ares.documents import DocumentIdentityError, UnsupportedLicense, parse_pmc_record
+    article = b'''<article xmlns="https://jats.nlm.nih.gov/ns/archiving/1.4/">
+    <front><article-meta><article-id pub-id-type="pmc">12</article-id>
+    <permissions><license href="https://creativecommons.org/licenses/by/4.0/"/></permissions>
+    </article-meta></front><body><p>Coating thickness was measured under controlled conditions.</p></body></article>'''
+    envelope = (b'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><GetRecord><record><header>'
+                b'<identifier>oai:pubmedcentral.nih.gov:12</identifier></header><metadata>' + article
+                + b'</metadata></record></GetRecord></OAI-PMH>')
+    doc = parse_pmc_record(envelope, 'PMC12')
+    assert doc['document']['original_sha256'] == hashlib.sha256(envelope).hexdigest()
+    assert doc['document']['identity_status'] == 'matched'
+    assert doc['origin'] == 'ncbi_oai_fulltext'
+    with pytest.raises(DocumentIdentityError):
+        parse_pmc_record(envelope.replace(b'.gov:12', b'.gov:99'), 'PMC12')
+    with pytest.raises(DocumentIdentityError):
+        parse_pmc_record(envelope.replace(b'>12<', b'>99<'), 'PMC12')
+    with pytest.raises(UnsupportedLicense):
+        parse_pmc_record(envelope.replace(b'/by/', b'/by-nc/'), 'PMC12')
+
+
+def test_title_search_recovers_actual_titles_after_timeout(monkeypatch):
+    provider = EuropePMC()
+    monkeypatch.setattr(provider, 'pace_request', lambda _: None)
+    class Responses:
+        def open(self, req, timeout):
+            if 'europepmc' in req.full_url:
+                raise TimeoutError
+            if 'esearch.fcgi' in req.full_url:
+                return io.BytesIO(b'{"esearchresult":{"idlist":["12"]}}')
+            assert 'esummary.fcgi' in req.full_url
+            return io.BytesIO(b'{"result":{"12":{"uid":"12","title":"Measured coating stability"}}}')
+    provider.opener = Responses()
+    results = provider.search_titles('coating stability')
+    assert [(r['pmcid'], r['title'], r['origin']) for r in results] == [
+        ('PMC12', 'Measured coating stability', 'ncbi_summary_metadata')]
+
+
+def test_planner_seeks_missing_measurements_despite_multiple_topical_sources():
+    signals = {'disagreement_routes': {'unresolved': 0, 'context_mismatch': 0},
+               'candidate_study_ids': 3, 'answerable_source_groups': 0,
+               'required_conditions': ['temperature', 'relative_humidity']}
+    choice = follow_up('Which temperature and relative humidity were used for coating testing?', signals)
+    assert choice[0] == 'find_reported_conditions'

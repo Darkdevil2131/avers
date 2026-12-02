@@ -1,0 +1,43 @@
+name: Local model workload
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'ares/local_reasoner.py'
+      - 'requirements-reasoner.txt'
+      - 'scripts/inference_soak_check.py'
+      - 'scripts/qasper_workload.py'
+      - 'scripts/prepare_reasoner.py'
+      - '.github/workflows/inference.yml'
+permissions:
+  contents: read
+jobs:
+  queued-inference:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        corpus: [synthetic, qasper]
+    timeout-minutes: 45
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install application and CPU runtime
+        run: |
+          python -m pip install -r requirements.lock
+          python -m pip install --only-binary=llama-cpp-python -r requirements-reasoner.txt
+      - name: Prepare and verify pinned model
+        run: python scripts/prepare_reasoner.py
+      - name: Run 30 simultaneous submissions through one inference worker
+        env:
+          ARES_REASONER_MODEL: state/reasoner/qwen2.5-1.5b-instruct-q4_k_m.gguf
+          HF_HUB_OFFLINE: '1'
+          ARES_PROPOSAL_GROUNDING: ${{ matrix.corpus == 'qasper' && 'sentence-id-v1' || 'verbatim-v1' }}
+          ARES_FINDING_SELECTOR: ${{ matrix.corpus == 'qasper' && 'scifact-linear-v1' || 'study-diverse-lexical-v4' }}
+        run: PYTHONPATH=. python scripts/inference_soak_check.py --corpus ${{ matrix.corpus }} --users 30 --rounds 1 --output /tmp/inference.json

@@ -22,6 +22,19 @@ jobs:
       - run: python -m pytest -q
       - run: npm ci && npm test && npm run build
         working-directory: web
+      - name: Verify 30 simultaneous evidence-only reports and citation integrity
+        run: PYTHONPATH=. python scripts/inference_soak_check.py --mode evidence_only --users 30 --rounds 1 --output /tmp/evidence-load.json
+      - name: Reproduce the held-out rationale comparison and verify the bundled ranker
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          PYTHONPATH: .
+        run: |
+          python scripts/benchmark_rationale_ranker.py train --output /tmp/rationale-weights.json
+          cmp /tmp/rationale-weights.json ares/rationale_weights_v1.json
+          python scripts/benchmark_rationale_ranker.py evaluate --output /tmp/rationale-holdout.json
+          cmp /tmp/rationale-holdout.json docs/rationale-ranker-holdout-v1.json
+      - name: Compare model-free evidence selection on SciFact annotations
+        run: PYTHONPATH=. python scripts/compare_sentence_selection.py
   postgres:
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
@@ -160,6 +173,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Verify the 3D view, queued research and downloads in Chromium
         run: PYTHONPATH=. python scripts/compose_browser_check.py
+      - name: Check a real cross-catalogue question through the PostgreSQL worker
+        run: python scripts/compose_live_catalogues.py
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --tail=80 api worker migrate

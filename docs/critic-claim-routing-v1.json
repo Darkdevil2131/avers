@@ -1,0 +1,414 @@
+{
+  "dataset_sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+  "seed": 20261202,
+  "totals": {
+    "baseline": {
+      "tp": 0,
+      "tn": 44,
+      "fp": 0,
+      "fn": 12,
+      "macro_f1": 0.44
+    },
+    "candidate": {
+      "tp": 0,
+      "tn": 44,
+      "fp": 0,
+      "fn": 12,
+      "macro_f1": 0.44
+    }
+  },
+  "cases": [
+    {
+      "claim_id": 111,
+      "study": "13513790",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 61,
+      "study": "13899137",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 366,
+      "study": "13956305",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1142,
+      "study": "5260382",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 280,
+      "study": "25001628",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 531,
+      "study": "10546779",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 531,
+      "study": "25413327",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 531,
+      "study": "36651210",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 657,
+      "study": "8533245",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 694,
+      "study": "1071991",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 98,
+      "study": "6540064",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 863,
+      "study": "20568364",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 863,
+      "study": "16361581",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 740,
+      "study": "23078022",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 854,
+      "study": "12206390",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 242,
+      "study": "2212067",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 566,
+      "study": "16120395",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1171,
+      "study": "18956141",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1372,
+      "study": "21003930",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 867,
+      "study": "14340571",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 542,
+      "study": "19688024",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1050,
+      "study": "19878070",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 189,
+      "study": "4421578",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 626,
+      "study": "16355392",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 860,
+      "study": "16066726",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1311,
+      "study": "13763195",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 306,
+      "study": "7821634",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 919,
+      "study": "16422880",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 640,
+      "study": "6503185",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 203,
+      "study": "9558539",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 160,
+      "study": "52874170",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1255,
+      "study": "16939583",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1238,
+      "study": "3654468",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1106,
+      "study": "6710713",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 355,
+      "study": "12800122",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 355,
+      "study": "38380061",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 631,
+      "study": "5468807",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 749,
+      "study": "13868795",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1406,
+      "study": "2617858",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 955,
+      "study": "2078658",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 955,
+      "study": "30507607",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 815,
+      "study": "8148304",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1333,
+      "study": "1649738",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 940,
+      "study": "12258338",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 568,
+      "study": "23418635",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 330,
+      "study": "9505448",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 441,
+      "study": "2014909",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 752,
+      "study": "19800147",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 346,
+      "study": "11902109",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 221,
+      "study": "19205437",
+      "label": "CONTRADICT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1224,
+      "study": "21932050",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1224,
+      "study": "34016987",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 266,
+      "study": "22405338",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 1127,
+      "study": "27466734",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 846,
+      "study": "22696649",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    },
+    {
+      "claim_id": 570,
+      "study": "20333864",
+      "label": "SUPPORT",
+      "baseline": false,
+      "candidate": false
+    }
+  ]
+}

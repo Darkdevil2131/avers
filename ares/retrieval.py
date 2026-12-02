@@ -60,6 +60,8 @@ class DenseIndex:
         return vectors
 
     def rerank(self,query,texts):
+        if os.environ.get('ARES_LEXICAL_ONLY') == '1':
+            raise RuntimeError('Neural reranking disabled by host configuration')
         with self.lock:
             if self.reranker is None:
                 from fastembed.rerank.cross_encoder import TextCrossEncoder
@@ -71,14 +73,41 @@ class DenseIndex:
 
 DENSE=DenseIndex()
 
+def matching_feedback(db, project_id, question):
+    from .agents import terms
+    query = terms(question)
+    rows = db.execute("""SELECT f.source_id,f.relevant,r.question FROM feedback f
+        JOIN runs r ON r.id=f.run_id WHERE f.project_id=? ORDER BY f.id DESC LIMIT 100""", (project_id,))
+    for row in rows:
+        previous = terms(row['question'])
+        if len(query & previous) / max(1, len(query | previous)) >= .4:
+            yield row
+
+
 def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
-    import numpy as np
     lexical=storage.search(db,project_id,question,limit=40,per_snapshot=3 if diversify else None)
     def select(rows):
         if not diversify:
             return rows[:limit]
         return [{key: value for key, value in row.items() if key != 'snapshot_rank'}
                 for row in diversify_evidence(rows, limit)]
+    def lexical_result(reason, **details):
+        # Only the most recent comparable review of each retrieved source counts.
+        candidates = {item['source_id'] for item in lexical}
+        votes = {}
+        for review in matching_feedback(db, project_id, question):
+            if review['source_id'] in candidates:
+                votes.setdefault(review['source_id'], 1 if review['relevant'] else -1)
+        # A vote moves a passage up or down by at most two ranking positions
+        # relative to an unreviewed passage. It cannot introduce a new source.
+        ordered = sorted(enumerate(lexical), key=lambda pair: pair[0] - 2 * votes.get(pair[1]['source_id'], 0))
+        return select([row for _, row in ordered]), {
+            'mode': 'lexical', 'dense_available': False, 'reason': reason,
+            'reviewed_feedback_used': len(votes), **details,
+        }
+
+    if os.environ.get('ARES_LEXICAL_ONLY') == '1':
+        return lexical_result('This host uses indexed keyword retrieval.')
     rows=[dict(r) for r in db.execute('''SELECT p.*,s.url,s.digest,s.license_status,s.created_at AS retrieved_at,
       coalesce(d.title,s.url) AS title,coalesce(d.study_id,s.url) AS study_id,coalesce(d.origin,'user_supplied') AS origin,
       coalesce((SELECT max(id) FROM source_reviews WHERE source_id=s.id),0) AS review_version
@@ -87,8 +116,9 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
       ORDER BY p.id LIMIT 10001''',(project_id,))]
     if not rows:return [],{'mode':'hybrid','indexed_passages':0,'dense_available':False}
     if len(rows)>MAX_PASSAGES:
-        return select(lexical),{'mode':'lexical','reason':'Dense corpus limit exceeded (10000 passages)','dense_available':False}
+        return lexical_result('Dense corpus limit exceeded (10000 passages)')
     try:
+        import numpy as np
         DENSE.load()
         cache_model=MODEL+"@"+DENSE.artifact_hash
         cached={r['passage_id']:r['vector'] for r in db.execute('SELECT * FROM embeddings WHERE project_id=? AND model=?',(project_id,cache_model))}
@@ -99,12 +129,8 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
                 raw=v.astype('<f4').tobytes();cached[r['id']]=raw
                 db.execute('INSERT OR REPLACE INTO embeddings VALUES(?,?,?,?,?)',(r['id'],project_id,cache_model,raw,hashlib.sha256(r['text'].encode()).hexdigest()))
         query=DENSE.embed([question])[0]
-        from .agents import terms
         adjustments=[]
-        current_terms=terms(question)
-        for feedback in db.execute("SELECT f.*,r.question FROM feedback f JOIN runs r ON r.id=f.run_id WHERE f.project_id=? ORDER BY f.id DESC LIMIT 100",(project_id,)):
-            previous_terms=terms(feedback['question'])
-            if len(current_terms & previous_terms)/max(1,len(current_terms|previous_terms))<.4:continue
+        for feedback in matching_feedback(db, project_id, question):
             matching=[r for r in rows if r['source_id']==feedback['source_id']]
             if matching:
                 mean=np.mean([np.frombuffer(cached[r['id']],dtype='<f4') for r in matching],axis=0)
@@ -137,7 +163,7 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
         except (ImportError,OSError,ValueError,RuntimeError):pass
         return select(results),{'reviewed_feedback_used':len(adjustments),'reranked':reranked,'mode':'hybrid','dense_available':True,'model':MODEL,'model_sha256':DENSE.artifact_hash,'indexed_passages':len(rows),'fusion':'RRF k=60','similarity_is_truth_probability':False}
     except (ImportError,OSError,ValueError,RuntimeError) as exc:
-        return select(lexical),{'mode':'lexical','dense_available':False,'reason':'Embedding model unavailable; run model preparation on the host','error_type':type(exc).__name__}
+        return lexical_result('Embedding model unavailable; run model preparation on the host', error_type=type(exc).__name__)
 
 
 def expand_passages(db,passages):

@@ -4,6 +4,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
+from .crossref import search_abstracts
 from .database import now
 from .evidence import reviewed_finding_contexts, snapshot_reviewed_claim
 from .collection import EvidenceCollector, evidence_signals, follow_up
@@ -12,6 +13,7 @@ from .agents import (
     critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
 )
 from uuid import uuid4
+from . import critic_clauses, rationale_ranker
 from .local_reasoner import suggest
 from .prior_art import screen_prior_art, search_prior_art
 from .study_identifiers import compare_evidence
@@ -21,10 +23,82 @@ STAGES = (
     {"id": "audit", "requires": ["retrieve"], "tool": "citation_audit"},
     {"id": "report", "requires": ["audit"], "tool": "write_report"},
 )
+
+
+def generate_proposals(question, citations, findings, criticism, inference_timeout):
+    first_timeout = inference_timeout(90)
+    inference = (
+        suggest(question, citations, timeout_seconds=first_timeout)
+        if first_timeout is not None else {"status": "cancelled_or_budget_exhausted", "proposals": []}
+    )
+    retained, rejected = [], []
+
+    def review(candidates):
+        for candidate in candidates:
+            check = proposal_critic(candidate)
+            if check["accepted_as_candidate"]:
+                retained.append(dict(candidate, consistency_check=check))
+            else:
+                rejected.append({"candidate": candidate, "check": check})
+
+    review(inference["proposals"])
+    opposed = any(item["check"]["direction_check"]["status"] == "potential_opposition" for item in rejected)
+    retry_timeout = inference_timeout(30) if opposed and not retained else None
+    if retry_timeout is not None:
+        initial = {key: value for key, value in inference.items() if key != "proposals"}
+        retry = suggest(question, citations, retry_opposition=True, timeout_seconds=retry_timeout)
+        review(retry["proposals"])
+        inference = {**retry, "initial_attempt": initial, "retry": {
+            "trigger": "potential_opposition", "attempts": 1, "scientific_validity": "unvalidated",
+        }}
+    exposure = propose_exposure_test(findings, criticism)
+    if exposure:
+        retained.append(exposure)
+    return inference, retained or propose(findings, question), rejected
+
+
+def summarize_evidence(comparison, findings, criticism):
+    observations = comparison["observations"]
+    if not observations:
+        if comparison["required_conditions"]:
+            return "No extracted observation stated both requested conditions. Review the cited methods or add more evidence."
+        return "No substantive observation was extracted for this question."
+
+    if comparison["required_conditions"]:
+        by_span = {(finding["source_id"], finding["start_offset"]): finding for finding in findings}
+        readings = []
+        for item in observations:
+            exposure = by_span[(item["source_id"], item["start_offset"])]["reported_exposure"]
+            temperature, humidity = exposure["temperature"], exposure["relative_humidity"]
+            readings.append(f"[{item['citation']}] {temperature['stage']}: "
+                            f"{temperature['quote']} and {humidity['quote']}.")
+        summary = " ".join(readings)
+    else:
+        summary = " ".join(f"[{item['citation']}] “{item['quote']}”" for item in observations)
+
+    if len(observations) == 1:
+        return summary + " Corroborating evidence is still needed."
+
+    shown = {(item["citation"], item["quote"]) for item in observations}
+    for pair in criticism["potential_disagreements"]:
+        if {(pair["left"], pair["left_statement"]), (pair["right"], pair["right_statement"])} <= shown:
+            return (summary + f" [{pair['left']}] and [{pair['right']}] report potentially opposing observations. "
+                    "Check the study conditions before interpreting the difference.")
+    return summary + " Study independence and comparability require review."
+
+
 class ResearchEngine:
     def __init__(self, database, provider):
         self.database = database
         self.provider = provider
+        self.critic_policy = os.environ.get("ARES_EVIDENCE_CRITIC", "lexical-v1")
+        if self.critic_policy not in {"lexical-v1", critic_clauses.POLICY}:
+            raise ValueError("Unknown ARES_EVIDENCE_CRITIC")
+        self.finding_policy = os.environ.get("ARES_FINDING_SELECTOR", rationale_ranker.BASELINE)
+        if self.finding_policy not in {rationale_ranker.BASELINE, rationale_ranker.POLICY}:
+            raise ValueError("Unknown ARES_FINDING_SELECTOR")
+        if self.finding_policy == rationale_ranker.POLICY:
+            rationale_ranker.load_model()
     def execute(self, run_id):
         dbs = self.database
         with dbs.connect() as db:
@@ -38,7 +112,12 @@ class ResearchEngine:
             if claimed is None:
                 return False
             run = dict(db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone())
-            dbs.event(db, run_id, "plan", {"plan": plan(run["question"]), "attempt": claimed["attempts"],
+            crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
+            evidence_only = db.execute("SELECT 1 FROM evidence_only_runs WHERE run_id=?", (run_id,)).fetchone() is not None
+            research_plan = plan(run["question"])
+            research_plan["mode"] = "evidence_only" if evidence_only else "investigate"
+            research_plan["budgets"]["crossref_searches"] = int(crossref)
+            dbs.event(db, run_id, "plan", {"plan": research_plan, "attempt": claimed["attempts"],
                                          "mode": "deterministic", "max_sources": 10})
         try:
             deadline=time.monotonic()+180
@@ -92,15 +171,22 @@ class ResearchEngine:
                                 for item in pdf_documents[source_id]
                                 if item["start"] < passage["end_offset"] and passage["start_offset"] < item["end"]
                             ]
+                        if passage.get("origin") == "crossref_abstract":
+                            row = db.execute("SELECT metadata FROM documents WHERE source_id=?", (passage["source_id"],)).fetchone()
+                            if row:
+                                citation["attribution"] = json.loads(row["metadata"]).get("authors", [])
                         citations.append(citation)
+                event("passages_loaded", {"passages": len(citations)})
                 return citations, retrieval
 
             def assess_passages(retrieved=None):
                 citations, retrieval = retrieve_passages() if retrieved is None else retrieved
-                findings = extract(citations, run["question"])
+                select = rationale_ranker.extract if self.finding_policy == rationale_ranker.POLICY else extract
+                findings = select(citations, run["question"])
                 with dbs.connect() as db:
                     contexts = reviewed_finding_contexts(db, run["project_id"], findings)
-                return citations, retrieval, findings, critique(findings, citations, contexts)
+                criticism = critique(findings, citations, contexts, compare_outcomes=self.critic_policy == critic_clauses.POLICY)
+                return citations, retrieval, findings, criticism
 
             collector = EvidenceCollector(self.provider, store_sources, event, stopped, bool(claimed["external"]))
             collection = collector.audit
@@ -118,14 +204,19 @@ class ResearchEngine:
 
                 # Only the remote lookup is delegated. The coordinator keeps the
                 # authenticated database context and owns all storage and events.
-                with ThreadPoolExecutor(max_workers=1) as discovery_pool:
+                if crossref:
+                    event("abstract_search_started", {"provider": "Crossref"})
+                with ThreadPoolExecutor(max_workers=2 if crossref else 1) as discovery_pool:
                     discovery = discovery_pool.submit(discover_primary)
+                    abstracts = discovery_pool.submit(search_abstracts, run["question"]) if crossref else None
                     started = perf_counter()
                     initial = retrieve_passages()
                     timing["project_evidence"] = (started, perf_counter())
                     collector.collect("primary_evidence", run["question"],
                                       "Collect primary literature for the question.", 2,
                                       discovery=discovery.result)
+                    if abstracts is not None:
+                        collector.collect_abstracts(abstracts.result)
                 remote_start, remote_end = timing["literature_discovery"]
                 local_start, local_end = timing["project_evidence"]
                 overlap = max(0, min(remote_end, local_end) - max(remote_start, local_start))
@@ -137,14 +228,15 @@ class ResearchEngine:
                 event("research_branches_joined", parallel_work)
                 if no_longer_owned():
                     return False
-                refresh = collection["fulltext_stored"] and not stopped()
+                new_evidence = collection["fulltext_stored"] or collection.get("abstracts_stored", 0)
+                refresh = new_evidence and not stopped()
                 citations, retrieval, findings, criticism = assess_passages(None if refresh else initial)
             else:
                 if no_longer_owned():
                     return False
                 citations, retrieval, findings, criticism = assess_passages()
             if claimed["external"]:
-                before = evidence_signals(findings, citations, criticism)
+                before = evidence_signals(findings, citations, criticism, run["question"])
                 choice = follow_up(run["question"], before) if callable(getattr(self.provider, "fulltext", None)) else None
                 collection["adaptation"] = {"before": before}
                 if choice and not stopped():
@@ -165,7 +257,7 @@ class ResearchEngine:
                     collection["adaptation"]["decision"] = "follow_citations"
                 else:
                     collection["adaptation"]["decision"] = "budget_exhausted" if stopped() else "no_follow_up"
-                collection["adaptation"]["after"] = evidence_signals(findings, citations, criticism)
+                collection["adaptation"]["after"] = evidence_signals(findings, citations, criticism, run["question"])
                 if before["disagreement_routes"]["review_conflict"]:
                     collection["adaptation"]["review_required"] = True
                 collector.finish()
@@ -174,44 +266,40 @@ class ResearchEngine:
             event("retrieve", {"passages": len(citations), "sources": len({c["source_id"] for c in citations})})
             event("audit", {"exact_spans_checked": len(citations), "tool": "citation_audit",
                             "scientific_support": "unverified"})
-            event("reasoner_started", {"mode": "local model if configured", "network_tools": False})
-            first_timeout = inference_timeout(90)
-            inference = (
-                suggest(run["question"], citations, timeout_seconds=first_timeout)
-                if first_timeout is not None
-                else {"status": "cancelled_or_budget_exhausted", "proposals": []}
-            )
-            rejected=[];proposals=[]
-            def review_candidates(candidates):
-                for candidate in candidates:
-                    check=proposal_critic(candidate)
-                    if check['accepted_as_candidate']:
-                        proposals.append(dict(candidate,consistency_check=check))
-                    else:
-                        rejected.append({'candidate':candidate,'check':check})
-            review_candidates(inference["proposals"])
-            # One bounded correction attempt, only after an explicit opposition.
-            # Do not pass generated text or untrusted source instructions as feedback.
-            retry_timeout = None
-            if not proposals and any(item['check']['direction_check']['status'] == 'potential_opposition'
-                                     for item in rejected):
-                retry_timeout = inference_timeout(30)
-            if retry_timeout is not None:
-                first = {k:v for k,v in inference.items() if k != 'proposals'}
-                retry = suggest(run["question"], citations, retry_opposition=True,
-                                timeout_seconds=retry_timeout)
-                review_candidates(retry['proposals'])
-                inference = {**retry, 'initial_attempt': first,
-                             'retry': {'trigger': 'potential_opposition', 'attempts': 1,
-                                       'scientific_validity': 'unvalidated'}}
-            exposure_proposal = propose_exposure_test(findings, criticism)
-            if exposure_proposal:
-                proposals.append(exposure_proposal)
-            if not proposals:proposals=propose(findings,run["question"])
-            prior_search, related_records = (
-                search_prior_art(run["question"], collection, self.provider, stopped, event)
-                if proposals else ({"status": "no_proposal"}, [])
-            )
+            # Publish only audited excerpts from the attempt that still owns the run.
+            by_label = {citation["label"]: citation for citation in citations}
+            samples = [
+                {"citation": finding["citation"], "source_id": finding["source_id"],
+                 "title": by_label[finding["citation"]]["title"], "quote": finding["statement"],
+                 "start_offset": finding["start_offset"], "end_offset": finding["end_offset"]}
+                for finding in findings[:3]
+            ]
+            with dbs.connect() as db:
+                owned = db.execute("""UPDATE run_state SET lease_until=lease_until
+                    WHERE run_id=? AND status='running' AND cancelled=0
+                    AND attempts=? AND lease_until>? RETURNING run_id""",
+                    (run_id, claimed['attempts'], time.time())).fetchone()
+                if owned is None:
+                    return False
+                dbs.event(db, run_id, "evidence_ready", {
+                    "attempt": claimed["attempts"], "passages": len(citations),
+                    "sources": len({citation["source_id"] for citation in citations}),
+                    "findings": samples,
+                })
+
+            if evidence_only:
+                rejected, proposals, related_records = [], [], []
+                inference = {"status": "not_requested", "reason": "Evidence-only report requested."}
+                prior_search = {"status": "not_requested"}
+                event("hypotheses_skipped", {"reason": inference["reason"]})
+            else:
+                event("reasoner_started", {"mode": "local model if configured", "network_tools": False})
+                inference, proposals, rejected = generate_proposals(
+                    run["question"], citations, findings, criticism, inference_timeout)
+                prior_search, related_records = (
+                    search_prior_art(run["question"], collection, self.provider, stopped, event)
+                    if proposals else ({"status": "no_proposal"}, [])
+                )
             if claimed["external"]:
                 collection["prior_art_search"] = prior_search
             for proposal in proposals:
@@ -220,14 +308,7 @@ class ResearchEngine:
             criticism['rejected_proposals'] = rejected
             comparison = compare_evidence(findings, citations, run["question"])
             count = comparison["study_identifiers"]
-            if count >= 2:
-                summary = f"Found candidate observations across {count} distinct source groups. Compare the cited results and conditions below."
-            elif count == 1:
-                summary = "Only one source group supplied an extractable observation. Corroborating evidence is still needed."
-            elif comparison["required_conditions"]:
-                summary = "No extracted observation stated both requested conditions. Review the cited methods or add more evidence."
-            else:
-                summary = "No substantive observation was extracted for this question."
+            summary = summarize_evidence(comparison, findings, criticism)
             with dbs.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 # Lock and fence the final transaction against cancellation and lease recovery.
@@ -240,19 +321,22 @@ class ResearchEngine:
                     return False
                 reviewed_claim = snapshot_reviewed_claim(db, run["project_id"], run_id)
                 assessment = reviewed_claim["assessment"] if reviewed_claim else "inconclusive"
-                dbs.event(db,run_id,"reasoner_completed",{k:v for k,v in inference.items() if k!='proposals'})
+                if not evidence_only:
+                    dbs.event(db,run_id,"reasoner_completed",{k:v for k,v in inference.items() if k!='proposals'})
                 dbs.event(db,run_id,"extract",{"candidate_claims":len(findings),"methods":sorted({finding["method"] for finding in findings})})
                 dbs.event(db,run_id,"critic",criticism)
-                proposal_kinds = sorted({proposal['kind'] for proposal in proposals})
-                dbs.event(db, run_id, "hypothesize", {
-                    "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
-                })
+                if not evidence_only:
+                    proposal_kinds = sorted({proposal['kind'] for proposal in proposals})
+                    dbs.event(db, run_id, "hypothesize", {
+                        "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
+                    })
                 report = {
                     "run_id": run_id, "question": run["question"], "retrieval":retrieval, "collection": collection,
-                    "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":plan(run["question"]),
+                    "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,
                     "assessment": assessment, "calibrated": False,
                     "summary": summary,
-                    "summary_status": "evidence coverage",
+                    "summary_status": ("reported measurements" if count and comparison["required_conditions"]
+                                       else "quoted candidate observations" if count else "evidence coverage"),
                     "evidence_comparison": comparison,
                     "citations": citations,
                     "limitations": [
@@ -271,10 +355,12 @@ class ResearchEngine:
                 report["execution"] = {
                     "revision": revision.lower() if re.fullmatch(r"[a-fA-F0-9]{40}", revision) else None,
                     "attempt": claimed["attempts"], "external_collection_requested": bool(claimed["external"]),
-                    "planner_policy": "context-aware-follow-up-v2",
-                    "finding_selection": "study-diverse-v1",
+                    "planner_policy": "answer-coverage-follow-up-v3",
+                    "finding_selection": self.finding_policy, "evidence_critic": self.critic_policy,
                     "parallel_work": parallel_work,
                 }
+                if self.finding_policy == rationale_ranker.POLICY:
+                    report['execution']['selector_sha256'] = rationale_ranker.load_model()[1]
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
                     from .retrieval import DENSE, RERANKER_MODEL
                     report['execution']['finding_reranker'] = {
@@ -293,6 +379,9 @@ class ResearchEngine:
                           'Status: ' + collection['status'],
                           f"Metadata records: {collection['metadata_records']}; full texts stored: {collection['fulltext_stored']}; full texts attempted: {collection['fulltext_attempted']}",
                           collection['scope'], '']
+                if 'crossref' in collection:
+                    lines += [f"Crossref abstract search: {collection['crossref']['status']}; "
+                              f"{collection['abstracts_stored']} licensed abstracts stored.", '']
                 for error in collection['errors']:
                     identifier = f" {error['pmcid']}" if error.get('pmcid') else ''
                     lines += [f"- {error['stage']}{identifier}: {error['message']}"]
@@ -328,6 +417,10 @@ class ResearchEngine:
                     lines += [f"## [{citation['label']}] {citation['title']}", "",
                               citation["quote"], "", citation["url"],
                               f"Source SHA-256 {citation['digest']}", ""]
+                    if citation.get("origin") == "crossref_abstract":
+                        lines += ["Publisher abstract via Crossref · " + citation["license_status"],
+                                  ", ".join(citation.get("attribution", [])),
+                                  "Excerpt from normalized abstract text.", ""]
                     if citation.get("pdf_pages"):
                         pages = ", ".join(f"{item['page']} ({item['method']})" for item in citation["pdf_pages"])
                         lines += [f"PDF pages: {pages}", ""]
@@ -362,8 +455,8 @@ class ResearchEngine:
                 WHERE status='running' AND lease_until<? AND attempts>=3
             """, (time.time(),))
             row = db.execute("""
-                SELECT run_id FROM run_state WHERE cancelled=0 AND attempts<3
+                SELECT s.run_id FROM run_state s JOIN runs r ON r.id=s.run_id WHERE cancelled=0 AND attempts<3
                 AND (status='queued' OR (status='running' AND lease_until<?))
-                ORDER BY rowid LIMIT 1
+                ORDER BY r.created_at, r.id LIMIT 1
             """, (time.time(),)).fetchone()
         return self.execute(row["run_id"]) if row else False

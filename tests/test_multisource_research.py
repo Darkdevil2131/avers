@@ -54,6 +54,9 @@ def test_report_preserves_opposing_observations_from_different_studies(tmp_path,
     assert other['id'] in {item['source_id'] for item in comparison['observations']}
     assert first['id'] != other['id']
     assert 'Single model-selected extract.' not in report['summary']
+    for item in comparison['observations']:
+        assert f"[{item['citation']}] “{item['quote']}”" in report['summary']
+    assert report['summary_status'] == 'quoted candidate observations'
     assert report['assessment'] == 'inconclusive'
     assert report['critique']['potential_disagreements']
     assert '## Evidence across sources' in report['markdown']
@@ -162,3 +165,6 @@ def test_explicit_condition_question_excludes_topical_excerpt_without_values(tmp
     assert comparison['required_stage'] == 'conditioning'
     assert comparison['status'] == 'single_source_candidate'
     assert comparison['observations'][0]['source_id'] == matched['id']
+    assert '25 °C and 60% RH' in report['summary']
+    assert 'conditioning' in report['summary']
+    assert report['summary'] in report['markdown']

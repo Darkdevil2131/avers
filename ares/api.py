@@ -32,6 +32,8 @@ class ProjectInput(BaseModel):
 class RunInput(BaseModel):
     question: str = Field(min_length=8, max_length=2000)
     external: bool = False
+    crossref: bool = False
+    mode: Literal["investigate", "evidence_only"] = "investigate"
     claim_id: str | None = Field(default=None, min_length=1, max_length=64)
 class SourceInput(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
@@ -116,7 +118,10 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
         return {"status": "ok", "mode": "deterministic-research", "version": "0.3.0"}
     def get_runtime():
         try:
-            return runtime_status(storage, auto_process)
+            status = runtime_status(storage, auto_process)
+            if os.environ.get("RENDER") == "true" and hasattr(storage, "path"):
+                status["storage_retention"] = "ephemeral" if not os.environ.get("RENDER_DISK_MOUNT_PATH") else "unverified"
+            return status
         except Exception:
             return {"database": "unavailable", "worker": "unknown", "ready": False}
 
@@ -167,6 +172,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
     @app.post("/projects/{project_id}/runs", status_code=201)
     def create_run(project_id: str, body: RunInput, tasks: BackgroundTasks,
                    user=Depends(limited), idempotency_key: str | None = Header(default=None, max_length=100)):
+        if body.crossref and not body.external:
+            raise HTTPException(422, "Crossref requires external literature collection")
         identifier = str(uuid4())
         with storage.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -179,7 +186,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             if existing:
                 old = require_run(db, project_id, existing["run_id"])
                 if (old["question"] != body.question or bool(old["external"]) != body.external
-                        or old["claim_id"] != body.claim_id):
+                        or bool(old["crossref"]) != body.crossref or old["claim_id"] != body.claim_id
+                        or old["mode"] != body.mode):
                     raise HTTPException(409, "Idempotency key belongs to another request")
                 return old
             if body.claim_id and not db.execute(
@@ -190,15 +198,19 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             if pending >= 20:
                 raise HTTPException(429, "Project research queue is full (20 active jobs); wait for completion or cancel a job", headers={"Retry-After": "10"})
             db.execute("INSERT INTO runs VALUES(?,?,?,?)", (identifier, project_id, body.question, now()))
+            if body.mode == "evidence_only":
+                db.execute("INSERT INTO evidence_only_runs(run_id) VALUES(?)", (identifier,))
+            if body.crossref:
+                db.execute("INSERT INTO run_crossref(run_id) VALUES(?)", (identifier,))
             if body.claim_id:
                 db.execute("INSERT INTO run_claims VALUES(?,?,?)", (identifier, project_id, body.claim_id))
             db.execute("INSERT INTO run_state(run_id,status,external,request_key,project_id) VALUES(?,?,?,?,?)",
                        (identifier, "queued", int(body.external), idempotency_key, project_id))
-            storage.event(db, identifier, "queued", {"question": body.question})
+            storage.event(db, identifier, "queued", {"question": body.question, "mode": body.mode})
             storage.audit(db, project_id, user, "run_queued", {"run_id": identifier})
         if auto_process:
             tasks.add_task(engine.execute, identifier)
-        return {"id": identifier, "status": "queued", "assessment": "unverified"}
+        return {"id": identifier, "status": "queued", "mode": body.mode, "assessment": "unverified"}
     @app.get("/projects/{project_id}/runs")
     def runs(project_id: str, user=Depends(authenticate)):
         with storage.connect() as db:
@@ -241,11 +253,14 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 if await request.is_disconnected():
                     return
                 try:
+                    # Read terminal state first so its committed final events are visible to the next query.
+                    state = await run_in_threadpool(run, project_id, run_id, user)
                     batch = await run_in_threadpool(events, project_id, run_id, cursor, user)
                     for event in batch:
                         cursor = event["id"]
                         yield f"id: {cursor}\ndata: {json.dumps(event)}\n\n"
-                    state = await run_in_threadpool(run, project_id, run_id, user)
+                    if len(batch) == 200:
+                        continue
                 except StorageUnavailable:
                     yield f"event: unavailable\ndata: {json.dumps({'detail': STORAGE_UNAVAILABLE_MESSAGE})}\n\n"
                     return
@@ -254,6 +269,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                     return
                 yield ": waiting\n\n"
                 await asyncio.sleep(.5)
+            yield 'event: reconnect\ndata: {}\n\n'
         return StreamingResponse(generate(), media_type="text/event-stream")
     @app.get("/projects/{project_id}/runs/{run_id}/report")
     def report(project_id: str, run_id: str, user=Depends(authenticate)):

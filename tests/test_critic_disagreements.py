@@ -120,3 +120,25 @@ def test_different_levels_are_still_surfaced_for_human_review():
     assert pair['signal'] == 'opposing_direction'
     assert not pair['automatic_verdict']
     assert not pair['context_verified']
+
+
+def test_clause_critic_routes_comparisons_by_outcome_and_exposure():
+    from ares.critic_clauses import compare_clauses
+    comparison = 'Adhesion strength increased when relative humidity rose.'
+    assert compare_clauses(comparison, 'When humidity rose, adhesion strength fell.') == 'opposing_outcome'
+    assert compare_clauses(comparison, 'When humidity fell, adhesion strength declined.') == 'matching_direction'
+    assert compare_clauses(comparison, 'When humidity rose, tensile strength fell.') == 'outcomes_not_matched'
+    assert compare_clauses(comparison, 'Adhesion strength did not increase when humidity rose.') == 'negation_needs_review'
+    assert compare_clauses(comparison, 'Adhesion strength fell when pressure rose.') == 'exposures_not_matched'
+    assert compare_clauses(comparison, 'Adhesion strength fell and stiffness rose.') is None
+
+
+def test_field_and_lab_paraphrase_is_a_review_candidate_only():
+    left = 'A separate observational field study of polyurethane coatings on aluminium reported that adhesion strength increased with humidity during curing.'
+    right = 'In a randomized laboratory study, adhesion strength decreased by 18% when relative humidity increased from 40% to 85% over 30 days at 25 °C.'
+    findings = [{'source_id': str(i), 'citation': f'S{i}', 'statement': text} for i, text in enumerate((left, right), 1)]
+    cites = [{'label': f'S{i}', 'url':str(i)} for i in (1, 2)]
+    assert critique(findings, cites)['potential_disagreements'] == []
+    flagged, = critique(findings, cites, compare_outcomes=True)['potential_disagreements']
+    assert flagged['signal'] == 'opposing_main_clause_direction'
+    assert not flagged['automatic_verdict'] and not flagged['context_verified']

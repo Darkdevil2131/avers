@@ -4,12 +4,12 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 from .providers import ProviderError
-from .study_identifiers import study_identifier
+from .study_identifiers import compare_evidence, study_identifier
 
 MAX_SEARCHES = 2
 
 
-def evidence_signals(findings, citations, criticism):
+def evidence_signals(findings, citations, criticism, question=None):
     """Counts describe retrieval coverage, never study quality or independence."""
     by_label = {citation['label']: citation for citation in citations}
     studies = {
@@ -30,7 +30,18 @@ def evidence_signals(findings, citations, criticism):
             routes['context_mismatch'] += 1
         else:
             routes['unresolved'] += 1
+    for note in criticism.get('comparison_notes', []):
+        if note['reason'] == 'review-conflict':
+            routes['review_conflict'] += 1
+        elif note['reason'] in {'context-mismatched', 'exposure_levels_differ'}:
+            routes['context_mismatch'] += 1
+    coverage = {}
+    if question is not None:
+        comparison = compare_evidence(findings, citations, question)
+        coverage = {'answerable_source_groups': comparison['study_identifiers'],
+                    'required_conditions': comparison['required_conditions']}
     return {
+        **coverage,
         'candidate_findings': len(findings),
         'candidate_study_ids': len(studies),
         'potential_disagreements': len(pairs),
@@ -62,9 +73,12 @@ def follow_up(question, signals):
     if routes['context_mismatch']:
         return ('compare_study_conditions', base + ' AND ("test conditions" OR protocol OR "study design")',
                 'Opposing findings differ in reviewed context or explicitly reported conditions. Search for methods and comparable evidence.')
-    if signals['candidate_study_ids'] < 2:
+    if signals.get('required_conditions') and not signals['answerable_source_groups']:
+        return ('find_reported_conditions', base + ' AND (methods OR protocol OR conditioning)',
+                'Retrieved findings do not state the requested measurements at the requested stage.')
+    if signals.get('answerable_source_groups', signals['candidate_study_ids']) < 2:
         return ('broaden_search', ' OR '.join(f'"{word}"' for word in tokens),
-                'The first retrieval found candidates from fewer than two study identifiers.')
+                'Fewer than two distinct source groups supplied a usable observation.')
     return None
 
 
@@ -168,6 +182,28 @@ class EvidenceCollector:
                 self.accept_document(frontier, pmcid, depth, result)
         self.references = [(pmcid, depth) for pmcid, depth in frontier if pmcid not in self.seen]
 
+    def collect_abstracts(self, discovery):
+        """Persist the parallel catalogue response on the database-owning thread."""
+        self.audit['abstracts_stored'] = 0
+        branch = {'provider': 'Crossref', 'status': 'budget_exhausted'}
+        self.audit['crossref'] = branch
+        try:
+            records = discovery()
+        except ProviderError as exc:
+            branch['status'] = 'unavailable'
+            self.audit['errors'].append({'stage': 'crossref', 'message': str(exc)})
+        else:
+            if self.stopped():
+                self.audit['bounded'] = True
+            elif records:
+                source_ids = self.store_sources(records)
+                self.records.extend(records)
+                self.audit['abstracts_stored'] = len(source_ids)
+                branch.update(status='collected', source_ids=source_ids)
+            else:
+                branch['status'] = 'no_eligible_abstracts'
+        self.event('abstract_search_completed', {**branch, 'count': self.audit['abstracts_stored']})
+
     def download(self, pmcid):
         try:
             return self.provider.fulltext(pmcid)
@@ -204,9 +240,10 @@ class EvidenceCollector:
     def finish(self):
         if self.references:
             self.audit['bounded'] = True
+        evidence_collected = self.audit['fulltext_stored'] or self.audit.get('abstracts_stored', 0)
         if self.audit['errors'] or self.audit['bounded']:
-            status = 'partial' if self.audit['metadata_records'] or self.audit['fulltext_stored'] else 'unavailable'
-        elif self.audit['fulltext_stored']:
+            status = 'partial' if self.audit['metadata_records'] or evidence_collected else 'unavailable'
+        elif evidence_collected:
             status = 'collected'
         else:
             status = 'metadata_only' if self.audit['metadata_records'] else 'no_results'

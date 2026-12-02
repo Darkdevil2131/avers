@@ -1,5 +1,7 @@
+import math
 import re
 from collections import Counter
+from . import critic_clauses
 from .evidence import compare_reviewed_findings
 from .exposure import compare_exposure, extract_exposure
 from .study_identifiers import diversify_evidence, evidence_identity, study_identifier
@@ -18,7 +20,55 @@ def plan(question):
                          {'action':'check_context_and_counterevidence','reason':'Matching text alone cannot establish a scientific conclusion'}],
             'budgets':{'search_requests':2,'fulltext_documents':4,'citation_depth':1,'passages':8,'deadline_seconds':180},
             'planner':'explicit-policy-v1','general_reasoning_model':False}
-def extract(citations,question, *, diversify=False):
+REPORTED_RESULT = re.compile(
+    r'\b(?:found|observed|demonstrated|showed|revealed|reported|predicted|identified|'
+    r'detected|measured|confirmed|accounted for|corresponded to|was higher|was lower)\b', re.I)
+PLANNED_RESULT = re.compile(r'\b(?:aim(?:s|ed)?|hypothesi[sz]e[d]?|will|would|could|propos(?:e|ed)|whether)\b', re.I)
+QUESTION_WORDS = set('what where which when how why does did can have has showed found observed reported measured results'.split())
+
+
+def rank_lexical_findings(findings, question, *, include_reported=False, passage_order=None):
+    """Score eligible observation sentences using BM25 over this run's candidate sentences."""
+    eligible = []
+    frequencies = Counter()
+    query = terms(question)
+    for finding in findings:
+        statement = finding['statement']
+        # A neutral methods sentence can contain the requested measurements.
+        if not DIRECTION.search(statement) and not extract_exposure(statement, finding['start_offset']):
+            shared = (terms(statement) & query) - QUESTION_WORDS
+            descriptive = (passage_order is not None and len(shared) >= 3
+                           and len(shared) >= 0.4 * len(query - QUESTION_WORDS))
+            if (not include_reported or len(shared) < 2 or not (REPORTED_RESULT.search(statement) or descriptive)
+                    or PLANNED_RESULT.search(statement) or statement.rstrip().endswith('?')):
+                continue
+        words = [word.casefold() for word in WORDS.findall(statement) if word.casefold() not in STOP]
+        if words:
+            counts = Counter(words)
+            eligible.append((finding, counts, len(words)))
+            frequencies.update(counts.keys())
+    if not eligible:
+        return []
+    size = len(eligible)
+    average = sum(length for _, _, length in eligible) / size
+    ranked = []
+    for finding, counts, length in eligible:
+        score = 0.0
+        for term in sorted(query.intersection(counts)):
+            inverse_frequency = math.log1p((size - frequencies[term] + 0.5) / (frequencies[term] + 0.5))
+            normalizer = 1.2 * (0.25 + 0.75 * length / average)
+            score += inverse_frequency * counts[term] * 2.2 / (counts[term] + normalizer)
+        method = 'lexical-sentence-bm25-v1'
+        if passage_order is not None:
+            # The retriever ranked the complete passage. Preserve a bounded part of
+            # that signal when a short sentence shares words with several papers.
+            score *= 1.0 + 1.0 / (1 + passage_order[finding['citation']])
+            method = 'passage-weighted-lexical-v1'
+        ranked.append(dict(finding, method=method, selection_score=score))
+    return sorted(ranked, key=lambda finding: -finding['selection_score'])
+
+
+def finding_candidates(citations, question):
     """Extract candidates verbatim; no generated claims or guessed study attributes."""
     findings=[];q=terms(question)
     seen=set()
@@ -42,6 +92,11 @@ def extract(citations,question, *, diversify=False):
                              'study_design':design,'context_verified':False,'method':'extractive-pattern-v1',
                              'passage_relevance_score':citation.get('rerank_score'),'status':'candidate','limitations':['Sentence-level extraction; study context and scientific interpretation require review']})
             if len(findings)>=80:break
+    return findings
+
+
+def extract(citations,question, *, diversify=False, rank_fallback=False, include_reported=False, weight_passages=False):
+    findings = finding_candidates(citations, question)
     if not findings:return []
     try:
         from .retrieval import DENSE
@@ -52,7 +107,16 @@ def extract(citations,question, *, diversify=False):
             finding['method']='context-weighted-sentence-reranker-v2'
         findings.sort(key=lambda f:-f['selection_score'])
     except (ImportError,OSError,ValueError,RuntimeError):
-        findings=[f for f in findings if DIRECTION.search(f['statement'])]
+        if rank_fallback:
+            passage_order = {c['label']: i for i, c in enumerate(citations)} if weight_passages else None
+            findings = rank_lexical_findings(findings, question, include_reported=include_reported,
+                                             passage_order=passage_order)
+        else:
+            findings=[f for f in findings if DIRECTION.search(f['statement'])]
+    return select_findings(findings, citations, diversify)
+
+
+def select_findings(findings, citations, diversify):
     # Keep a small review queue; scores measure relevance, never entailment/truth.
     if diversify:
         by_label = {citation['label']: citation for citation in citations}
@@ -68,11 +132,12 @@ def extract(citations,question, *, diversify=False):
     return selected
 
 def extract_for_report(citations, question):
-    return extract(citations, question, diversify=True)
+    return extract(citations, question, diversify=True, rank_fallback=True, include_reported=True, weight_passages=True)
 
 
-def critique(findings,citations,reviewed_contexts=None):
+def critique(findings,citations,reviewed_contexts=None, *, compare_outcomes=False):
     pairs=[]
+    comparison_notes = []
     sources={c['label']:c for c in citations}
     identities = {label: study_identifier(c.get('study_id') or c['url']) for label, c in sources.items()}
     for index,left in enumerate(findings):
@@ -84,14 +149,30 @@ def critique(findings,citations,reviewed_contexts=None):
             direction=proposal_critic({'statement':left['statement'],'basis_quote':right['statement']})['direction_check']
             opposing=direction['opposing_direction_words']
             negated=negative(left['statement'])!=negative(right['statement'])
-            if overlap>=.35 and (opposing or negated):
+            signal = 'opposing_direction' if opposing else 'different_negation'
+            flagged = overlap >= .35 and (opposing or negated)
+            context = compare_reviewed_findings(left, right, reviewed_contexts or {})
+            if compare_outcomes:
+                comparison = critic_clauses.compare_clauses(left['statement'], right['statement'])
+                if context['state'] in {'review-conflict', 'context-mismatched'}:
+                    comparison = context['state']
+                elif direction['different_named_levels']:
+                    comparison = 'exposure_levels_differ'
+                if comparison == 'opposing_outcome':
+                    flagged, signal = True, 'opposing_main_clause_direction'
+                elif comparison is not None:
+                    if flagged or comparison in {'review-conflict', 'context-mismatched', 'negation_needs_review'}:
+                        comparison_notes.append({'left': left['citation'], 'right': right['citation'],
+                                                 'reason': comparison, 'reviewed_context': context})
+                    flagged = False
+            if flagged:
                 left_identity = identities.get(left['citation'])
                 same_study = bool(left_identity and left_identity == identities.get(right['citation']))
-                context = compare_reviewed_findings(left, right, reviewed_contexts or {})
                 pairs.append({'left':left['citation'],'right':right['citation'],'state':'potential_disagreement',
-                              'reason':('Related wording with opposing direction words' if opposing else 'Related wording with different negation')+'; context is not verified',
+                              'reason':('Explicit outcome clauses have opposing directions' if signal == 'opposing_main_clause_direction'
+                                        else 'Related wording with opposing direction words' if opposing else 'Related wording with different negation')+'; context is not verified',
                               'left_statement':left['statement'],'right_statement':right['statement'],
-                              'signal':'opposing_direction' if opposing else 'different_negation',
+                              'signal':signal,
                               'same_study_identifier':same_study,
                               'reviewed_context':context,
                               'reported_exposure_comparison':compare_exposure(left, right),
@@ -103,7 +184,8 @@ def critique(findings,citations,reviewed_contexts=None):
     groups={}
     for label, identity in identities.items():
         groups.setdefault(identity, []).append(label)
-    return {'potential_disagreements':pairs[:12],'study_identifier_groups':list(groups.values()),
+    return {**({'comparison_notes': comparison_notes} if compare_outcomes else {}),
+            'potential_disagreements':pairs[:12],'study_identifier_groups':list(groups.values()),
             'independence_verified':False,'missing_checks':['Full study context','Risk of bias','Independent study identity','Expert scientific appraisal'],
             'decision':'abstain_from_scientific_verdict','reason':'Extractive candidates and retrieval scores do not validate scientific support'}
 def propose(findings,question):
@@ -123,7 +205,7 @@ def propose_exposure_test(findings, criticism):
     by_quote = {(finding['citation'], finding['statement']): finding for finding in findings}
     pairs = criticism['potential_disagreements']
     for pair in pairs:
-        if pair['signal'] != 'opposing_direction' or pair['same_study_identifier']:
+        if pair['signal'] not in {'opposing_direction', 'opposing_main_clause_direction'} or pair['same_study_identifier']:
             continue
         left = by_quote[(pair['left'], pair['left_statement'])]
         right = by_quote[(pair['right'], pair['right_statement'])]

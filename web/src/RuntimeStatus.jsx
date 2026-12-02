@@ -36,6 +36,7 @@ export default function RuntimeStatus({token}) {
   }
   return <section className="runtime-status" aria-label="Server connection" role="status">
     <p>{message}</p>
+    {status?.storage_retention === 'ephemeral' && <p>Temporary workspace. Render can clear projects when the service sleeps or restarts. Download your report and replay bundle before leaving.</p>}
     {Array.isArray(status?.reasoning) && status.reasoning.length > 0 && <p>{status.reasoning.every(value => value === 'configured')
       ? 'Local model configured. Inference results appear in each report.'
       : 'Local model unavailable on one or more research processes. Extractive reports remain available.'}</p>}

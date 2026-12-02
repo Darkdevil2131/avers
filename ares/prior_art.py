@@ -34,6 +34,9 @@ def search_prior_art(question, collection, provider, stopped, event):
         event('external_search_failed', {'strategy': 'prior_art', 'message': 'Literature title search unavailable.'})
         return {**result, 'status': 'unavailable'}, []
     titles = [record for record in records if record.get('origin') != 'ncbi_metadata']
+    if any(item.get('origin') == 'ncbi_summary_metadata' for item in titles):
+        result['provider'] = 'NCBI PMC Summary'
+        collection['queries'][-1]['provider'] = result['provider']
     status = 'completed' if len(titles) == len(records) else 'titles_unavailable'
     event('external_search_completed', {'strategy': 'prior_art', 'count': len(titles), 'content': 'titles', 'status': status})
     return {**result, 'status': status, 'records': len(titles)}, titles

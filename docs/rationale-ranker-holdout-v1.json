@@ -1,0 +1,1802 @@
+{
+  "dataset_sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+  "seed": 20261202,
+  "policy": "scifact-linear-v1",
+  "weights_sha256": "c2a0af132bb495245c4e635018e0356c38521d14c356c820c3a7833a25b961a2",
+  "evaluation_documents": 1000,
+  "evaluation_documents_sha256": "7d4927c1712b7dbf4a2e10de1e5ba05976c64e35a4b11281fca8a209c55c2734",
+  "totals": {
+    "current_first": 16,
+    "current_any": 18,
+    "candidate_first": 23,
+    "candidate_any": 24,
+    "first_passages_first": 3,
+    "first_passages_any": 22,
+    "verified_spans": 638,
+    "annotated": 50,
+    "retrieved_paper": 46,
+    "controls": 8,
+    "inconclusive": 58
+  },
+  "cases": [
+    {
+      "claim_id": 111,
+      "gold_documents": [
+        "13513790"
+      ],
+      "retrieved_documents": [
+        "13513790",
+        "23418635",
+        "10546779",
+        "36651210",
+        "35008773",
+        "4784069",
+        "12040627",
+        "10273147"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 61,
+      "gold_documents": [
+        "13899137"
+      ],
+      "retrieved_documents": [
+        "13899137",
+        "45461275",
+        "31562330",
+        "57121667",
+        "22227889",
+        "5735492",
+        "437924",
+        "11238951"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 366,
+      "gold_documents": [
+        "13956305"
+      ],
+      "retrieved_documents": [
+        "13956305",
+        "25045244",
+        "8476213",
+        "6544701",
+        "15716328",
+        "20886584",
+        "1852826",
+        "15286783"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1142,
+      "gold_documents": [
+        "5260382"
+      ],
+      "retrieved_documents": [
+        "57574395",
+        "39903312",
+        "7042304",
+        "13072113",
+        "26907074",
+        "5260382",
+        "4679264",
+        "30464859"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 280,
+      "gold_documents": [
+        "25001628"
+      ],
+      "retrieved_documents": [
+        "25001628",
+        "22914228",
+        "14075252",
+        "13552682",
+        "2617858",
+        "13277623",
+        "12685434",
+        "35684881"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 531,
+      "gold_documents": [
+        "10546779",
+        "25413327",
+        "36651210"
+      ],
+      "retrieved_documents": [
+        "25413327",
+        "36651210",
+        "35443524",
+        "10546779",
+        "14296612",
+        "10273147",
+        "104130",
+        "9558539"
+      ],
+      "current": [
+        true,
+        true,
+        false
+      ],
+      "candidate": [
+        false,
+        true,
+        true
+      ],
+      "first_passages": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 657,
+      "gold_documents": [
+        "8533245"
+      ],
+      "retrieved_documents": [
+        "8533245",
+        "8246090",
+        "365896",
+        "19922508",
+        "2543135",
+        "1320137",
+        "26108767",
+        "4452659"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 694,
+      "gold_documents": [
+        "1071991"
+      ],
+      "retrieved_documents": [
+        "1071991",
+        "40365566",
+        "1933281",
+        "4421578",
+        "24879055",
+        "4380287",
+        "8144920",
+        "5800138"
+      ],
+      "current": [
+        false,
+        false,
+        true
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 98,
+      "gold_documents": [
+        "6540064"
+      ],
+      "retrieved_documents": [
+        "6540064",
+        "37205759",
+        "27995781",
+        "30915421",
+        "34935825",
+        "4678846",
+        "306311",
+        "5765455"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 863,
+      "gold_documents": [
+        "16361581",
+        "20568364"
+      ],
+      "retrieved_documents": [
+        "16361581",
+        "20568364",
+        "1346695",
+        "85326624",
+        "9505448",
+        "19561411",
+        "9558539",
+        "36310858"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        true,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 740,
+      "gold_documents": [
+        "23078022"
+      ],
+      "retrieved_documents": [
+        "23078022",
+        "43419566",
+        "7821634",
+        "26019505",
+        "27093166",
+        "24185667",
+        "38143689",
+        "23737024"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 854,
+      "gold_documents": [
+        "12206390"
+      ],
+      "retrieved_documents": [
+        "12206390",
+        "51972698",
+        "9547722",
+        "43483151",
+        "54490092",
+        "92499",
+        "31562330",
+        "21874312"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 242,
+      "gold_documents": [
+        "2212067"
+      ],
+      "retrieved_documents": [
+        "10704438",
+        "323335",
+        "2488880",
+        "23237995",
+        "42373943",
+        "33989422",
+        "4343437",
+        "11359243"
+      ],
+      "current": [
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 566,
+      "gold_documents": [
+        "16120395"
+      ],
+      "retrieved_documents": [
+        "16120395",
+        "26596106",
+        "2721426",
+        "11244195",
+        "984825",
+        "13338820",
+        "31148090",
+        "4999633"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "claim_id": 1171,
+      "gold_documents": [
+        "18956141"
+      ],
+      "retrieved_documents": [
+        "18956141",
+        "29367554",
+        "2543135",
+        "9614443",
+        "24185667",
+        "17188921",
+        "18473550",
+        "25251625"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1372,
+      "gold_documents": [
+        "21003930"
+      ],
+      "retrieved_documents": [
+        "21003930",
+        "12145359",
+        "25942757",
+        "2097256",
+        "219475",
+        "3619931",
+        "25938221",
+        "8318922"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 867,
+      "gold_documents": [
+        "14340571"
+      ],
+      "retrieved_documents": [
+        "14340571",
+        "12236208",
+        "5800138",
+        "15405204",
+        "22696649",
+        "23830488",
+        "18956141",
+        "24323695"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 542,
+      "gold_documents": [
+        "19688024"
+      ],
+      "retrieved_documents": [
+        "19688024",
+        "41337677",
+        "27093166",
+        "23078022",
+        "34445160",
+        "9185195",
+        "9614443",
+        "16686383"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 1050,
+      "gold_documents": [
+        "19878070"
+      ],
+      "retrieved_documents": [
+        "19878070",
+        "18691097",
+        "275294",
+        "44624045",
+        "20526907",
+        "9196472",
+        "7639744",
+        "13882658"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 189,
+      "gold_documents": [
+        "4421578"
+      ],
+      "retrieved_documents": [
+        "4421578",
+        "23915841",
+        "26038789",
+        "21216726",
+        "798152",
+        "16511863",
+        "1546650",
+        "23531592"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 626,
+      "gold_documents": [
+        "16355392"
+      ],
+      "retrieved_documents": [
+        "16355392",
+        "22241778",
+        "35008773",
+        "9460704",
+        "24185667",
+        "39291138",
+        "27396415",
+        "26071782"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 860,
+      "gold_documents": [
+        "16066726"
+      ],
+      "retrieved_documents": [
+        "16066726",
+        "5273056",
+        "24707550",
+        "2825380",
+        "42873134",
+        "41913714",
+        "21258863",
+        "17049436"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1311,
+      "gold_documents": [
+        "13763195"
+      ],
+      "retrieved_documents": [
+        "7029990",
+        "13552682",
+        "13868795",
+        "9505448",
+        "30437264",
+        "13384318",
+        "663464",
+        "23727313"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 306,
+      "gold_documents": [
+        "7821634"
+      ],
+      "retrieved_documents": [
+        "7821634",
+        "35962023",
+        "24190159",
+        "41646286",
+        "33667484",
+        "10015292",
+        "8446259",
+        "238409"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 919,
+      "gold_documents": [
+        "16422880"
+      ],
+      "retrieved_documents": [
+        "16422880",
+        "7639744",
+        "12145359",
+        "25157790",
+        "21495419",
+        "9394119",
+        "21874312",
+        "12206390"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 640,
+      "gold_documents": [
+        "6503185"
+      ],
+      "retrieved_documents": [
+        "40900567",
+        "6503185",
+        "17925632",
+        "3770726",
+        "1852826",
+        "17433284",
+        "3773719",
+        "2526777"
+      ],
+      "current": [
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 203,
+      "gold_documents": [
+        "9558539"
+      ],
+      "retrieved_documents": [
+        "9558539",
+        "39465575",
+        "8702697",
+        "7583725",
+        "2608447",
+        "3727986",
+        "23830488",
+        "5774746"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "claim_id": 160,
+      "gold_documents": [
+        "52874170"
+      ],
+      "retrieved_documents": [
+        "52874170",
+        "5260382",
+        "23816832",
+        "1225513",
+        "57574395",
+        "2014909",
+        "33554389",
+        "22505710"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1255,
+      "gold_documents": [
+        "16939583"
+      ],
+      "retrieved_documents": [
+        "16939583",
+        "23036207",
+        "25413327",
+        "17933691",
+        "13072113",
+        "39465575",
+        "11902109",
+        "19343151"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 1238,
+      "gold_documents": [
+        "3654468"
+      ],
+      "retrieved_documents": [
+        "3654468",
+        "52874170",
+        "15648443",
+        "15048300",
+        "5114940",
+        "12258338",
+        "49432306",
+        "4678846"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 1106,
+      "gold_documents": [
+        "6710713"
+      ],
+      "retrieved_documents": [
+        "6710713",
+        "12789595",
+        "7639744",
+        "17626822",
+        "9547722",
+        "44660616",
+        "8002529",
+        "20526907"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "claim_id": 355,
+      "gold_documents": [
+        "12800122",
+        "38380061"
+      ],
+      "retrieved_documents": [
+        "38380061",
+        "16057926",
+        "12800122",
+        "34537906",
+        "12922760",
+        "4340509",
+        "11902109",
+        "1641873"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 631,
+      "gold_documents": [
+        "5468807"
+      ],
+      "retrieved_documents": [
+        "5468807",
+        "4325398",
+        "12685434",
+        "58006489",
+        "2727303",
+        "21891856",
+        "14075252",
+        "40781557"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 749,
+      "gold_documents": [
+        "13868795"
+      ],
+      "retrieved_documents": [
+        "19688024",
+        "1933281",
+        "2462673",
+        "24879055",
+        "85326624",
+        "30184745",
+        "6544701",
+        "18126445"
+      ],
+      "current": [
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1406,
+      "gold_documents": [
+        "2617858"
+      ],
+      "retrieved_documents": [
+        "2617858",
+        "39291138",
+        "26710772",
+        "6157371",
+        "23727313",
+        "6910577",
+        "2576811",
+        "90064424"
+      ],
+      "current": [
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 955,
+      "gold_documents": [
+        "2078658",
+        "30507607"
+      ],
+      "retrieved_documents": [
+        "1684489",
+        "8331432",
+        "13790144",
+        "751192",
+        "3052213",
+        "25629722",
+        "18038955",
+        "10786948"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 815,
+      "gold_documents": [
+        "8148304"
+      ],
+      "retrieved_documents": [
+        "8148304",
+        "4409524",
+        "24725136",
+        "6315132",
+        "7317051",
+        "980008",
+        "13763195",
+        "15113221"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1333,
+      "gold_documents": [
+        "1649738"
+      ],
+      "retrieved_documents": [
+        "1649738",
+        "1153655",
+        "6559701",
+        "35314705",
+        "11344428",
+        "601033",
+        "11238951",
+        "35443524"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 940,
+      "gold_documents": [
+        "12258338"
+      ],
+      "retrieved_documents": [
+        "12258338",
+        "52874170",
+        "15648443",
+        "5114940",
+        "49432306",
+        "4678846",
+        "29845974",
+        "1454773"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 568,
+      "gold_documents": [
+        "23418635"
+      ],
+      "retrieved_documents": [
+        "23418635",
+        "2078658",
+        "92499",
+        "4784069",
+        "14581009",
+        "12040627",
+        "30507607",
+        "35008773"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 330,
+      "gold_documents": [
+        "9505448"
+      ],
+      "retrieved_documents": [
+        "9505448",
+        "35448676",
+        "29807737",
+        "2619579",
+        "8417211",
+        "13868795",
+        "19079491",
+        "23393712"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 441,
+      "gold_documents": [
+        "2014909"
+      ],
+      "retrieved_documents": [
+        "25726838",
+        "2014909",
+        "23816832",
+        "3559136",
+        "5260382",
+        "52874170",
+        "21891856",
+        "9505402"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 752,
+      "gold_documents": [
+        "19800147"
+      ],
+      "retrieved_documents": [
+        "19800147",
+        "29366489",
+        "53211308",
+        "17209919",
+        "14192687",
+        "14581009",
+        "8702697",
+        "4489217"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 346,
+      "gold_documents": [
+        "11902109"
+      ],
+      "retrieved_documents": [
+        "17933691",
+        "21804115",
+        "11902109",
+        "3863543",
+        "22517564",
+        "85326624",
+        "16389141",
+        "21932050"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 221,
+      "gold_documents": [
+        "19205437"
+      ],
+      "retrieved_documents": [
+        "19205437",
+        "19079491",
+        "36464673",
+        "1605392",
+        "6157371",
+        "42873134",
+        "17049436",
+        "34630025"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 1224,
+      "gold_documents": [
+        "21932050",
+        "34016987"
+      ],
+      "retrieved_documents": [
+        "30933307",
+        "21932050",
+        "10450300",
+        "20675284",
+        "23305884",
+        "6559701",
+        "19343151",
+        "21216726"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 266,
+      "gold_documents": [
+        "22405338"
+      ],
+      "retrieved_documents": [
+        "22405338",
+        "10189634",
+        "12232678",
+        "19974105",
+        "23918031",
+        "10704438",
+        "23237995",
+        "37488367"
+      ],
+      "current": [
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 1127,
+      "gold_documents": [
+        "27466734"
+      ],
+      "retrieved_documents": [
+        "27466734",
+        "7115651",
+        "14853989",
+        "16233471",
+        "54490092",
+        "24555878",
+        "28894097",
+        "6070278"
+      ],
+      "current": [
+        false,
+        true,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 846,
+      "gold_documents": [
+        "22696649"
+      ],
+      "retrieved_documents": [
+        "22696649",
+        "14407673",
+        "2236768",
+        "83667891",
+        "21003930",
+        "219475",
+        "1910120",
+        "5800138"
+      ],
+      "current": [
+        true,
+        false,
+        false
+      ],
+      "candidate": [
+        true,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 570,
+      "gold_documents": [
+        "20333864"
+      ],
+      "retrieved_documents": [
+        "20333864",
+        "32534305",
+        "40667577",
+        "36310858",
+        "8963413",
+        "8774475",
+        "5774746",
+        "2727303"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 1275,
+      "gold_documents": [],
+      "retrieved_documents": [
+        "1320137",
+        "17208742",
+        "3512154",
+        "28264919",
+        "25488034",
+        "16389141",
+        "25373397",
+        "4343811"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1067,
+      "gold_documents": [],
+      "retrieved_documents": [
+        "15659108",
+        "14652521",
+        "45920278",
+        "18670",
+        "8570478",
+        "10874408",
+        "3052213",
+        "20611846"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1195,
+      "gold_documents": [],
+      "retrieved_documents": [
+        "2617858",
+        "4407455",
+        "41913714",
+        "8219248",
+        "25175223",
+        "22495397",
+        "36464673",
+        "9889151"
+      ],
+      "current": [
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 526,
+      "gold_documents": [],
+      "retrieved_documents": [
+        "3863543",
+        "4366738",
+        "8702697",
+        "14496749",
+        "4422868",
+        "11902109",
+        "24185667",
+        "19132741"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 696,
+      "gold_documents": [],
+      "retrieved_documents": [
+        "5704562",
+        "29366489",
+        "18956141",
+        "5774746",
+        "7046487",
+        "40365566",
+        "40558887",
+        "21804115"
+      ],
+      "current": [
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1112,
+      "gold_documents": [],
+      "retrieved_documents": [
+        "1686881",
+        "43483151",
+        "21050357",
+        "25404036",
+        "323335",
+        "16180601",
+        "28894097",
+        "44660616"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1164,
+      "gold_documents": [],
+      "retrieved_documents": [
+        "28614776",
+        "3113630",
+        "11359243",
+        "1970884",
+        "41256402",
+        "9505402",
+        "27438378",
+        "24311787"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1364,
+      "gold_documents": [],
+      "retrieved_documents": [
+        "4449524",
+        "24450344",
+        "13902570",
+        "596817",
+        "16167746",
+        "36558211",
+        "29807737",
+        "23400191"
+      ],
+      "current": [
+        false,
+        false,
+        false
+      ],
+      "candidate": [
+        false,
+        false,
+        false
+      ],
+      "first_passages": [
+        false,
+        false,
+        false
+      ]
+    }
+  ]
+}

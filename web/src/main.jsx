@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReviewedClaim from './ReviewedClaim';
 import { createRoot } from 'react-dom/client';
 import Scene from './Scene';
+import {researchActivity} from './researchActivity';
 import Evidence from './Evidence';
 import Memory from './Memory';
 import ProposalReview, {ExperimentPlan, PriorArt} from './ProposalReview';
@@ -11,12 +12,16 @@ import RuntimeStatus from './RuntimeStatus';
 import DisagreementReview, {ReportedExposure} from './DisagreementReview';
 import './style.css';
 const STAGES = {
+  evidence_ready: 'Checked passages available', hypotheses_skipped: 'Evidence-only report requested',
   collection_summary: 'Source collection recorded',
   reasoner_started: 'Preparing local reasoning', reasoner_completed: 'Local reasoning finished', planner_decision: 'Research strategy adjusted', queued: 'Research queued', plan: 'Research plan created',
   external_search_started: 'Searching Europe PMC',
+  abstract_search_started: 'Searching Crossref for licensed abstracts',
+  abstract_search_completed: 'Crossref search finished',
   spider_fetch: 'Fetching open-access document', document_ingested: 'Full text stored', document_rejected: 'Document unavailable or license rejected', memory_retrieval: 'Retrieving project evidence', extract: 'Extracting candidate findings', critic: 'Checking evidence limits', hypothesize: 'Proposing follow-up tests', external_search_completed: 'Metadata received', external_search_failed: 'Source unavailable',
   parallel_document_fetch: 'Fetching documents in parallel',
   research_branches_joined: 'Project and literature searches joined',
+  passages_loaded: 'Project evidence loaded',
   retrieval_started: 'Searching project evidence', retrieve: 'Project passages retrieved', audit: 'Citation spans checked',
   report: 'Report saved', failed: 'Research failed', cancelled: 'Research cancelled',
 };
@@ -30,6 +35,7 @@ export function App() {
   const [run, setRun] = useState(null), [events, setEvents] = useState([]), [report, setReport] = useState(null);
   const [streamError, setStreamError] = useState(false), [streamAttempt, setStreamAttempt] = useState(0);
   const [question, setQuestion] = useState(''), [external, setExternal] = useState(false);
+  const [mode, setMode] = useState('investigate');
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [tab, setTab] = useState('research'), [modal, setModal] = useState(null), [busy, setBusy] = useState(false);
   const [reduced, setReduced] = useState(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -69,27 +75,34 @@ export function App() {
     let latest = 0;
     async function load() {
       const prefix = '/projects/' + projectId + '/runs/' + runId;
-      const response = await fetch(prefix + '/stream', { signal: controller.signal, headers: { Authorization: 'Bearer ' + token } });
-      if (!response.ok) throw new Error('Could not connect to research events.');
-      const reader = response.body.getReader(), decoder = new TextDecoder();
-      let buffer = '';
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let boundary;
-        while ((boundary = buffer.indexOf('\n\n')) !== -1) {
-          const block = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
-          const data = block.split('\n').find(line => line.startsWith('data: '));
-          if (!data) continue;
-          const item = JSON.parse(data.slice(6));
-          if (block.split('\n').includes('event: unavailable')) throw new Error(item.detail);
-          if (item.id && item.id > latest) {
-            latest = item.id;
-            setEvents(items => [...items, item]);
+      let reconnect;
+      do {
+        reconnect = false;
+        const response = await fetch(prefix + '/stream' + (latest ? '?after=' + latest : ''), { signal: controller.signal, headers: { Authorization: 'Bearer ' + token } });
+        if (!response.ok) throw new Error('Could not connect to research events.');
+        const reader = response.body.getReader(), decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let boundary;
+          while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+            const block = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
+            const data = block.split('\n').find(line => line.startsWith('data: '));
+            if (!data) continue;
+            if (controller.signal.aborted || activeProject.current !== projectId) return;
+            if (block.split('\n').includes('event: reconnect')) { reconnect = true; continue; }
+            const item = JSON.parse(data.slice(6));
+            if (block.split('\n').includes('event: unavailable')) throw new Error(item.detail);
+            if (item.id && item.id > latest) {
+              latest = item.id;
+              setEvents(items => [...items, item]);
+              if (item.stage === 'plan') setRun(current => current?.id === runId && current.status === 'queued' ? {...current, status: 'running'} : current);
+            }
           }
         }
-      }
+      } while (reconnect && !controller.signal.aborted);
       if (controller.signal.aborted || activeProject.current !== projectId) return;
       const status = await api(prefix);
       if (controller.signal.aborted || activeProject.current !== projectId) return;
@@ -115,7 +128,7 @@ export function App() {
     try {
       const created = await api('/projects/' + project.id + '/runs', {
         method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ question, external, ...(selectedClaim ? {claim_id: selectedClaim.id} : {}) }),
+        body: JSON.stringify({ question, mode, external, crossref: external, ...(selectedClaim ? {claim_id: selectedClaim.id} : {}) }),
       });
       setEvents([]); setReport(null); setRun({ ...created, question }); setTab('research');
       await refresh(project.id);
@@ -205,7 +218,9 @@ export function App() {
     return () => { document.removeEventListener('keydown', keys); previous?.focus(); };
   }, [modal?.type, !!user]);
   const selectedEvent = events.at(-1);
+  const preview = events.findLast(event => event.stage === 'evidence_ready' || event.stage === 'plan');
   const running = run && !TERMINAL.has(run.status);
+  const activeBranches = useMemo(() => researchActivity(events, running), [events, running]);
   return <div className="app">
     <aside className="app-sidebar" inert={!user || !!modal}>
       <div className="brand"><div className="brand-mark">A</div><div>ARES<small>Scientific intelligence</small></div></div>
@@ -237,18 +252,23 @@ export function App() {
         <div className="page-title"><div><p className="eyebrow">EVIDENCE FIRST</p><h1>{tab === 'research' ? 'Research, with a record.' : tab === 'memory' ? 'Keep research reviewable.' : tab === 'evidence' ? 'Review the scientific context.' : 'Your research sources.'}</h1><p>{tab === 'research' ? 'Define a hypothesis. Collect evidence. Inspect every decision.' : 'Versioned source text, provenance, and review status in one place.'}</p></div><button className="secondary" disabled={!project || project.role === 'viewer'} onClick={() => setModal({ type: 'source' })}>＋ Add source</button></div>
 
         {tab === 'research' ? <>
-          <Workflow events={events} run={run}/>
           <section className="map-card">
             <div className="map-top"><span><i className="status-light"/>{running ? STAGES[selectedEvent?.stage] || 'Waiting for worker' : 'Research activity'}</span><span>{sources.length} stored sources · {report?.citations.length || 0} cited passages</span></div>
-            <Scene sources={sources} cited={cited} reduced={reduced} activity={selectedEvent} running={running}/>
+            <Scene sources={sources} cited={cited} reduced={reduced} activity={activeBranches}/>
             <div className="map-bottom"><span>PROJECT KNOWLEDGE</span><span className="legend"><i/> Stored source <i className="lime"/> Cited in this report</span></div>
           </section>
           <form className="question-box" onSubmit={submit}>
             <label htmlFor="question">What would you like to investigate?</label>
             <textarea id="question" value={question} onChange={event => setQuestion(event.target.value)} minLength={8} maxLength={2000} required placeholder="How does humidity affect the stability of protective coatings?" rows={2}/>
+            <fieldset className="research-mode">
+              <legend>Report type</legend>
+              <label><input type="radio" name="run-mode" checked={mode === 'investigate'} onChange={() => setMode('investigate')}/><span><strong>Full investigation</strong><small>Review evidence and propose follow-up tests.</small></span></label>
+              <label><input type="radio" name="run-mode" checked={mode === 'evidence_only'} onChange={() => setMode('evidence_only')}/><span><strong>Evidence only</strong><small>Collect sources, check quotations and export findings.</small></span></label>
+            </fieldset>
             {selectedClaim && <p>Assessing reviewed claim: {selectedClaim.statement} <button type="button" className="quiet" onClick={() => setSelectedClaim(null)}>Clear selection</button></p>}
-            <div className="question-actions"><label className="checkbox"><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)}/> Collect open-access literature</label><button className="primary" disabled={!project || busy || project.role === 'viewer'}>Start research <span>↗</span></button></div>
+            <div className="question-actions"><label className="checkbox"><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)}/> Search Europe PMC, NCBI PMC and Crossref with this question</label><button className="primary" disabled={!project || busy || project.role === 'viewer'}>Start research <span>↗</span></button></div>
           </form>
+          <Workflow events={events} run={run}/>
           <div className="results-grid">
             <section className="report-panel">
               <div className="section-heading"><h2>Evidence report</h2>{report && <div><button className="quiet" onClick={download}>Download Markdown</button><button className="quiet" onClick={() => downloadFile('/runs/' + run.id + '/report.pdf', 'ares-report.pdf')}>Download PDF</button><button className="quiet" onClick={() => downloadFile('/runs/' + run.id + '/report.json', 'ares-report.json')}>Download JSON</button><button className="quiet" onClick={() => downloadFile('/runs/' + run.id + '/replay.json', 'ares-replay.json')}>Download replay bundle</button></div>}</div>
@@ -257,18 +277,23 @@ export function App() {
                 {report.outdated_sources.length > 0 && <p className="warning">Source reviews have changed since this report was saved. Start a new run to refresh the evidence.</p>}
                 {report.review_links_changed && <p className="warning">Reviewed evidence was added after this assessment. Start a new run to include it.</p>}
                 <h3>{report.question}</h3>{report.summary_status && <small>{report.summary_status}</small>}<p>{report.summary}</p>{report.reasoner && <p>Local reasoning: {report.reasoner.status}{report.reasoner.reason ? ' — ' + report.reasoner.reason : ''}</p>}{report.reasoner?.retry && <p>One model correction attempt followed a potential opposition. The result requires scientific review.</p>}
+                {report.execution?.finding_selection && <details><summary>Evidence selection method</summary>
+                  <p>{report.execution.finding_selection === 'scifact-linear-v1' ? 'Experimental sentence ranker trained on annotated scientific abstracts.' : 'Recorded selection policy'} <code>{report.execution.finding_selection}</code></p>
+                  {report.execution.selector_sha256 && <p>Model SHA-256 <code>{report.execution.selector_sha256}</code></p>}
+                </details>}
                 {report.reviewed_claim && <ReviewedClaim claim={report.reviewed_claim}/>}
                 {report.evidence_comparison?.observations.length > 0 && <section aria-label="Evidence across sources">
                   <h3>Evidence across sources</h3>
                   <p>{report.evidence_comparison.scope}</p>
                   {report.evidence_comparison.observations.map(item => <article className="citation" key={item.citation}>
-                    <span>[{item.citation}] {item.title}</span>
+                    <a href={'#passage-' + item.citation}>[{item.citation}] {item.title}</a>
                     <blockquote>{item.quote}</blockquote>
                   </article>)}
                 </section>}
                 {report.retrieval && <p className="warning">Retrieval: {report.retrieval.mode} · {report.retrieval.dense_available ? 'Dense embeddings + keyword search' : report.retrieval.reason || 'No indexed passages'}</p>}
                 {report.collection && <section aria-label="Source collection"><h3>Source collection</h3>
                   <p>Status: {report.collection.status.replaceAll('_', ' ')} · {report.collection.metadata_records} metadata records · {report.collection.fulltext_stored} full texts stored</p>
+                  {report.collection.crossref && <p>Crossref abstracts · {report.collection.crossref.status.replaceAll('_', ' ')} · {report.collection.abstracts_stored} stored</p>}
                   <p>{report.collection.scope}</p>
                   {report.collection.bounded && <p className="warning">The collection limit was reached. This search is incomplete.</p>}
                   {report.collection.errors.map((item,i)=><div className="warning" key={i}>
@@ -287,17 +312,25 @@ export function App() {
                   <details><summary>Search strategy and queries</summary>{report.collection.queries.map((item,i)=><div key={i}><p>{item.strategy}: {item.query}</p>{item.reason && <p>{item.reason}</p>}{item.provider && <p>Metadata provider: {item.provider}</p>}{item.fallback_used && <p>Europe PMC was unavailable or returned an invalid response; the fallback was used.</p>}</div>)}</details>
                 </section>}
                 {report.findings?.length > 0 && <section><h3>Extracted candidate findings</h3><p>Exact source statements. Scientific meaning and study context still require review.</p>{report.findings.map((f,i)=><article className="citation" key={i}><span>{f.citation} · {f.method}</span><blockquote>{f.statement}</blockquote><p>Measurements found: {f.measurements.join(', ')||'none'}</p><ReportedExposure values={f.reported_exposure}/></article>)}</section>}
-                {report.critique && <details><summary>Evidence critic decision</summary><p>{report.critique.reason}</p>{report.critique.missing_checks.map(x=><p key={x}>{x}</p>)}{report.critique.potential_disagreements.map((pair,i)=><DisagreementReview key={i} pair={pair}/>)}{report.critique.rejected_proposals?.map((r,i)=><p key={'rejected'+i}>Rejected model proposal: {r.check.reasons.join('; ')}</p>)}</details>}
-                {report.hypotheses?.map((h,i)=><article className="citation" key={'h'+i}><h3>Follow-up proposal · requires review</h3><p>{h.statement}</p>{!h.evidence_refs?.length && <blockquote>{h.basis_quote}</blockquote>}<p>{h.mechanism}</p><p>Falsification: {h.falsification}</p><ExperimentPlan plan={h.experiment_plan} evidence={h.evidence_refs}/><PriorArt screen={h.prior_art}/>{h.kind !== 'exposure_comparison_candidate' && <ProposalReview check={h.consistency_check}/>}<p>No experiment has been executed. Novelty has not been established.</p></article>)}
-                {report.citations.map(citation => <article className="citation" key={citation.label}>
-                  <div className="citation-heading"><span className="citation-label">{citation.label}</span><span>{citation.origin.endsWith('_metadata') ? 'Bibliographic metadata' : citation.origin.endsWith('_fulltext') ? 'Licensed full-text passage' : 'Source passage'}</span></div>
+                {report.critique && <details><summary>Evidence critic decision</summary><p>{report.critique.reason}</p>{report.critique.missing_checks.map(x=><p key={x}>{x}</p>)}{report.critique.potential_disagreements.map((pair,i)=><DisagreementReview key={i} pair={pair}/>)}{report.critique.comparison_notes?.map((note,i)=><p key={'context'+i}>[{note.left}] / [{note.right}] · {note.reason.replaceAll('_',' ')}</p>)}{report.critique.rejected_proposals?.map((r,i)=><p key={'rejected'+i}>Rejected model proposal: {r.check.reasons.join('; ')}</p>)}</details>}
+                {report.hypotheses?.map((h,i)=><article className="citation" key={'h'+i}><h3>Follow-up proposal · requires review</h3><p>{h.statement}</p>{h.evidence_id && <small>Model-selected sentence {h.evidence_id} · characters {h.start_offset}–{h.end_offset}</small>}{!h.evidence_refs?.length && <blockquote>{h.basis_quote}</blockquote>}<p>{h.mechanism}</p><p>Falsification: {h.falsification}</p><ExperimentPlan plan={h.experiment_plan} evidence={h.evidence_refs}/><PriorArt screen={h.prior_art}/>{h.kind !== 'exposure_comparison_candidate' && <ProposalReview check={h.consistency_check}/>}<p>No experiment has been executed. Novelty has not been established.</p></article>)}
+                {report.citations.map(citation => <article className="citation" key={citation.label} id={'passage-' + citation.label} tabIndex={-1}>
+                  <div className="citation-heading"><span className="citation-label">{citation.label}</span><span>{citation.origin.endsWith('_metadata') ? 'Bibliographic metadata' : citation.origin.endsWith('_fulltext') ? 'Licensed full-text passage' : citation.origin === 'crossref_abstract' ? 'Licensed publisher abstract via Crossref' : 'Source passage'}</span></div>
                   <h4>{citation.title}</h4>{citation.pdf_pages?.length > 0 && <p>PDF pages {citation.pdf_pages.map(item => item.page + (item.method === 'ocr' ? ' (OCR)' : '')).join(', ')}</p>}<blockquote>{citation.quote}</blockquote>
                   <div className="citation-meta"><a href={safeLink(citation.url)} target="_blank" rel="noreferrer">{citation.url}</a><span>Characters {citation.start_offset}–{citation.end_offset}</span></div>
                   {project.role === 'owner' && <div><button className="quiet" onClick={async()=>{try{await api('/projects/'+project.id+'/runs/'+run.id+'/feedback',{method:'POST',body:JSON.stringify({source_id:citation.source_id,relevant:true})});setError('Relevance feedback saved for future similar queries.')}catch(e){setError(e.message)}}}>Useful source</button><button className="quiet" onClick={async()=>{try{await api('/projects/'+project.id+'/runs/'+run.id+'/feedback',{method:'POST',body:JSON.stringify({source_id:citation.source_id,relevant:false})});setError('Relevance feedback saved for future similar queries.')}catch(e){setError(e.message)}}}>Not relevant</button></div>}
-                  <details><summary>Provenance</summary><p>{citation.license_status}</p><code>SHA-256 {citation.digest}</code><p>Stored {new Date(citation.retrieved_at).toLocaleString()}</p></details>
+                  <details><summary>Provenance</summary><p>{citation.license_status}</p>{citation.attribution?.length > 0 && <p>{citation.attribution.join(', ')}</p>}<code>SHA-256 {citation.digest}</code><p>Stored {new Date(citation.retrieved_at).toLocaleString()}</p></details>
                 </article>)}
                 <div className="limitations"><h4>Assessment limits</h4>{report.limitations.map(item => <p key={item}>{item}</p>)}</div>
-              </> : <div className="empty-report"><span>⌕</span><h3>{running ? 'Following the research workflow' : 'A clear path back to every source'}</h3><p>{running ? 'Progress appears as the backend finishes each step.' : 'Add source text and start a question to build an evidence report with exact citations.'}</p></div>}
+              </> : running && preview?.stage === 'evidence_ready' ? <section className="passage-preview" aria-label="Preliminary evidence">
+                <h3>Checked passages</h3>
+                <p>{preview.payload.passages} passages from {preview.payload.sources} sources. The final assessment is pending.</p>
+                {preview.payload.findings.map(f => <article className="citation" key={f.source_id + ':' + f.start_offset}>
+                  <h4>[{f.citation}] {f.title}</h4><blockquote>{f.quote}</blockquote>
+                  <small>Characters {f.start_offset}–{f.end_offset}</small>
+                </article>)}
+                {!preview.payload.findings.length && <p>The extractor found no candidate observations.</p>}
+              </section> : <div className="empty-report"><span>⌕</span><h3>{running ? 'Following the research workflow' : 'A clear path back to every source'}</h3><p>{running ? 'Progress appears as the backend finishes each step.' : 'Add source text and start a question to build an evidence report with exact citations.'}</p></div>}
             </section>
             <section className="activity-panel"><div className="section-heading"><h2>Activity</h2>{running && <button className="quiet" onClick={async () => { try { await api('/projects/' + project.id + '/runs/' + run.id + '/cancel', { method: 'POST' }); } catch (exc) { setError(exc.message); } }}>Cancel</button>}</div>
               {events.length ? <ol className="timeline">{events.map(event => <li key={event.id}><span className={'event-icon ' + (event.stage.includes('failed') ? 'failed' : '')}/><div><strong>{STAGES[event.stage] || event.stage}</strong><p>{event.payload.message || (event.payload.count !== undefined ? event.payload.count + ' records received' : event.payload.exact_spans_checked !== undefined ? event.payload.exact_spans_checked + ' exact spans checked' : event.payload.passages !== undefined ? event.payload.passages + ' matching passages' : event.stage === 'report' ? 'Report persisted with citations' : '')}</p><time>{new Date(event.created_at).toLocaleTimeString()}</time></div></li>)}</ol> : <p className="muted">Run activity will appear here.</p>}
@@ -305,7 +338,7 @@ export function App() {
           </div>
         </> : tab === 'memory' && project ? <Memory key={project.id} api={api} project={project}/> : tab === 'evidence' && project ? <Evidence key={project.id} api={api} project={project} sources={sources} onResearchClaim={claim=>{setSelectedClaim(claim);setQuestion(claim.statement);setTab('research')}}/> : <section className="source-list">
           {!sources.length && <div className="empty-report"><h3>No sources yet</h3><p>Add text you have permission to use, with its source URL and license information.</p></div>}
-          {sources.map(source => <article key={source.id}><div><span className="source-icon">▤</span></div><div className="source-content"><h3>{source.title}</h3><a href={safeLink(source.url)} target="_blank" rel="noreferrer">{source.url}</a><p>{source.text.slice(0, 220)}{source.text.length > 220 ? '…' : ''}</p><span className={'source-status ' + source.status}>{source.status}</span><span className="source-kind">{source.origin.replaceAll('_', ' ')}</span>{source.origin === 'user_pdf' && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/original.pdf', 'ares-source.pdf')}>Download original PDF</button>}{['user_pdf', 'europepmc_fulltext', 'ncbi_bioc_fulltext'].includes(source.origin) && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/document', 'ares-source-document.json')}>Download structured source</button>}</div><button className="quiet" disabled={project?.role === 'viewer'} onClick={() => setModal({ type: 'review', source })}>Review</button></article>)}
+          {sources.map(source => <article key={source.id}><div><span className="source-icon">▤</span></div><div className="source-content"><h3>{source.title}</h3><a href={safeLink(source.url)} target="_blank" rel="noreferrer">{source.url}</a><p>{source.text.slice(0, 220)}{source.text.length > 220 ? '…' : ''}</p><span className={'source-status ' + source.status}>{source.status}</span><span className="source-kind">{source.origin.replaceAll('_', ' ')}</span>{source.origin === 'user_pdf' && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/original.pdf', 'ares-source.pdf')}>Download original PDF</button>}{['user_pdf', 'europepmc_fulltext', 'ncbi_bioc_fulltext', 'ncbi_oai_fulltext', 'crossref_abstract'].includes(source.origin) && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/document', 'ares-source-document.json')}>Download structured source</button>}</div><button className="quiet" disabled={project?.role === 'viewer'} onClick={() => setModal({ type: 'review', source })}>Review</button></article>)}
         </section>}
         <footer>ARES <span>Evidence stays traceable. Conclusions stay open to review.</span></footer>
         <BuildInfo backend={user?.build_revision}/>

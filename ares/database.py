@@ -142,8 +142,11 @@ class Database:
         return [dict(row) for row in rows]
     def run(self, db, project_id, run_id):
         row = db.execute("""
-            SELECT r.*,s.status,s.attempts,s.error,s.cancelled,s.external,rc.claim_id
+            SELECT r.*,s.status,s.attempts,s.error,s.cancelled,s.external,rc.claim_id,
+                   EXISTS(SELECT 1 FROM run_crossref WHERE run_id=r.id) AS crossref,
+                   CASE WHEN eo.run_id IS NULL THEN 'investigate' ELSE 'evidence_only' END AS mode
             FROM runs r JOIN run_state s ON s.run_id=r.id
+            LEFT JOIN evidence_only_runs eo ON eo.run_id=r.id
             LEFT JOIN run_claims rc ON rc.run_id=r.id
             WHERE r.id=? AND r.project_id=?
         """, (run_id, project_id)).fetchone()
