@@ -7,8 +7,7 @@ import threading
 
 import numpy as np
 
-from .rationale_ranker import ranked_candidates
-from .study_identifiers import evidence_identity
+from .rationale_ranker import extract, words
 
 POLICY = 'deberta-nli-v1'
 MODEL = 'cross-encoder/nli-deberta-v3-small'
@@ -16,7 +15,7 @@ REVISION = '80dd65bdcda723aee9ed855dc1c3082d8b3e6842'
 ONNX = 'onnx/model_quint8_avx2.onnx'
 MODEL_SHA = '03c2221313dc0c3eac9cec1f746d1319d33f2c2901fcce1c0f08f4daac9b6dae'
 LABELS = ('possible_opposition', 'possible_support', 'unresolved')
-MAX_PAIRS = 12
+MAX_PAIRS = 3
 MAX_TOKENS = 384
 THRESHOLD = .70
 LOAD_LOCK = threading.Lock()
@@ -77,48 +76,51 @@ def classify(model, premise, claim):
     probs = np.exp(logits[0] - logits.max())
     probs /= probs.sum()
     label = int(probs.argmax())
-    return LABELS[label] if probs[label] >= THRESHOLD else 'unresolved', float(max(probs[:2]))
+    return LABELS[label] if probs[label] >= THRESHOLD else 'unresolved'
+
+
+def topical_overlap(premise, claim):
+    """Conservative routing prerequisite; lexical overlap cannot establish a scientific stance."""
+    terms = set(words(claim))
+    shared = terms.intersection(words(premise))
+    return len(shared) >= 2 and 2 * len(shared) >= len(terms)
 
 
 def screen(citations, claim, stopped=lambda: False):
     result = {'policy': POLICY, 'revision': REVISION, 'model_sha256': MODEL_SHA, 'items': [],
-              'attempted': 0, 'over_token_limit': 0, 'status': 'no_candidates'}
-    candidates = ranked_candidates(citations, claim)[:MAX_PAIRS]
+              'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
+    # Stance models can rate unrelated observations as opposites. Preserve the
+    # published evidence selector's ordering; stance cannot promote a passage.
+    candidates = extract(citations, claim)[:MAX_PAIRS]
     if not candidates:
         return result
-    if stopped():
-        return dict(result, status='budget_exhausted')
-    try:
-        model = load()
-    except ModelUnavailable:
-        return dict(result, status='model_unavailable')
-    ranked = []
-    for position, finding in enumerate(candidates):
+    model = None
+    items = []
+    for finding in candidates:
         if stopped():
             return dict(result, status='budget_exhausted')
+        item = {key: finding[key] for key in ('source_id', 'citation', 'statement', 'start_offset', 'end_offset')}
+        item['signal'] = 'unresolved'
+        items.append(item)
+        if not topical_overlap(finding['statement'], claim):
+            item['reason'] = 'limited_topic_overlap'
+            result['limited_overlap'] += 1
+            continue
+        if model is None:
+            try:
+                model = load()
+            except ModelUnavailable:
+                return dict(result, status='model_unavailable')
         result['attempted'] += 1
         try:
-            scores = classify(model, finding['statement'], claim)
+            signal = classify(model, finding['statement'], claim)
         except Exception:
-            # Keep the job and its ordinary evidence report, discard partial model rankings.
             return dict(result, status='inference_failed')
-        if scores is None:
+        if signal is None:
             result['over_token_limit'] += 1
-            continue
-        label, strength = scores
-        # Relevance remains important: two unrelated sentences can sound inconsistent.
-        priority = strength + .5 / (1 + position / 3)
-        item = {key: finding[key] for key in ('source_id', 'citation', 'statement', 'start_offset', 'end_offset')}
-        ranked.append((priority, dict(item, signal=label)))
-    ranked.sort(key=lambda pair: -pair[0])
-    citations_by_label = {c['label']: c for c in citations}
-    # Keep the first two positions in order of model + retrieval priority; reserve
-    # the last slot for a different study when there is one.
-    ordered = [item for _, item in ranked]
-    first = ordered[:2]
-    first_studies = {evidence_identity(citations_by_label[item['citation']]) for item in first}
-    third = next((item for item in ordered[2:] if evidence_identity(citations_by_label[item['citation']])
-                  not in first_studies), None)
-    result['items'] = first + ([third] if third else ordered[2:3])
-    result['status'] = 'completed' if ranked else 'input_too_long'
+            item['reason'] = 'input_too_long'
+        else:
+            item['signal'] = signal
+            item['reason'] = 'model_prediction'
+    result.update(items=items, status='completed')
     return result

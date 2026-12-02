@@ -284,6 +284,12 @@ export function App() {
                   </article>)}
                 </section>}
                 {report.retrieval && <p className="warning">Retrieval: {report.retrieval.mode} · {report.retrieval.dense_available ? 'Dense embeddings + keyword search' : report.retrieval.reason || 'No indexed passages'}</p>}
+                {report.retrieval?.applied_feedback?.length > 0 && <details>
+                  <summary>Relevance feedback used ({report.retrieval.applied_feedback.length})</summary>
+                  {report.retrieval.applied_feedback.map(review => <p key={review.review_id}>
+                    Source {review.source_id} · {review.relevant ? 'useful' : 'not relevant'} · reviewed {review.reviewed_at}
+                  </p>)}
+                </details>}
                 {report.collection && <section aria-label="Source collection"><h3>Source collection</h3>
                   <p>Status: {report.collection.status.replaceAll('_', ' ')} · {report.collection.metadata_records} metadata records · {report.collection.fulltext_stored} full texts stored</p>
                   {report.collection.crossref && <p>Crossref abstracts · {report.collection.crossref.status.replaceAll('_', ' ')} · {report.collection.abstracts_stored} stored</p>}

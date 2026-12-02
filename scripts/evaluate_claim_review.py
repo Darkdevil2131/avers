@@ -89,6 +89,8 @@ def evaluate(directory, corpus, claims, docs):
             total['annotated'] += bool(gold)
             total['gold_paper_retrieved'] += bool(set(gold).intersection(x['source_id'] for x in report['citations']))
             total['pairs_attempted'] += screen['attempted']
+            total['overlap_abstentions'] += screen['limited_overlap']
+            total['overlength_abstentions'] += screen['over_token_limit']
             total['screened_spans_verified'] += len(screen['items'])
             for name, findings in [('linear',report['findings']), ('screen',screen['items'])]:
                 hits = [matches(f,gold) for f in findings]
@@ -104,10 +106,11 @@ def evaluate(directory, corpus, claims, docs):
                 expected = {'SUPPORT':'possible_support','CONTRADICT':'possible_opposition'}[labels.pop()]
                 indices = sorted({i for g in groups for i in g['sentences']})
                 premise = ' '.join(corpus[doc]['abstract'][i] for i in indices)
-                evaluated = review.classify(model, premise, c['claim'])
-                oracle[expected, evaluated[0] if evaluated else 'unresolved'] += 1
+                evaluated = review.classify(model, premise, c['claim']) if review.topical_overlap(premise, c['claim']) else None
+                oracle[expected, evaluated or 'unresolved'] += 1
                 found = next((f['signal'] for f in screen['items'] if f['source_id']==doc and matches(f,gold)), 'unresolved')
                 pipeline[expected,found] += 1
+    assert total['screen_first'] == total['linear_first'] and total['screen_any'] == total['linear_any']
     return {'totals': dict(total), 'gold_rationale_stance': metrics(oracle), 'retrieved_stance':metrics(pipeline),
             'claim_ids': [c['id'] for c in claims], 'corpus_sha256':hashlib.sha256('\n'.join(docs).encode()).hexdigest()}
 

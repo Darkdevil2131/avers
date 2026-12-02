@@ -10,6 +10,12 @@ def export_markdown(saved, payload, changed, review_links_changed=False):
     if review_links_changed:
         lines += ['> WARNING: Reviewed evidence was added after this assessment. Run research again to include it.', '']
     lines += [saved, '']
+    feedback = (payload.get('retrieval') or {}).get('applied_feedback', [])
+    if feedback:
+        lines += ['## Relevance feedback applied during retrieval', '']
+        for vote in feedback:
+            judgment = 'useful' if vote['relevant'] else 'not relevant'
+            lines += [f"- Source {vote['source_id']} · {judgment} · review {vote['review_id']} · {vote['reviewed_at']}"]
     screen = payload.get('claim_screen')
     if screen:
         lines += ['## Automated claim screening', '', 'Claim: ' + payload['reviewed_claim']['statement'],

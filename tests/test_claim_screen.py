@@ -17,18 +17,18 @@ def test_offered_premise_precedes_claim_and_long_inputs_abstain():
     session = SimpleNamespace(get_inputs=lambda:[SimpleNamespace(name='input_ids')],
                               run=lambda *args:[np.array([[6, 0, 0]])])
     model = SimpleNamespace(encode=encode), session
-    assert review.classify(model, 'Source sentence.', 'Claim.')[0] == 'possible_opposition'
+    assert review.classify(model, 'Source sentence.', 'Claim.') == 'possible_opposition'
     assert calls == [('Source sentence.', 'Claim.')]
     assert review.classify(model, 'x' * (review.MAX_TOKENS+1), 'Claim.') is None
     session.run = lambda *args: [np.array([[.1, .2, 0]])]
-    assert review.classify(model, 'Source.', 'Claim.')[0] == 'unresolved'
+    assert review.classify(model, 'Source.', 'Claim.') == 'unresolved'
 
 
 def test_claim_workflow_preserves_human_assessment_and_integrity(tmp_path,monkeypatch):
     monkeypatch.setenv('ARES_CLAIM_REVIEW',review.POLICY)
     monkeypatch.setenv('ARES_LEXICAL_ONLY','1')
     monkeypatch.setattr(review,'load',lambda:object())
-    monkeypatch.setattr(review,'classify',lambda model,premise,claim:('possible_opposition',.93))
+    monkeypatch.setattr(review,'classify',lambda model,premise,claim:'possible_opposition')
     api = client(tmp_path)
     pid = project(api)
     quote = 'Coating adhesion decreased after prolonged humidity exposure.'
@@ -65,3 +65,14 @@ def test_budget_and_metadata_do_not_reach_model(monkeypatch):
     monkeypatch.setattr(review,'load',lambda:pytest.fail('model loaded'))
     assert review.screen([dict(c, origin='crossref_metadata')], 'Coating adhesion')['status'] == 'no_candidates'
     assert review.screen([c], 'Coating adhesion',lambda:True)['status'] == 'budget_exhausted'
+
+
+def test_topic_gate_keeps_source_order_and_skips_inapplicable_inference(monkeypatch):
+    claim = 'Humidity reduces coating adhesion and film stability.'
+    assert not review.topical_overlap('This coating contained substantially less solvent.', claim)
+    quote = 'This coating contained substantially less solvent.'
+    row = {'source_id':'one','label':'S1','start_offset':0,'title':'Film study','quote':quote}
+    monkeypatch.setattr(review,'load',lambda:pytest.fail('unrelated claim reached the model'))
+    result = review.screen([row], claim)
+    assert result['status'] == 'completed' and result['attempted'] == 0 and result['limited_overlap'] == 1
+    assert result['items'][0]['signal'] == 'unresolved'

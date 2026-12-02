@@ -32,10 +32,11 @@ export default function Calculations({api, project}) {
   return <form onSubmit={calculate} onChange={() => {setResult(null); setError('');}}>
     <h2>Calculations</h2>
     <fieldset disabled={busy}>
-      <label>Calculation<select value={method} onChange={event => setMethod(event.target.value)}>
+      <label htmlFor="calculation-method">Calculation</label>
+      <select id="calculation-method" value={method} onChange={event => setMethod(event.target.value)}>
         <option value={sample}>Describe a sample</option>
         <option value="binomial_interval">Event proportion and uncertainty</option>
-      </select></label>
+      </select>
       {method === sample ? <label>Values, separated by commas<textarea name="values" required rows={4}
         placeholder="12, 15, 18, 21"/></label> : <>
         <p>Use counts of independent binary observations with a common event probability.

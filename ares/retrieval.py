@@ -74,18 +74,26 @@ class DenseIndex:
 DENSE=DenseIndex()
 
 def matching_feedback(db, project_id, question):
+    """Snapshot the latest comparable owner review per source, including later corrections."""
     from .agents import terms
     query = terms(question)
-    rows = db.execute("""SELECT f.source_id,f.relevant,r.question FROM feedback f
-        JOIN runs r ON r.id=f.run_id WHERE f.project_id=? ORDER BY f.id DESC LIMIT 100""", (project_id,))
+    rows = db.execute("""SELECT f.id,f.run_id,f.source_id,f.relevant,f.created_at,r.question FROM feedback f
+        JOIN runs r ON r.id=f.run_id AND r.project_id=f.project_id
+        WHERE f.project_id=? ORDER BY f.created_at DESC, f.id DESC LIMIT 100""", (project_id,))
+    matched = {}
     for row in rows:
         previous = terms(row['question'])
-        if len(query & previous) / max(1, len(query | previous)) >= .4:
-            yield row
+        if row['source_id'] not in matched and len(query & previous) / max(1, len(query | previous)) >= .4:
+            matched[row['source_id']] = {
+                'review_id': row['id'], 'source_id': row['source_id'], 'run_id': row['run_id'],
+                'relevant': bool(row['relevant']), 'reviewed_at': row['created_at'],
+            }
+    return matched
 
 
 def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
     lexical=storage.search(db,project_id,question,limit=40,per_snapshot=3 if diversify else None)
+    reviews = matching_feedback(db, project_id, question)
     def select(rows):
         if not diversify:
             return rows[:limit]
@@ -94,16 +102,14 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
     def lexical_result(reason, **details):
         # Only the most recent comparable review of each retrieved source counts.
         candidates = {item['source_id'] for item in lexical}
-        votes = {}
-        for review in matching_feedback(db, project_id, question):
-            if review['source_id'] in candidates:
-                votes.setdefault(review['source_id'], 1 if review['relevant'] else -1)
+        applied = [review for source, review in reviews.items() if source in candidates]
+        votes = {row['source_id']: 1 if row['relevant'] else -1 for row in applied}
         # A vote moves a passage up or down by at most two ranking positions
         # relative to an unreviewed passage. It cannot introduce a new source.
         ordered = sorted(enumerate(lexical), key=lambda pair: pair[0] - 2 * votes.get(pair[1]['source_id'], 0))
         return select([row for _, row in ordered]), {
             'mode': 'lexical', 'dense_available': False, 'reason': reason,
-            'reviewed_feedback_used': len(votes), **details,
+            'reviewed_feedback_used': len(votes), 'applied_feedback': applied, **details,
         }
 
     if os.environ.get('ARES_LEXICAL_ONLY') == '1':
@@ -129,12 +135,16 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
                 raw=v.astype('<f4').tobytes();cached[r['id']]=raw
                 db.execute('INSERT OR REPLACE INTO embeddings VALUES(?,?,?,?,?)',(r['id'],project_id,cache_model,raw,hashlib.sha256(r['text'].encode()).hexdigest()))
         query=DENSE.embed([question])[0]
-        adjustments=[]
-        for feedback in matching_feedback(db, project_id, question):
-            matching=[r for r in rows if r['source_id']==feedback['source_id']]
-            if matching:
-                mean=np.mean([np.frombuffer(cached[r['id']],dtype='<f4') for r in matching],axis=0)
-                adjustments.append(mean if feedback['relevant'] else -mean)
+        reviewed_passages = {}
+        for row in rows:
+            if row['source_id'] in reviews:
+                reviewed_passages.setdefault(row['source_id'], []).append(row['id'])
+        applied = [review for source, review in reviews.items() if source in reviewed_passages]
+        adjustments = []
+        for review in applied:
+            vectors = [np.frombuffer(cached[pid], dtype='<f4') for pid in reviewed_passages[review['source_id']]]
+            mean = np.mean(vectors, axis=0)
+            adjustments.append(mean if review['relevant'] else -mean)
         if adjustments:query=query+.1*np.mean(adjustments,axis=0)
         matrix=np.asarray([np.frombuffer(cached[r['id']],dtype='<f4') for r in rows])
         similarity=(matrix@query)/(np.linalg.norm(matrix,axis=1)*np.linalg.norm(query)+1e-12)
@@ -161,7 +171,7 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
             results.sort(key=lambda r:-r['rerank_score'])
             reranked=bool(results)
         except (ImportError,OSError,ValueError,RuntimeError):pass
-        return select(results),{'reviewed_feedback_used':len(adjustments),'reranked':reranked,'mode':'hybrid','dense_available':True,'model':MODEL,'model_sha256':DENSE.artifact_hash,'indexed_passages':len(rows),'fusion':'RRF k=60','similarity_is_truth_probability':False}
+        return select(results),{'reviewed_feedback_used':len(adjustments),'applied_feedback':applied,'reranked':reranked,'mode':'hybrid','dense_available':True,'model':MODEL,'model_sha256':DENSE.artifact_hash,'indexed_passages':len(rows),'fusion':'RRF k=60','similarity_is_truth_probability':False}
     except (ImportError,OSError,ValueError,RuntimeError) as exc:
         return lexical_result('Embedding model unavailable; run model preparation on the host', error_type=type(exc).__name__)
 

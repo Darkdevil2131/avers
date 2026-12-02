@@ -10,6 +10,7 @@ export default function ReviewedClaim({claim, screen}) {
       <h4>Automated claim screening</h4>
       <p>Model suggestions for human review. Only recorded reviewer judgments affect the assessment.</p>
       <p>{screen.attempted} sentence pairs examined · {screen.status.replaceAll('_', ' ')}</p>
+      {screen.limited_overlap > 0 && <p>{screen.limited_overlap} sentences had too little overlap with the claim to screen.</p>}
       {screen.over_token_limit > 0 && <p>{screen.over_token_limit} pairs exceeded the model input limit.</p>}
       {screen.items.map(item => <article className="citation" key={item.citation + ':' + item.start_offset}>
         <h4>{item.signal.replaceAll('_', ' ')} · [{item.citation}]</h4>
