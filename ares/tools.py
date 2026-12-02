@@ -7,6 +7,12 @@ CAPABILITIES = {
         "assumptions": ["Input observations are numeric and use consistent units"],
         "limitations": ["Descriptive statistics only; no causal or population inference"],
     },
+    "binomial_interval": {
+        "version": "1", "input": "event count and total observations, from 1 to 1,000,000,000 observations",
+        "output": "observed proportion and two-sided 95% Wilson score interval",
+        "assumptions": ["Independent binary observations with a common event probability"],
+        "limitations": ["Does not account for clustering, repeated observations, sampling bias or causality"],
+    },
     "convert_unit": {
         "version": "1", "input": "finite value, source unit, target unit",
         "output": "converted value and units",
@@ -23,7 +29,24 @@ def finite(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or abs(value) > 1e100:
         raise ValueError("Values must be finite numbers within ±1e100")
     return value
+
+def binomial_interval(events, trials):
+    """Two-sided 95% Wilson score interval, without continuity correction."""
+    if type(events) is not int or type(trials) is not int or not 0 <= events <= trials or not 1 <= trials <= 10**9:
+        raise ValueError("Supply whole counts with 0 ≤ events ≤ trials and 1 ≤ trials ≤ 1,000,000,000")
+    z = statistics.NormalDist().inv_cdf(.975)
+    fraction = events / trials
+    scale = 1 + z**2 / trials
+    center = (fraction + z**2 / (2 * trials)) / scale
+    radius = z * math.sqrt(fraction * (1 - fraction) / trials + z**2 / (4 * trials**2)) / scale
+    return {"events": events, "trials": trials, "proportion": fraction,
+            "lower_95": 0.0 if events == 0 else max(0.0, center - radius),
+            "upper_95": 1.0 if events == trials else min(1.0, center + radius)}
+
+
 def execute(name, parameters):
+    if name == "binomial_interval":
+        return binomial_interval(parameters.get("events"), parameters.get("trials"))
     if name == "describe_sample":
         values = parameters.get("values")
         if not isinstance(values, list) or not 2 <= len(values) <= 10000:

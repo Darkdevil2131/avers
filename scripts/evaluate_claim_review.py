@@ -56,11 +56,11 @@ def metrics(pairs):
     return {'macro_f1': round(sum(f1s) / 2, 4), 'counts': {f'{a}/{b}': n for (a,b),n in sorted(pairs.items())}}
 
 
-def post(api, route, body):
-    response = api.post(route, json=body)
+def request_json(method, route, **kwargs):
+    response = method(route, **kwargs)
     if response.status_code == 429:
         time.sleep(min(60, int(response.headers['Retry-After'])))
-        response = api.post(route, json=body)
+        response = method(route, **kwargs)
     return response.raise_for_status().json()
 
 
@@ -74,13 +74,13 @@ def evaluate(directory, corpus, claims, docs):
         seed(app.state.storage, project, corpus, docs)
         base = '/projects/' + project
         for c in claims:
-            claim_id = post(api, base + '/claims', {'statement':c['claim'], 'fingerprint':{}})['id']
+            claim_id = request_json(api.post, base + '/claims', json={'statement':c['claim'], 'fingerprint':{}})['id']
             request = {'question': c['claim'], 'claim_id':claim_id, 'mode':'evidence_only'}
-            rid = post(api, base + '/runs', request)['id']
+            rid = request_json(api.post, base + '/runs', json=request)['id']
             assert app.state.engine.run_once()
             route = base + '/runs/' + rid
             report = api.get(route + '/report').raise_for_status().json()
-            replay_markdown(api.get(route + '/replay.json').raise_for_status().json())
+            replay_markdown(request_json(api.get, route + '/replay.json'))
             screen = report['claim_screen']
             assert report['assessment'] == 'inconclusive' and screen['claim_id'] == claim_id
             assert screen['status'] in {'completed', 'input_too_long', 'no_candidates'}, screen['status']

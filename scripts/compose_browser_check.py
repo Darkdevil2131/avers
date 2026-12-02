@@ -61,8 +61,15 @@ def main():
         assert evidence['plan']['mode'] == 'evidence_only'
         assert evidence['reasoner']['status'] == 'not_requested' and not evidence['hypotheses']
         assert evidence['citations'] and evidence['findings']
+        page.get_by_role('button', name='Calculations', exact=False).click()
+        dialog = page.get_by_role('dialog')
+        dialog.get_by_label('Calculation', exact=True).select_option('binomial_interval')
+        dialog.get_by_label('Total observations').fill('10')
+        dialog.get_by_label('Observations with the event').fill('5')
+        dialog.get_by_role('button', name='Calculate', exact=True).click()
+        expect(dialog.get_by_role('status')).to_contain_text('95% Wilson interval: 23.659% to 76.341%')
         browser.close()
-    print('Chromium verified login, WebGL and 2D views, queued research, citations, and four report downloads.')
+    print('Chromium verified login, WebGL and 2D views, queued research, citations, four report downloads, and the audited binomial interval calculation.')
 
 
 if __name__ == '__main__':
