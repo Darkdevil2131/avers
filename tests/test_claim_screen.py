@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from ares import claim_review as review
+from ares import claim_review as review, study_ranker
 from ares.replay import replay_markdown
 from test_research import client, project, source
 
@@ -24,7 +24,9 @@ def test_offered_premise_precedes_claim_and_long_inputs_abstain():
     assert review.classify(model, 'Source.', 'Claim.') == 'unresolved'
 
 
-def test_claim_workflow_preserves_human_assessment_and_integrity(tmp_path,monkeypatch):
+@pytest.mark.parametrize('policy', ['scifact-linear-v1', study_ranker.POLICY])
+def test_claim_workflow_preserves_human_assessment_and_integrity(tmp_path,monkeypatch,policy):
+    monkeypatch.setenv('ARES_FINDING_SELECTOR',policy)
     monkeypatch.setenv('ARES_CLAIM_REVIEW',review.POLICY)
     monkeypatch.setenv('ARES_LEXICAL_ONLY','1')
     monkeypatch.setattr(review,'load',lambda:object())
@@ -42,6 +44,7 @@ def test_claim_workflow_preserves_human_assessment_and_integrity(tmp_path,monkey
     assert 'claim_screen' not in api.get(run()+'/report').json()
     path = run(claim_id=cid)
     report = api.get(path+'/report').raise_for_status().json()
+    assert report['claim_screen']['selector'] == policy
     item, = report['claim_screen']['items']
     assert item['statement'] == quote and item['signal'] == 'possible_opposition'
     assert report['assessment'] == 'inconclusive'

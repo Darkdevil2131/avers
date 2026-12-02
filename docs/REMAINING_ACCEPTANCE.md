@@ -1,30 +1,18 @@
-# Remaining acceptance work — 2026-11-14
+# Release acceptance update, 2 December 2026
 
-Main at 749aa207 includes PRs #15 and #16. Passing software checks does not
-establish completion of the autonomous research design.
+Current reviewed base is main at b8bfec928411405af17ff2eac1f959396e2d6b91, after PR #47. The next evidence-ranking increment is in PR #48. Production scientific acceptance remains open.
 
-| Area | Remaining work | Completion evidence needed |
+| PDF requirement | Verified progress | Remaining acceptance |
 | --- | --- | --- |
-| Scientific selection | Restore benchmark/model artifacts; evaluate broader untouched claims; inspect wrong selections and precision regressions | Reproducible per-claim outputs, held-out evaluation and independent scientific review |
-| Scientific interpretation | Align populations/materials, intervention/exposure, outcome, conditions and uncertainty; validate contradictions | Expert-labelled context and contradiction cases; reported false positives and abstentions |
-| Inference capacity | Restore pinned model files and bindings; exercise repeated multi-user inference with queue limits, cancellation and restart | Measured successes/failures, latency and resource use over sustained load, including PostgreSQL |
-| Browser acceptance | Exercise login, research events, 3D/2D views, cancellation, source review and exports in an accessible browser environment | Actual browser observations; component tests alone are insufficient |
-| Live deployment | Inspect the current deployed commit, API/worker services, secrets configuration, HTTPS, volumes and backup restoration | End-to-end results on the actual authorized host, with isolation checks |
-| Zero-cost condition | Verify the actual host account/plan, usage and deployment triggers; no trials or paid services | Current account-specific evidence of no charge; no promise of indefinite free capacity |
-| Full research design | General source coverage, reliable study-context reasoning and expert-approved learning remain incomplete | Explicit requirement-by-requirement acceptance against the research design |
+| Evidence selection | Versioned within-study selector tested through queued reports. Reference first rationale 24/50 and any rationale 26/50. Additional first 8/15 and any 9/15. | PDF targets of 85% first and 90% any rationale. Independent, expert-reviewed cases. |
+| Critic | Offline model screens exact source sentences against selected claims, with topic checks and explicit abstention. | On merged #47, end-to-end macro-F1 is 0.3075 on the reference cohort and 0.1176 on the additional cohort. The target is 0.85. |
+| Adaptive agents and hypotheses | Bounded search, counterevidence routes, title screening and reviewed proposals exist. | Broader prior-art assessment, competing explanations, expert review of proposed experiments and measured gains from adaptation. |
+| Documents and reasoning | PDF text/OCR, JATS tables, exact source offsets, replay, and an audited Wilson-interval calculation exist. | General PDF table/equation interpretation, empirical dataset workflows and domain-qualified reasoning. |
+| Memory | Latest comparable owner correction is used once per source in both retrieval modes. Reports snapshot applied feedback. | Independent evidence that reviewed learning improves quality across domains. |
+| Product verification | Merged #47 public CI passed software, PostgreSQL isolation, backup restoration, browser 3D/2D, report downloads and real-publication screening checks. | Latest PR checks and actual host acceptance. Software checks alone cannot establish scientific validity. |
+| Inference capacity | The prior QASPER workload exercised 30 real-paper questions using a pinned local model. | Sustained production-host inference and quality targets. |
+| Deployment and cost | Confirmed Render workspace inspected on 2 December. It contains no ARES service and no PostgreSQL instance. This increment adds bundled CPU weights and uses public CI. | A durable host configuration satisfying the user's permanent ₹0 and no-trial rule, plus live browser, load and restoration checks. |
 
-The existing 30-user test is API/queue load, not 30-user model inference.
-The earlier real-model run covered three jobs only. Current first-selection
-results on small development sets do not establish scientific reliability.
-RAG remains; approved memory and relevance feedback do not train model weights.
+In the merged #47 screening run, the reference cohort missed nine of twelve annotated refutations and falsely suggested opposition for one supported pair. The additional cohort missed both annotated refutations and falsely suggested opposition for one supported pair. Eight unannotated controls received no directional suggestion after the topic check. Public unannotated controls are not established scientific negatives.
 
-Current session found an additional export-integrity gap: saved Markdown lacked
-the live stale-source warning and model/proposal review details. Read-time exports
-now add those disclosures, including for older stored reports, without rewriting
-the historical report. Validation: 94 backend tests passed, 3 PostgreSQL tests
-require CI. Tests include downloading after retraction, unchanged stored data,
-legacy report handling and explicit model rejection/proposal disclosures.
-
-No deployment or billing configuration was changed. No paid API or trial was
-enabled. The temporary workspace no longer contains prepared model weights or
-the evaluation dataset; restore these before claiming a new measured model run.
+Evidence sources are [merged verification](https://github.com/Darkdevil2131/avers/actions/runs/46908628453), [merged claim-screening results](https://github.com/Darkdevil2131/avers/actions/runs/46908628541), and [the new per-case rationale comparison](study-ranker-v2.json). The ranking cohorts have already been inspected during development. Their small improvements cannot establish the full release criteria.
