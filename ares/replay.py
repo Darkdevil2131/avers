@@ -52,6 +52,17 @@ def replay_markdown(bundle):
         source = sources[finding['source_id']]['text']
         if source[start:end] != finding['statement']:
             raise ValueError('Archived finding does not match its source span.')
+    proposals = [*report.get('hypotheses', []), *(item['candidate'] for item in
+                 (report.get('critique') or {}).get('rejected_proposals', []))]
+    for proposal in proposals:
+        if 'evidence_id' not in proposal:
+            continue
+        from .local_reasoner import evidence_spans
+        offered = evidence_spans(report['citations']).get(proposal['evidence_id'])
+        if (not offered or offered['citation'] != proposal['citation'] or offered['text'] != proposal['basis_quote']
+                or offered['start'] != proposal['start_offset'] or offered['end'] != proposal['end_offset']
+                or citations[offered['citation']]['source_id'] != proposal['source_id']):
+            raise ValueError('Archived proposal differs from its selected evidence span.')
     if 'evidence_comparison' in report:
         from .study_identifiers import compare_evidence
         expected = compare_evidence(report['findings'], report['citations'], report['question'])

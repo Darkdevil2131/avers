@@ -64,6 +64,9 @@ def export_markdown(saved, payload, changed, review_links_changed=False):
                   'Basis quote: '+proposal.get('basis_quote','not recorded'),
                   'Mechanism: '+proposal.get('mechanism','not established'),
                   'Falsification: '+proposal.get('falsification','not established')]
+        if proposal.get('evidence_id'):
+            lines += [f"Model-selected sentence {proposal['evidence_id']} · characters "
+                      f"{proposal['start_offset']}–{proposal['end_offset']}. Citation resolved by ARES."]
         screen = proposal.get('prior_art')
         if screen:
             lines += [f"Literature title screen: {screen['status'].replace('_', ' ')}.",

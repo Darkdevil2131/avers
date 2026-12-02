@@ -187,6 +187,13 @@ def main():
                                             job['question_id'] = cases[i]['question_id']
                                             job['model_generation_verified'] = (
                                                 args.mode == 'investigate' and all(a.get('model_sha256') == model_hash for a in attempts))
+                                            model_items = [p for p in report['hypotheses'] if p['kind'] == 'model_generated_candidate']
+                                            job['model_basis_in_annotated_paragraph'] = any(
+                                                p['basis_quote'] in paragraph for p in model_items for paragraph in cases[i]['gold'])
+                                            job['source_resolved_proposals'] = sum('evidence_id' in p for p in model_items)
+                                            for p in model_items:
+                                                if 'evidence_id' in p:
+                                                    assert p['basis_quote'] == projects[i]['text'][p['start_offset']:p['end_offset']]
                                             job['annotated_paragraph_selected'] = any(
                                                 finding['statement'] in paragraph
                                                 for finding in report['findings'] for paragraph in cases[i]['gold'])
@@ -216,6 +223,8 @@ def main():
                 if cases:
                     result['jobs_matching_annotated_paragraph'] = sum(
                         job.get('annotated_paragraph_selected', False) for job in result['jobs'])
+                    result['jobs_with_model_basis_in_annotated_paragraph'] = sum(
+                        job.get('model_basis_in_annotated_paragraph', False) for job in result['jobs'])
                     result['quality_denominator'] = args.users * args.rounds
                     result['jobs_with_verified_generation'] = sum(
                         job.get('model_generation_verified', False) for job in result['jobs'])

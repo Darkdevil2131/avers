@@ -13,7 +13,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 
 from ares import rationale_ranker as ranker
-from ares.agents import extract_for_report, finding_candidates
+from ares.agents import critique, extract_for_report, finding_candidates
 from ares.api import create_app
 from ares.database import Database
 from ares.retrieval import hybrid_search
@@ -160,9 +160,43 @@ def evaluate(folder, corpus, claims, docs):
             'totals': dict(totals), 'cases': cases}
 
 
+def audit_critic(corpus, claims):
+    """Score review routing on claim–paper pairs given the annotated rationale sentences."""
+    counters = {'baseline': Counter(), 'candidate': Counter()}
+    cases = []
+    for claim in claims:
+        for doc, groups in claim['evidence'].items():
+            labels = {group['label'] for group in groups}
+            if len(labels) != 1 or not labels <= {'SUPPORT', 'CONTRADICT'}:
+                continue
+            label = labels.pop()
+            citations = [{'label': 'C', 'url': 'claim'}, {'label': 'E', 'url': doc}]
+            left = {'citation': 'C', 'source_id': 'claim', 'statement': claim['claim']}
+            indices = sorted({i for group in groups for i in group['sentences']})
+            case = {'claim_id': claim['id'], 'study': doc, 'label': label}
+            for policy, counter in counters.items():
+                flag = False
+                for index in indices:
+                    right = {'citation': 'E', 'source_id': doc, 'statement': corpus[doc]['abstract'][index]}
+                    review = critique([left, right], citations, compare_outcomes=policy == 'candidate')
+                    flag |= bool(review['potential_disagreements'])
+                outcome = {('CONTRADICT', True): 'tp', ('SUPPORT', False): 'tn',
+                           ('SUPPORT', True): 'fp', ('CONTRADICT', False): 'fn'}[(label, flag)]
+                counter[outcome] += 1
+                case[policy] = flag
+            cases.append(case)
+    summary = {}
+    for policy, stats in counters.items():
+        tp, tn, fp, fn = (stats[k] for k in ('tp', 'tn', 'fp', 'fn'))
+        def f1(hit):
+            return 2 * hit / (2 * hit + fp + fn) if 2 * hit + fp + fn else 0
+        summary[policy] = dict(tp=tp, tn=tn, fp=fp, fn=fn, macro_f1=(f1(tp) + f1(tn)) / 2)
+    return {'dataset_sha256': DIGEST, 'seed': SEED, 'totals': summary, 'cases': cases}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['train', 'evaluate'])
+    parser.add_argument('action', choices=['train', 'evaluate', 'critic'])
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     os.environ['ARES_LEXICAL_ONLY'] = '1'
@@ -171,6 +205,8 @@ def main():
     with TemporaryDirectory() as temp:
         if args.action == 'train':
             data = train_model(Path(temp), corpus, training, train_docs)
+        elif args.action == 'critic':
+            data = audit_critic(corpus, evaluation)
         else:
             data = evaluate(Path(temp), corpus, evaluation, eval_docs)
     with args.output.open('x') as out:

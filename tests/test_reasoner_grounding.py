@@ -72,3 +72,44 @@ def test_correction_attempt_uses_fixed_flag_and_bounded_timeout(tmp_path, monkey
     assert sent['retry_opposition'] is True
     assert set(sent) == {'question', 'evidence', 'retry_opposition'}
     assert captured['timeout'] == 7
+
+
+def test_model_selected_source_id_round_trips_to_original_offsets(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARES_PROPOSAL_GROUNDING', 'sentence-id-v1')
+    payload = proposal()
+    data = payload['proposal']
+    del data['quote'], data['citation']
+    data['evidence_id'] = 'S1.1'
+    result = invoke(tmp_path, monkeypatch, payload, [dict(citation(), start_offset=85)])
+    item, = result['proposals']
+    assert item['basis_quote'] == QUOTE and item['start_offset'] == 85
+    assert item['end_offset'] == 85 + len(QUOTE) and result['grounding_policy'] == 'sentence-id-v1'
+    data['evidence_id'] = 'S5.9'
+    assert invoke(tmp_path, monkeypatch, payload, [dict(citation(), start_offset=85)])['status'] == 'rejected'
+    data['evidence_id'] = 'NONE'
+    abstained = invoke(tmp_path, monkeypatch, payload, [dict(citation(), start_offset=85)])
+    assert abstained['status'] == 'abstained' and not abstained['proposals']
+
+
+def test_source_spans_never_offer_metadata_or_a_cutoff_fragment():
+    cites = [dict(citation(origin='europepmc_metadata'), start_offset=0),
+             dict(citation('S2', 'x'*290 + '. ' + 'y'*610 + '.'), start_offset=7)]
+    spans = reasoner.evidence_spans(cites)
+    assert list(spans) == ['S2.1']
+    assert spans['S2.1']['text'] == 'x'*290 + '.'
+
+
+def test_replay_detects_changed_model_selected_span():
+    from ares.replay import FORMAT, replay_markdown
+    import hashlib
+    quote = QUOTE
+    digest = hashlib.sha256(quote.encode()).hexdigest()
+    cites = [dict(citation(), start_offset=0, end_offset=len(quote), digest=digest)]
+    hypothesis = {'evidence_id':'S1.1','citation':'S1','source_id':'S1','basis_quote':quote,
+                  'start_offset':0,'end_offset':len(quote),'statement':'Test the coating again.'}
+    bundle = {'format':FORMAT,'sources':{'S1':{'text':quote,'digest':digest}},'saved_markdown':'Source report',
+              'report':{'citations':cites,'hypotheses':[hypothesis]}}
+    assert 'Model-selected sentence S1.1' in replay_markdown(bundle)
+    hypothesis['start_offset'] = 1
+    with pytest.raises(ValueError, match='selected evidence span'):
+        replay_markdown(bundle)
