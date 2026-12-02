@@ -56,6 +56,36 @@ def generate_proposals(question, citations, findings, criticism, inference_timeo
     return inference, retained or propose(findings, question), rejected
 
 
+def summarize_evidence(comparison, findings, criticism):
+    observations = comparison["observations"]
+    if not observations:
+        if comparison["required_conditions"]:
+            return "No extracted observation stated both requested conditions. Review the cited methods or add more evidence."
+        return "No substantive observation was extracted for this question."
+
+    if comparison["required_conditions"]:
+        by_span = {(finding["source_id"], finding["start_offset"]): finding for finding in findings}
+        readings = []
+        for item in observations:
+            exposure = by_span[(item["source_id"], item["start_offset"])]["reported_exposure"]
+            temperature, humidity = exposure["temperature"], exposure["relative_humidity"]
+            readings.append(f"[{item['citation']}] {temperature['stage']}: "
+                            f"{temperature['quote']} and {humidity['quote']}.")
+        summary = " ".join(readings)
+    else:
+        summary = " ".join(f"[{item['citation']}] “{item['quote']}”" for item in observations)
+
+    if len(observations) == 1:
+        return summary + " Corroborating evidence is still needed."
+
+    shown = {(item["citation"], item["quote"]) for item in observations}
+    for pair in criticism["potential_disagreements"]:
+        if {(pair["left"], pair["left_statement"]), (pair["right"], pair["right_statement"])} <= shown:
+            return (summary + f" [{pair['left']}] and [{pair['right']}] report potentially opposing observations. "
+                    "Check the study conditions before interpreting the difference.")
+    return summary + " Study independence and comparability require review."
+
+
 class ResearchEngine:
     def __init__(self, database, provider):
         self.database = database
@@ -267,31 +297,7 @@ class ResearchEngine:
             criticism['rejected_proposals'] = rejected
             comparison = compare_evidence(findings, citations, run["question"])
             count = comparison["study_identifiers"]
-            if count >= 2:
-                summary = f"Found candidate observations across {count} distinct source groups. Compare the cited results and conditions below."
-            elif count == 1:
-                summary = "Only one source group supplied an extractable observation. Corroborating evidence is still needed."
-            elif comparison["required_conditions"]:
-                summary = "No extracted observation stated both requested conditions. Review the cited methods or add more evidence."
-            else:
-                summary = "No substantive observation was extracted for this question."
-            if count and comparison["required_conditions"]:
-                by_span = {(f["source_id"], f["start_offset"]): f for f in findings}
-                readings = []
-                for obs in comparison["observations"]:
-                    values = by_span[(obs["source_id"], obs["start_offset"])]["reported_exposure"]
-                    temperature = values["temperature"]
-                    humidity = values["relative_humidity"]
-                    readings.append(f"[{obs['citation']}] {temperature['stage']}: "
-                                    f"{temperature['quote']} and {humidity['quote']}.")
-                summary = " ".join(readings) + (" Corroborating evidence is still needed." if count == 1 else "")
-            elif count > 1:
-                labels = {obs["citation"] for obs in comparison["observations"]}
-                pair = next((item for item in criticism['potential_disagreements']
-                             if {item['left'], item['right']} <= labels), None)
-                if pair:
-                    summary = (f"[{pair['left']}] and [{pair['right']}] report potentially opposing observations. "
-                               "Check the study conditions before interpreting the difference.")
+            summary = summarize_evidence(comparison, findings, criticism)
             with dbs.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 # Lock and fence the final transaction against cancellation and lease recovery.
@@ -318,7 +324,8 @@ class ResearchEngine:
                     "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,
                     "assessment": assessment, "calibrated": False,
                     "summary": summary,
-                    "summary_status": "reported measurements" if count and comparison["required_conditions"] else "evidence coverage",
+                    "summary_status": ("reported measurements" if count and comparison["required_conditions"]
+                                       else "quoted candidate observations" if count else "evidence coverage"),
                     "evidence_comparison": comparison,
                     "citations": citations,
                     "limitations": [

@@ -16,13 +16,22 @@ from ares.api import create_app
 from compare_sentence_selection import DIGEST, load_corpus, previous_claims
 
 
-def evaluate(folder, split):
+def evaluate(folder, split, *, exclude_previous_cohorts=False):
     claims, corpus = load_corpus(split)
     if split == 'train':
         dev, _ = load_corpus()
         used_studies = {d for c in dev for d in c.get('evidence', {})}
         claims = [c for c in claims if not (set(c.get('evidence', {})) & used_studies)]
     excluded = previous_claims()
+    if exclude_previous_cohorts:
+        archive = Path(__file__).resolve().parents[1] / 'docs/report-selection-2026-12-01.json'
+        for cohort in json.loads(archive.read_text()):
+            excluded.update(row['claim_id'] for row in cohort['cases'])
+        train, _ = load_corpus('train')
+        development, _ = load_corpus('dev')
+        seen_studies = {doc for claim in train + development if claim['id'] in excluded
+                        for doc in claim.get('evidence', {})}
+        claims = [claim for claim in claims if not set(claim.get('evidence', {})) & seen_studies]
     positives = sorted((c for c in claims if c['id'] not in excluded and c.get('evidence')),
                        key=lambda c: c['id'])
     controls = sorted((c for c in claims if c['id'] not in excluded and not c.get('evidence')),
@@ -99,11 +108,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--split', choices=['dev', 'train'], default='dev')
+    parser.add_argument('--exclude-previous-cohorts', action='store_true',
+                        help='Exclude claim IDs and annotated studies from the previous saved evaluations.')
     args = parser.parse_args()
     if os.environ.get('ARES_REASONER_MODEL'):
         parser.error('Unset the reasoner for the model-free evaluation.')
     with TemporaryDirectory() as temp:
-        result = evaluate(Path(temp), args.split)
+        result = evaluate(Path(temp), args.split, exclude_previous_cohorts=args.exclude_previous_cohorts)
     with args.output.open('x') as output:
         json.dump(result, output, indent=2)
         output.write('\n')

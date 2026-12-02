@@ -22,3 +22,13 @@ See [case-level results](report-selection-2026-12-01.json). To repeat in a clean
 PYTHONPATH=. python scripts/evaluate_research_reports.py --split dev --output /tmp/ares-dev.json
 PYTHONPATH=. python scripts/evaluate_research_reports.py --split train --output /tmp/ares-train.json
 ```
+
+## Additional study-disjoint cohort, 2 December 2026
+
+The evidence report workflow ran on 50 additional publicly annotated claims and eight unannotated controls. We excluded prior benchmark claim IDs and studies annotated for those claims. The corpus contained 1,000 abstracts including the annotated papers. The current selector matched the first rationale on 23/50 and at least one rationale on 25/50. On the same passages the earlier v3 selector matched 16/50 and 21/50 respectively. Retrieval found an annotated paper on 48/50 and a complete rationale sentence on 41/50. All 58 assessments remained inconclusive. Independent expert acceptance and calibrated verdicts remain open.
+
+[Case-level outcomes](report-selection-2026-12-02.json). To reproduce the run with the existing evaluation script:
+
+```sh
+ARES_LEXICAL_ONLY=1 PYTHONPATH=. python scripts/evaluate_research_reports.py --split train --exclude-previous-cohorts --output /tmp/ares-study-disjoint.json
+```
