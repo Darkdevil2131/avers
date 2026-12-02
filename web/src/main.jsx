@@ -281,7 +281,7 @@ export function App() {
                   <p>{report.execution.finding_selection === 'scifact-linear-v1' ? 'Experimental sentence ranker trained on annotated scientific abstracts.' : 'Recorded selection policy'} <code>{report.execution.finding_selection}</code></p>
                   {report.execution.selector_sha256 && <p>Model SHA-256 <code>{report.execution.selector_sha256}</code></p>}
                 </details>}
-                {report.reviewed_claim && <ReviewedClaim claim={report.reviewed_claim}/>}
+                {report.reviewed_claim && <ReviewedClaim claim={report.reviewed_claim} screen={report.claim_screen}/>}
                 {report.evidence_comparison?.observations.length > 0 && <section aria-label="Evidence across sources">
                   <h3>Evidence across sources</h3>
                   <p>{report.evidence_comparison.scope}</p>

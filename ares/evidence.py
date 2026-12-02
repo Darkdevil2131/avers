@@ -138,13 +138,17 @@ def assess(db, claim):
 REVIEWED_LINK_LIMIT = 100
 
 
-def snapshot_reviewed_claim(db, project_id, run_id):
-    """Summarize recorded reviewer stances for the claim explicitly selected for a run."""
-    claim = db.execute("""
+def run_claim(db, project_id, run_id):
+    return db.execute("""
         SELECT c.* FROM run_claims rc JOIN claims c
           ON c.id=rc.claim_id AND c.project_id=rc.project_id
         WHERE rc.run_id=? AND rc.project_id=?
     """, (run_id, project_id)).fetchone()
+
+
+def snapshot_reviewed_claim(db, project_id, run_id):
+    """Summarize recorded reviewer stances for the claim explicitly selected for a run."""
+    claim = run_claim(db, project_id, run_id)
     if claim is None:
         return None
 

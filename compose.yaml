@@ -46,6 +46,9 @@ services:
     environment:
       ARES_WORKER_DATABASE: ${ARES_WORKER_DATABASE:?Set the ares_worker DSN}
       ARES_REASONER_MODEL: ${ARES_REASONER_MODEL:-}
+      ARES_CLAIM_REVIEW: ${ARES_CLAIM_REVIEW:-off}
+      ARES_FINDING_SELECTOR: ${ARES_FINDING_SELECTOR:-study-diverse-lexical-v4}
+      ARES_EVIDENCE_CRITIC: ${ARES_EVIDENCE_CRITIC:-lexical-v1}
     volumes: [model-data:/app/state]
     depends_on:
       migrate: {condition: service_completed_successfully}

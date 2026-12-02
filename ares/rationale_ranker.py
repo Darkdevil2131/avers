@@ -87,11 +87,15 @@ def load_model():
     return tuple(model['weights']), hashlib.sha256(raw).hexdigest()
 
 
-def extract(citations, question):
+def ranked_candidates(citations, question):
     weights, _ = load_model()
     scored = []
     for finding, values in feature_rows(citations, question):
         score = sum(weight * value for weight, value in zip(weights, values, strict=True))
         scored.append(dict(finding, method=POLICY, selection_score=score))
     scored.sort(key=lambda item: -item['selection_score'])
-    return select_findings(scored, citations, diversify=True)
+    return scored
+
+
+def extract(citations, question):
+    return select_findings(ranked_candidates(citations, question), citations, diversify=True)

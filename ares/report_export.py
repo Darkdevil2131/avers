@@ -10,6 +10,15 @@ def export_markdown(saved, payload, changed, review_links_changed=False):
     if review_links_changed:
         lines += ['> WARNING: Reviewed evidence was added after this assessment. Run research again to include it.', '']
     lines += [saved, '']
+    screen = payload.get('claim_screen')
+    if screen:
+        lines += ['## Automated claim screening', '', 'Claim: ' + payload['reviewed_claim']['statement'],
+                  'Status: ' + screen['status'].replace('_', ' '),
+                  'Machine suggestions for human review. The assessment uses reviewer-entered evidence.',
+                  'Model revision: ' + screen['revision'], '']
+        for item in screen['items']:
+            lines += [f"- [{item['citation']}] {item['signal'].replace('_', ' ')} · characters "
+                      f"{item['start_offset']}–{item['end_offset']}: {item['statement']}"]
     reviewed = payload.get('reviewed_claim')
     if reviewed:
         lines += ['## Reviewed claim assessment', '', reviewed['statement'],

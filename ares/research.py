@@ -6,14 +6,14 @@ from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
-from .evidence import reviewed_finding_contexts, snapshot_reviewed_claim
+from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from .collection import EvidenceCollector, evidence_signals, follow_up
 from .retrieval import hybrid_search
 from .agents import (
     critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
 )
 from uuid import uuid4
-from . import critic_clauses, rationale_ranker
+from . import claim_review, critic_clauses, rationale_ranker
 from .local_reasoner import suggest
 from .prior_art import screen_prior_art, search_prior_art
 from .study_identifiers import compare_evidence
@@ -91,6 +91,9 @@ class ResearchEngine:
     def __init__(self, database, provider):
         self.database = database
         self.provider = provider
+        self.claim_review_policy = os.environ.get("ARES_CLAIM_REVIEW", "off")
+        if self.claim_review_policy not in {"off", claim_review.POLICY}:
+            raise ValueError("Unknown ARES_CLAIM_REVIEW")
         self.critic_policy = os.environ.get("ARES_EVIDENCE_CRITIC", "lexical-v1")
         if self.critic_policy not in {"lexical-v1", critic_clauses.POLICY}:
             raise ValueError("Unknown ARES_EVIDENCE_CRITIC")
@@ -112,6 +115,7 @@ class ResearchEngine:
             if claimed is None:
                 return False
             run = dict(db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone())
+            selected_claim = run_claim(db, run["project_id"], run_id) if self.claim_review_policy != "off" else None
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
             evidence_only = db.execute("SELECT 1 FROM evidence_only_runs WHERE run_id=?", (run_id,)).fetchone() is not None
             research_plan = plan(run["question"])
@@ -287,6 +291,13 @@ class ResearchEngine:
                     "findings": samples,
                 })
 
+            screening = None
+            if selected_claim is not None:
+                screening = claim_review.screen(citations, selected_claim["statement"], stopped)
+                screening["claim_id"] = selected_claim["id"]
+                event("claim_screened", {"policy": screening["policy"], "status": screening["status"],
+                                         "pairs_attempted": screening["attempted"]})
+
             if evidence_only:
                 rejected, proposals, related_records = [], [], []
                 inference = {"status": "not_requested", "reason": "Evidence-only report requested."}
@@ -368,6 +379,8 @@ class ResearchEngine:
                     }
                 if reviewed_claim:
                     report["reviewed_claim"] = reviewed_claim
+                    if screening is not None:
+                        report["claim_screen"] = screening
                 lines = ["# Research evidence report", "", run["question"], "",
                          f"Assessment — {assessment}", "", report["summary"], ""]
                 if comparison['observations']:
