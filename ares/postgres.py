@@ -23,7 +23,7 @@ class Connection:
     def __init__(self,connection):self.connection=connection
     def execute(self,sql,parameters=()):
         if sql.strip()=='BEGIN IMMEDIATE':sql='SELECT 1'
-        sql=sql.replace('ORDER BY p.rowid DESC','ORDER BY p.id DESC').replace('ORDER BY rowid LIMIT','ORDER BY run_id LIMIT')
+        sql=sql.replace('ORDER BY p.rowid DESC','ORDER BY p.id DESC')
         ignore=bool(re.search(r'INSERT OR IGNORE',sql,re.I))
         sql=re.sub(r'INSERT OR IGNORE','INSERT',sql,flags=re.I)
         if ignore:sql=sql.rstrip().rstrip(';')+' ON CONFLICT DO NOTHING'

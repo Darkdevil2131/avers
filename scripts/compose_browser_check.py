@@ -52,6 +52,15 @@ def main():
         replay = json.loads(download(page, 'Download replay bundle', 'ares-replay.json'))
         assert report['question'] == question and report['citations']
         assert markdown == report['markdown'] == replay_markdown(replay)
+        page.get_by_role('radio', name='Evidence only', exact=False).check()
+        page.get_by_label('What would you like to investigate?').fill('Which coating studies reported a humidity effect?')
+        page.get_by_role('button', name='Start research').click()
+        expect(page.get_by_text('Skipped by request', exact=True)).to_be_visible(timeout=60_000)
+        expect(page.get_by_role('heading', name='Which coating studies reported a humidity effect?')).to_be_visible()
+        evidence = json.loads(download(page, 'Download JSON', 'ares-report.json'))
+        assert evidence['plan']['mode'] == 'evidence_only'
+        assert evidence['reasoner']['status'] == 'not_requested' and not evidence['hypotheses']
+        assert evidence['citations'] and evidence['findings']
         browser.close()
     print('Chromium verified login, WebGL and 2D views, queued research, citations, and four report downloads.')
 

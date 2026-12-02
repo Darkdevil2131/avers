@@ -36,22 +36,26 @@ def stop(process):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--mode', choices=['investigate', 'evidence_only'], default='investigate')
     parser.add_argument('--users', type=int, default=3, choices=range(1, 31))
     parser.add_argument('--rounds', type=int, default=3, choices=range(1, 11))
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     configured_model = os.environ.get('ARES_REASONER_MODEL', '')
     model = Path(configured_model)
-    if not configured_model or not model.is_file():
+    if args.mode == 'investigate' and (not configured_model or not model.is_file()):
         parser.error('Set ARES_REASONER_MODEL to an existing local model file.')
     if args.output.exists():
         parser.error('Choose a new output file to preserve previous results.')
 
-    digest = hashlib.sha256()
-    with model.open('rb') as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            digest.update(block)
-    result = {'model_sha256': digest.hexdigest(), 'users': args.users, 'rounds': args.rounds,
+    model_hash = None
+    if args.mode == 'investigate':
+        digest = hashlib.sha256()
+        with model.open('rb') as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b''):
+                digest.update(block)
+        model_hash = digest.hexdigest()
+    result = {'mode': args.mode, 'model_sha256': model_hash, 'users': args.users, 'rounds': args.rounds,
               'jobs': [], 'health_checks': 0, 'health_max_ms': 0,
               'errors': [], 'all_jobs_completed': False, 'all_inferences_completed': False,
               'scope': 'Synthetic data, localhost HTTP, one worker and disposable SQLite.',
@@ -68,6 +72,9 @@ def main():
             port = sock.getsockname()[1]
         env = dict(os.environ, ARES_DATABASE=str(folder / 'test.db'), ARES_QUEUE_MODE='db',
                    ARES_CREDENTIALS=json.dumps(credentials), ARES_REASONER_MODEL=str(model.resolve()))
+        if args.mode == 'evidence_only':
+            env.pop('ARES_REASONER_MODEL')
+            env['ARES_LEXICAL_ONLY'] = '1'
         env.pop('ARES_WORKER_DATABASE', None)
         worker_env = dict(env)
         worker_env.pop('ARES_CREDENTIALS')
@@ -117,7 +124,7 @@ def main():
                             with client(index) as session:
                                 begin = time.monotonic()
                                 response = session.post(f"/projects/{projects[index]['id']}/runs", json={
-                                    'question': 'How might humidity affect coating adhesion?', 'external': False})
+                                    'question': 'How might humidity affect coating adhesion?', 'external': False, 'mode': args.mode})
                                 response.raise_for_status()
                                 return {'id': response.json()['id'], 'started': begin,
                                         'submission_ms': round((time.monotonic() - begin) * 1000, 2)}
@@ -174,8 +181,11 @@ def main():
                             raise RuntimeError('Queue did not finish before the deadline.')
                 result['all_jobs_completed'] = len(result['jobs']) == args.users * args.rounds and all(
                     job['status'] == 'completed' and job.get('citation_integrity') for job in result['jobs'])
-                result['all_inferences_completed'] = result['all_jobs_completed'] and all(
-                    job.get('reasoner_status') == 'completed' for job in result['jobs'])
+                expected = 'completed' if args.mode == 'investigate' else 'not_requested'
+                result['requested_mode_completed'] = result['all_jobs_completed'] and all(
+                    job.get('reasoner_status') == expected for job in result['jobs'])
+                result['all_inferences_completed'] = (
+                    result['requested_mode_completed'] if args.mode == 'investigate' else None)
             except Exception as exc:
                 result['errors'].append({'type': type(exc).__name__, 'message': str(exc)[:300]})
             finally:
@@ -192,7 +202,7 @@ def main():
         json.dump(result, output, indent=2)
         output.write('\n')
     print(json.dumps(result, indent=2), flush=True)
-    if not result['all_inferences_completed']:
+    if not result.get('requested_mode_completed'):
         raise SystemExit(1)
 
 

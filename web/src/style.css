@@ -14,3 +14,11 @@
 @media(max-width:430px){.workflow-grid{grid-template-columns:1fr}.workflow-heading{flex-wrap:wrap}.step-top{margin-bottom:12px}}
 .build-info{padding:0 0 24px;color:#9badc4;font-size:12px;line-height:1.7}.build-info summary{cursor:pointer}.build-info p{margin:10px 0}.build-info code{overflow-wrap:anywhere}
 .runtime-status{padding:14px 44px;border-bottom:1px solid var(--line);background:#eef1e9;font-size:12px;line-height:1.5}.runtime-status p{margin:0}.runtime-status p+p{margin-top:4px;color:#53645c}@media(max-width:700px){.runtime-status{padding:14px 20px}}
+
+.research-mode {display:flex;flex-wrap:wrap;gap:.65rem;border:0;padding:0;margin:1rem 0;color:inherit}
+.research-mode legend {font-size:.8rem;font-weight:600;margin-bottom:.5rem}
+.research-mode label {display:flex;align-items:flex-start;gap:.6rem;flex:1 1 14rem;border:1px solid #536065;border-radius:8px;padding:.75rem;cursor:pointer}
+.research-mode label:has(input:checked) {border-color:#9cb7a3;background:rgba(122,156,135,.09)}
+.research-mode input {width:auto;accent-color:#68957c;margin:.2rem 0}
+.research-mode small {display:block;font-size:.78rem;font-weight:400;margin-top:.22rem}
+.passage-preview small {font-variant-numeric:tabular-nums}

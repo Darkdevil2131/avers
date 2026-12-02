@@ -6,6 +6,7 @@ A working evidence-first research workspace built from scratch. React and Three.
 - Named-user bearer authentication and project owner/editor/viewer access.
 - Source snapshots, license metadata, SHA-256 provenance, exact passage offsets, and append-only source reviews.
 - Bounded research runs with optional keyless Europe PMC and Crossref collection, hybrid passage retrieval when models are prepared, live SSE events, persistent cited reports, cancellation, and crash recovery through the worker.
+- Evidence-only runs skip hypothesis generation and return audited passages, findings and downloadable reports. Full investigations publish checked excerpts while the proposer is running. The live map tracks database and literature operations independently when they overlap.
 - Reviewer-entered claims with nine-field context fingerprints, exact evidence links, context mismatch handling, retraction awareness, and explicit uncalibrated assessment labels.
 - Immutable hypothesis revisions with proposed mechanisms and falsification criteria.
 - Audited descriptive statistics and dimension-checked unit conversion.

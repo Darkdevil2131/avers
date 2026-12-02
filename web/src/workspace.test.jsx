@@ -197,3 +197,32 @@ test('collection report identifies provider failures and successful fallbacks', 
  expect(screen.getByText('Metadata provider: NCBI PMC')).toBeTruthy();
  expect(screen.getByText('Europe PMC was unavailable or returned an invalid response; the fallback was used.')).toBeTruthy();
 });
+
+test('shows preliminary evidence and resumes a long run from its last event', async () => {
+ const user = userEvent.setup();
+ const run = {id:'long',question:'Long-running investigation',status:'queued'};
+ const frame = (id, stage, payload) => 'data: '+JSON.stringify({id,stage,payload,created_at:'2026-12-02T00:00:00Z'})+'\n\n';
+ const preview = {sources:1,passages:1,findings:[{citation:'S1',source_id:'s',title:'Coating study',quote:'The coating adhesion decreased.',start_offset:0,end_offset:30}]};
+ let finish;
+ const second = new Promise(resolve=>{finish=resolve});
+ const fetcher = vi.spyOn(globalThis,'fetch').mockImplementation(async url => {
+  if(url==='/session')return reply({username:'researcher'});
+  if(url==='/projects')return reply([project]);
+  if(url.endsWith('/sources'))return reply([]);
+  if(url.endsWith('/runs'))return reply([run]);
+  if(url.endsWith('/stream'))return new Response(frame(10,'evidence_ready',preview)+'event: reconnect\ndata: {}\n\n');
+  if(url.endsWith('/stream?after=10'))return second;
+  if(url.endsWith('/long'))return reply({...run,status:'completed'});
+  if(url.endsWith('/report'))return reply({summary:'Final recorded report',outdated_sources:[],citations:[],limitations:[]});
+  throw new Error('Unexpected endpoint '+url);
+ });
+ render(<App/>);
+ await user.type(screen.getByLabelText('Access token'),'x'.repeat(32));
+ await user.click(screen.getByRole('button',{name:/Open workspace/}));
+ await user.click(await screen.findByRole('button',{name:run.question}));
+ expect(await screen.findByRole('region',{name:'Preliminary evidence'})).toBeTruthy();
+ expect(screen.getByText('The coating adhesion decreased.')).toBeTruthy();
+ await act(async()=>finish(new Response('event: done\ndata: {"status":"completed"}\n\n')));
+ expect(await screen.findByText('Final recorded report')).toBeTruthy();
+ expect(fetcher.mock.calls.filter(([url])=>url.endsWith('/stream?after=10'))).toHaveLength(1);
+});

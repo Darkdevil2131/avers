@@ -22,6 +22,40 @@ STAGES = (
     {"id": "audit", "requires": ["retrieve"], "tool": "citation_audit"},
     {"id": "report", "requires": ["audit"], "tool": "write_report"},
 )
+
+
+def generate_proposals(question, citations, findings, criticism, inference_timeout):
+    first_timeout = inference_timeout(90)
+    inference = (
+        suggest(question, citations, timeout_seconds=first_timeout)
+        if first_timeout is not None else {"status": "cancelled_or_budget_exhausted", "proposals": []}
+    )
+    retained, rejected = [], []
+
+    def review(candidates):
+        for candidate in candidates:
+            check = proposal_critic(candidate)
+            if check["accepted_as_candidate"]:
+                retained.append(dict(candidate, consistency_check=check))
+            else:
+                rejected.append({"candidate": candidate, "check": check})
+
+    review(inference["proposals"])
+    opposed = any(item["check"]["direction_check"]["status"] == "potential_opposition" for item in rejected)
+    retry_timeout = inference_timeout(30) if opposed and not retained else None
+    if retry_timeout is not None:
+        initial = {key: value for key, value in inference.items() if key != "proposals"}
+        retry = suggest(question, citations, retry_opposition=True, timeout_seconds=retry_timeout)
+        review(retry["proposals"])
+        inference = {**retry, "initial_attempt": initial, "retry": {
+            "trigger": "potential_opposition", "attempts": 1, "scientific_validity": "unvalidated",
+        }}
+    exposure = propose_exposure_test(findings, criticism)
+    if exposure:
+        retained.append(exposure)
+    return inference, retained or propose(findings, question), rejected
+
+
 class ResearchEngine:
     def __init__(self, database, provider):
         self.database = database
@@ -40,7 +74,9 @@ class ResearchEngine:
                 return False
             run = dict(db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone())
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
+            evidence_only = db.execute("SELECT 1 FROM evidence_only_runs WHERE run_id=?", (run_id,)).fetchone() is not None
             research_plan = plan(run["question"])
+            research_plan["mode"] = "evidence_only" if evidence_only else "investigate"
             research_plan["budgets"]["crossref_searches"] = int(crossref)
             dbs.event(db, run_id, "plan", {"plan": research_plan, "attempt": claimed["attempts"],
                                          "mode": "deterministic", "max_sources": 10})
@@ -101,6 +137,7 @@ class ResearchEngine:
                             if row:
                                 citation["attribution"] = json.loads(row["metadata"]).get("authors", [])
                         citations.append(citation)
+                event("passages_loaded", {"passages": len(citations)})
                 return citations, retrieval
 
             def assess_passages(retrieved=None):
@@ -188,44 +225,40 @@ class ResearchEngine:
             event("retrieve", {"passages": len(citations), "sources": len({c["source_id"] for c in citations})})
             event("audit", {"exact_spans_checked": len(citations), "tool": "citation_audit",
                             "scientific_support": "unverified"})
-            event("reasoner_started", {"mode": "local model if configured", "network_tools": False})
-            first_timeout = inference_timeout(90)
-            inference = (
-                suggest(run["question"], citations, timeout_seconds=first_timeout)
-                if first_timeout is not None
-                else {"status": "cancelled_or_budget_exhausted", "proposals": []}
-            )
-            rejected=[];proposals=[]
-            def review_candidates(candidates):
-                for candidate in candidates:
-                    check=proposal_critic(candidate)
-                    if check['accepted_as_candidate']:
-                        proposals.append(dict(candidate,consistency_check=check))
-                    else:
-                        rejected.append({'candidate':candidate,'check':check})
-            review_candidates(inference["proposals"])
-            # One bounded correction attempt, only after an explicit opposition.
-            # Do not pass generated text or untrusted source instructions as feedback.
-            retry_timeout = None
-            if not proposals and any(item['check']['direction_check']['status'] == 'potential_opposition'
-                                     for item in rejected):
-                retry_timeout = inference_timeout(30)
-            if retry_timeout is not None:
-                first = {k:v for k,v in inference.items() if k != 'proposals'}
-                retry = suggest(run["question"], citations, retry_opposition=True,
-                                timeout_seconds=retry_timeout)
-                review_candidates(retry['proposals'])
-                inference = {**retry, 'initial_attempt': first,
-                             'retry': {'trigger': 'potential_opposition', 'attempts': 1,
-                                       'scientific_validity': 'unvalidated'}}
-            exposure_proposal = propose_exposure_test(findings, criticism)
-            if exposure_proposal:
-                proposals.append(exposure_proposal)
-            if not proposals:proposals=propose(findings,run["question"])
-            prior_search, related_records = (
-                search_prior_art(run["question"], collection, self.provider, stopped, event)
-                if proposals else ({"status": "no_proposal"}, [])
-            )
+            # Publish only audited excerpts from the attempt that still owns the run.
+            by_label = {citation["label"]: citation for citation in citations}
+            samples = [
+                {"citation": finding["citation"], "source_id": finding["source_id"],
+                 "title": by_label[finding["citation"]]["title"], "quote": finding["statement"],
+                 "start_offset": finding["start_offset"], "end_offset": finding["end_offset"]}
+                for finding in findings[:3]
+            ]
+            with dbs.connect() as db:
+                owned = db.execute("""UPDATE run_state SET lease_until=lease_until
+                    WHERE run_id=? AND status='running' AND cancelled=0
+                    AND attempts=? AND lease_until>? RETURNING run_id""",
+                    (run_id, claimed['attempts'], time.time())).fetchone()
+                if owned is None:
+                    return False
+                dbs.event(db, run_id, "evidence_ready", {
+                    "attempt": claimed["attempts"], "passages": len(citations),
+                    "sources": len({citation["source_id"] for citation in citations}),
+                    "findings": samples,
+                })
+
+            if evidence_only:
+                rejected, proposals, related_records = [], [], []
+                inference = {"status": "not_requested", "reason": "Evidence-only report requested."}
+                prior_search = {"status": "not_requested"}
+                event("hypotheses_skipped", {"reason": inference["reason"]})
+            else:
+                event("reasoner_started", {"mode": "local model if configured", "network_tools": False})
+                inference, proposals, rejected = generate_proposals(
+                    run["question"], citations, findings, criticism, inference_timeout)
+                prior_search, related_records = (
+                    search_prior_art(run["question"], collection, self.provider, stopped, event)
+                    if proposals else ({"status": "no_proposal"}, [])
+                )
             if claimed["external"]:
                 collection["prior_art_search"] = prior_search
             for proposal in proposals:
@@ -271,13 +304,15 @@ class ResearchEngine:
                     return False
                 reviewed_claim = snapshot_reviewed_claim(db, run["project_id"], run_id)
                 assessment = reviewed_claim["assessment"] if reviewed_claim else "inconclusive"
-                dbs.event(db,run_id,"reasoner_completed",{k:v for k,v in inference.items() if k!='proposals'})
+                if not evidence_only:
+                    dbs.event(db,run_id,"reasoner_completed",{k:v for k,v in inference.items() if k!='proposals'})
                 dbs.event(db,run_id,"extract",{"candidate_claims":len(findings),"methods":sorted({finding["method"] for finding in findings})})
                 dbs.event(db,run_id,"critic",criticism)
-                proposal_kinds = sorted({proposal['kind'] for proposal in proposals})
-                dbs.event(db, run_id, "hypothesize", {
-                    "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
-                })
+                if not evidence_only:
+                    proposal_kinds = sorted({proposal['kind'] for proposal in proposals})
+                    dbs.event(db, run_id, "hypothesize", {
+                        "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
+                    })
                 report = {
                     "run_id": run_id, "question": run["question"], "retrieval":retrieval, "collection": collection,
                     "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,
@@ -400,8 +435,8 @@ class ResearchEngine:
                 WHERE status='running' AND lease_until<? AND attempts>=3
             """, (time.time(),))
             row = db.execute("""
-                SELECT run_id FROM run_state WHERE cancelled=0 AND attempts<3
+                SELECT s.run_id FROM run_state s JOIN runs r ON r.id=s.run_id WHERE cancelled=0 AND attempts<3
                 AND (status='queued' OR (status='running' AND lease_until<?))
-                ORDER BY rowid LIMIT 1
+                ORDER BY r.created_at, r.id LIMIT 1
             """, (time.time(),)).fetchone()
         return self.execute(row["run_id"]) if row else False

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReviewedClaim from './ReviewedClaim';
 import { createRoot } from 'react-dom/client';
 import Scene from './Scene';
+import {researchActivity} from './researchActivity';
 import Evidence from './Evidence';
 import Memory from './Memory';
 import ProposalReview, {ExperimentPlan, PriorArt} from './ProposalReview';
@@ -11,6 +12,7 @@ import RuntimeStatus from './RuntimeStatus';
 import DisagreementReview, {ReportedExposure} from './DisagreementReview';
 import './style.css';
 const STAGES = {
+  evidence_ready: 'Checked passages available', hypotheses_skipped: 'Evidence-only report requested',
   collection_summary: 'Source collection recorded',
   reasoner_started: 'Preparing local reasoning', reasoner_completed: 'Local reasoning finished', planner_decision: 'Research strategy adjusted', queued: 'Research queued', plan: 'Research plan created',
   external_search_started: 'Searching Europe PMC',
@@ -19,6 +21,7 @@ const STAGES = {
   spider_fetch: 'Fetching open-access document', document_ingested: 'Full text stored', document_rejected: 'Document unavailable or license rejected', memory_retrieval: 'Retrieving project evidence', extract: 'Extracting candidate findings', critic: 'Checking evidence limits', hypothesize: 'Proposing follow-up tests', external_search_completed: 'Metadata received', external_search_failed: 'Source unavailable',
   parallel_document_fetch: 'Fetching documents in parallel',
   research_branches_joined: 'Project and literature searches joined',
+  passages_loaded: 'Project evidence loaded',
   retrieval_started: 'Searching project evidence', retrieve: 'Project passages retrieved', audit: 'Citation spans checked',
   report: 'Report saved', failed: 'Research failed', cancelled: 'Research cancelled',
 };
@@ -32,6 +35,7 @@ export function App() {
   const [run, setRun] = useState(null), [events, setEvents] = useState([]), [report, setReport] = useState(null);
   const [streamError, setStreamError] = useState(false), [streamAttempt, setStreamAttempt] = useState(0);
   const [question, setQuestion] = useState(''), [external, setExternal] = useState(false);
+  const [mode, setMode] = useState('investigate');
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [tab, setTab] = useState('research'), [modal, setModal] = useState(null), [busy, setBusy] = useState(false);
   const [reduced, setReduced] = useState(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -71,27 +75,34 @@ export function App() {
     let latest = 0;
     async function load() {
       const prefix = '/projects/' + projectId + '/runs/' + runId;
-      const response = await fetch(prefix + '/stream', { signal: controller.signal, headers: { Authorization: 'Bearer ' + token } });
-      if (!response.ok) throw new Error('Could not connect to research events.');
-      const reader = response.body.getReader(), decoder = new TextDecoder();
-      let buffer = '';
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let boundary;
-        while ((boundary = buffer.indexOf('\n\n')) !== -1) {
-          const block = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
-          const data = block.split('\n').find(line => line.startsWith('data: '));
-          if (!data) continue;
-          const item = JSON.parse(data.slice(6));
-          if (block.split('\n').includes('event: unavailable')) throw new Error(item.detail);
-          if (item.id && item.id > latest) {
-            latest = item.id;
-            setEvents(items => [...items, item]);
+      let reconnect;
+      do {
+        reconnect = false;
+        const response = await fetch(prefix + '/stream' + (latest ? '?after=' + latest : ''), { signal: controller.signal, headers: { Authorization: 'Bearer ' + token } });
+        if (!response.ok) throw new Error('Could not connect to research events.');
+        const reader = response.body.getReader(), decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let boundary;
+          while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+            const block = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
+            const data = block.split('\n').find(line => line.startsWith('data: '));
+            if (!data) continue;
+            if (controller.signal.aborted || activeProject.current !== projectId) return;
+            if (block.split('\n').includes('event: reconnect')) { reconnect = true; continue; }
+            const item = JSON.parse(data.slice(6));
+            if (block.split('\n').includes('event: unavailable')) throw new Error(item.detail);
+            if (item.id && item.id > latest) {
+              latest = item.id;
+              setEvents(items => [...items, item]);
+              if (item.stage === 'plan') setRun(current => current?.id === runId && current.status === 'queued' ? {...current, status: 'running'} : current);
+            }
           }
         }
-      }
+      } while (reconnect && !controller.signal.aborted);
       if (controller.signal.aborted || activeProject.current !== projectId) return;
       const status = await api(prefix);
       if (controller.signal.aborted || activeProject.current !== projectId) return;
@@ -117,7 +128,7 @@ export function App() {
     try {
       const created = await api('/projects/' + project.id + '/runs', {
         method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ question, external, crossref: external, ...(selectedClaim ? {claim_id: selectedClaim.id} : {}) }),
+        body: JSON.stringify({ question, mode, external, crossref: external, ...(selectedClaim ? {claim_id: selectedClaim.id} : {}) }),
       });
       setEvents([]); setReport(null); setRun({ ...created, question }); setTab('research');
       await refresh(project.id);
@@ -207,7 +218,9 @@ export function App() {
     return () => { document.removeEventListener('keydown', keys); previous?.focus(); };
   }, [modal?.type, !!user]);
   const selectedEvent = events.at(-1);
+  const preview = events.findLast(event => event.stage === 'evidence_ready' || event.stage === 'plan');
   const running = run && !TERMINAL.has(run.status);
+  const activeBranches = useMemo(() => researchActivity(events, running), [events, running]);
   return <div className="app">
     <aside className="app-sidebar" inert={!user || !!modal}>
       <div className="brand"><div className="brand-mark">A</div><div>ARES<small>Scientific intelligence</small></div></div>
@@ -239,18 +252,23 @@ export function App() {
         <div className="page-title"><div><p className="eyebrow">EVIDENCE FIRST</p><h1>{tab === 'research' ? 'Research, with a record.' : tab === 'memory' ? 'Keep research reviewable.' : tab === 'evidence' ? 'Review the scientific context.' : 'Your research sources.'}</h1><p>{tab === 'research' ? 'Define a hypothesis. Collect evidence. Inspect every decision.' : 'Versioned source text, provenance, and review status in one place.'}</p></div><button className="secondary" disabled={!project || project.role === 'viewer'} onClick={() => setModal({ type: 'source' })}>＋ Add source</button></div>
 
         {tab === 'research' ? <>
-          <Workflow events={events} run={run}/>
           <section className="map-card">
             <div className="map-top"><span><i className="status-light"/>{running ? STAGES[selectedEvent?.stage] || 'Waiting for worker' : 'Research activity'}</span><span>{sources.length} stored sources · {report?.citations.length || 0} cited passages</span></div>
-            <Scene sources={sources} cited={cited} reduced={reduced} activity={selectedEvent} running={running}/>
+            <Scene sources={sources} cited={cited} reduced={reduced} activity={activeBranches}/>
             <div className="map-bottom"><span>PROJECT KNOWLEDGE</span><span className="legend"><i/> Stored source <i className="lime"/> Cited in this report</span></div>
           </section>
           <form className="question-box" onSubmit={submit}>
             <label htmlFor="question">What would you like to investigate?</label>
             <textarea id="question" value={question} onChange={event => setQuestion(event.target.value)} minLength={8} maxLength={2000} required placeholder="How does humidity affect the stability of protective coatings?" rows={2}/>
+            <fieldset className="research-mode">
+              <legend>Report type</legend>
+              <label><input type="radio" name="run-mode" checked={mode === 'investigate'} onChange={() => setMode('investigate')}/><span><strong>Full investigation</strong><small>Review evidence and propose follow-up tests.</small></span></label>
+              <label><input type="radio" name="run-mode" checked={mode === 'evidence_only'} onChange={() => setMode('evidence_only')}/><span><strong>Evidence only</strong><small>Collect sources, check quotations and export findings.</small></span></label>
+            </fieldset>
             {selectedClaim && <p>Assessing reviewed claim: {selectedClaim.statement} <button type="button" className="quiet" onClick={() => setSelectedClaim(null)}>Clear selection</button></p>}
             <div className="question-actions"><label className="checkbox"><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)}/> Search Europe PMC, NCBI PMC and Crossref with this question</label><button className="primary" disabled={!project || busy || project.role === 'viewer'}>Start research <span>↗</span></button></div>
           </form>
+          <Workflow events={events} run={run}/>
           <div className="results-grid">
             <section className="report-panel">
               <div className="section-heading"><h2>Evidence report</h2>{report && <div><button className="quiet" onClick={download}>Download Markdown</button><button className="quiet" onClick={() => downloadFile('/runs/' + run.id + '/report.pdf', 'ares-report.pdf')}>Download PDF</button><button className="quiet" onClick={() => downloadFile('/runs/' + run.id + '/report.json', 'ares-report.json')}>Download JSON</button><button className="quiet" onClick={() => downloadFile('/runs/' + run.id + '/replay.json', 'ares-replay.json')}>Download replay bundle</button></div>}</div>
@@ -300,7 +318,15 @@ export function App() {
                   <details><summary>Provenance</summary><p>{citation.license_status}</p>{citation.attribution?.length > 0 && <p>{citation.attribution.join(', ')}</p>}<code>SHA-256 {citation.digest}</code><p>Stored {new Date(citation.retrieved_at).toLocaleString()}</p></details>
                 </article>)}
                 <div className="limitations"><h4>Assessment limits</h4>{report.limitations.map(item => <p key={item}>{item}</p>)}</div>
-              </> : <div className="empty-report"><span>⌕</span><h3>{running ? 'Following the research workflow' : 'A clear path back to every source'}</h3><p>{running ? 'Progress appears as the backend finishes each step.' : 'Add source text and start a question to build an evidence report with exact citations.'}</p></div>}
+              </> : running && preview?.stage === 'evidence_ready' ? <section className="passage-preview" aria-label="Preliminary evidence">
+                <h3>Checked passages</h3>
+                <p>{preview.payload.passages} passages from {preview.payload.sources} sources. The final assessment is pending.</p>
+                {preview.payload.findings.map(f => <article className="citation" key={f.source_id + ':' + f.start_offset}>
+                  <h4>[{f.citation}] {f.title}</h4><blockquote>{f.quote}</blockquote>
+                  <small>Characters {f.start_offset}–{f.end_offset}</small>
+                </article>)}
+                {!preview.payload.findings.length && <p>The extractor found no candidate observations.</p>}
+              </section> : <div className="empty-report"><span>⌕</span><h3>{running ? 'Following the research workflow' : 'A clear path back to every source'}</h3><p>{running ? 'Progress appears as the backend finishes each step.' : 'Add source text and start a question to build an evidence report with exact citations.'}</p></div>}
             </section>
             <section className="activity-panel"><div className="section-heading"><h2>Activity</h2>{running && <button className="quiet" onClick={async () => { try { await api('/projects/' + project.id + '/runs/' + run.id + '/cancel', { method: 'POST' }); } catch (exc) { setError(exc.message); } }}>Cancel</button>}</div>
               {events.length ? <ol className="timeline">{events.map(event => <li key={event.id}><span className={'event-icon ' + (event.stage.includes('failed') ? 'failed' : '')}/><div><strong>{STAGES[event.stage] || event.stage}</strong><p>{event.payload.message || (event.payload.count !== undefined ? event.payload.count + ' records received' : event.payload.exact_spans_checked !== undefined ? event.payload.exact_spans_checked + ' exact spans checked' : event.payload.passages !== undefined ? event.payload.passages + ' matching passages' : event.stage === 'report' ? 'Report persisted with citations' : '')}</p><time>{new Date(event.created_at).toLocaleTimeString()}</time></div></li>)}</ol> : <p className="muted">Run activity will appear here.</p>}

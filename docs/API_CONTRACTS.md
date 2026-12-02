@@ -25,3 +25,11 @@ GET /projects/{id}/retrieve returns passages and actual retrieval mode. GET /pro
 GET /projects/{id}/sources/{source_id}/document returns the retained original XML in base64 with its SHA-256 and normalized location mapping, when available. It is project-authorized. Original XML is immutable and subject to a per-project stored-document budget.
 
 External collection sends the submitted question to literature services. With `external: true`, set `crossref: true` to search Crossref alongside Europe PMC. Existing API requests default to Crossref disabled. The research workspace names the services beside the opt-in. Each run makes at most one additional Crossref request, reads at most 12 records, and retains up to four abstracts with a currently effective CC BY 4.0 version-of-record license. Reports display abstract counts separately from full texts and preserve the DOI, license and deposited author names. A failed catalogue lookup is recorded in the report while the other branches can still supply evidence.
+
+### Research modes and live evidence
+
+Set `mode` on the run request to `investigate` (default, including older runs) or `evidence_only`. Both collect and audit sources, compute candidate findings, check disagreements and save an exportable report. Evidence-only skips proposal generation, inference retries and proposal prior-art screening. Reusing a request key with a different mode returns HTTP 409.
+
+The authenticated stream publishes `evidence_ready` before proposing hypotheses. Its payload contains the worker attempt, passage and unique source counts, and up to three candidate excerpts with source IDs and exact character offsets. A new plan starts a fresh attempt. The final report contains the saved assessment. When the server rotates a long-lived stream, reconnect after the last event ID using `?after=<id>`. Completed and canceled runs drain any remaining events before the terminal frame.
+
+`ARES_LEXICAL_ONLY=1` uses the database text index without loading embedding models or reading the entire corpus into the worker. The latest comparable owner review per source can adjust the ordering of retrieved passages. A vote cannot add a source to the candidate set or alter the assessment.

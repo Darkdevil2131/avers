@@ -22,6 +22,8 @@ jobs:
       - run: python -m pytest -q
       - run: npm ci && npm test && npm run build
         working-directory: web
+      - name: Verify 30 simultaneous evidence-only reports and citation integrity
+        run: PYTHONPATH=. python scripts/inference_soak_check.py --mode evidence_only --users 30 --rounds 1 --output /tmp/evidence-load.json
       - name: Compare model-free evidence selection on SciFact annotations
         run: PYTHONPATH=. python scripts/compare_sentence_selection.py
   postgres:
