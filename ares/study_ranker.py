@@ -1,0 +1,66 @@
+"""Experimental within-study ranking of exact sentences in retrieved passages."""
+from functools import lru_cache
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+
+from . import rationale_ranker as base
+from .agents import select_findings
+from .study_identifiers import evidence_identity
+
+POLICY = 'scifact-study-v2'
+FEATURES = ('term_coverage', 'ordered_pairs', 'position', 'reports_result', 'direction', 'planned',
+            'background', 'result_heading', 'measurement', 'claim_word_stems', 'conclusion_language')
+CONCLUSION = re.compile(r'\b(?:thus|therefore|suggest|indicate|demonstrat|conclud|show|we found|our results)', re.I)
+ARTIFACT = Path(__file__).with_name('study_weights_v2.json')
+
+
+def features(finding, original, query_words, end):
+    words = set(base.words(finding['statement']))
+    # A short prefix feature tolerates simple inflection variants without replacing the exact tokens.
+    stems = {w[:5] for w in words if len(w) >= 5}
+    return (original[0], original[1], finding['start_offset'] / max(1,end),
+            *original[6:], len(stems & query_words) / max(1,len(query_words)),
+            int(bool(CONCLUSION.search(finding['statement']))))
+
+
+@lru_cache(maxsize=1)
+def load_model():
+    raw = ARTIFACT.read_bytes()
+    data = json.loads(raw)
+    weights = data['weights']
+    if (data['policy'] != POLICY or data['features'] != list(FEATURES)
+            or len(weights) != len(FEATURES) or not all(math.isfinite(w) for w in weights)):
+        raise ValueError('Invalid within-study ranker artifact')
+    # Both models are needed to reproduce the saved ranking.
+    signature = hashlib.sha256(raw + bytes.fromhex(base.load_model()[1])).hexdigest()
+    return weights, signature
+
+
+def extract(citations, question):
+    base_weights, _ = base.load_model()
+    within_weights, _ = load_model()
+    by_label = {c['label']: c for c in citations}
+    ends = {}
+    for c in citations:
+        ends[c['source_id']] = max(ends.get(c['source_id'], 0), c['start_offset'] + len(c['quote']))
+    query = {w[:5] for w in base.words(question) if len(w) >= 5}
+    grouped = {}
+    for finding, row in base.feature_rows(citations, question):
+        study = evidence_identity(by_label[finding['citation']])
+        paper_score = sum(w * v for w, v in zip(base_weights,row,strict=True))
+        values = features(finding,row,query,ends[finding['source_id']])
+        sentence_score = sum(w * v for w, v in zip(within_weights,values,strict=True))
+        grouped.setdefault(study, []).append((paper_score, sentence_score, finding))
+    ordered = sorted(grouped.values(), key=lambda rows:max(item[0] for item in rows), reverse=True)
+    ranked = []
+    for group in ordered:
+        for _, score, finding in sorted(group,key=lambda item:-item[1]):
+            ranked.append(dict(finding, method=POLICY, selection_score=score))
+    return select_findings(ranked,citations,diversify=True)
+
+
+# Extraction and identity must always refer to the same version, including during replay.
+SELECTORS = {base.POLICY: (base.extract, base.load_model), POLICY: (extract, load_model)}

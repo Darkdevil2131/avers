@@ -13,7 +13,7 @@ from .agents import (
     critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
 )
 from uuid import uuid4
-from . import claim_review, critic_clauses, rationale_ranker
+from . import claim_review, critic_clauses, rationale_ranker, study_ranker
 from .local_reasoner import suggest
 from .prior_art import screen_prior_art, search_prior_art
 from .study_identifiers import compare_evidence
@@ -98,10 +98,11 @@ class ResearchEngine:
         if self.critic_policy not in {"lexical-v1", critic_clauses.POLICY}:
             raise ValueError("Unknown ARES_EVIDENCE_CRITIC")
         self.finding_policy = os.environ.get("ARES_FINDING_SELECTOR", rationale_ranker.BASELINE)
-        if self.finding_policy not in {rationale_ranker.BASELINE, rationale_ranker.POLICY}:
+        if self.finding_policy not in {rationale_ranker.BASELINE, *study_ranker.SELECTORS}:
             raise ValueError("Unknown ARES_FINDING_SELECTOR")
-        if self.finding_policy == rationale_ranker.POLICY:
-            rationale_ranker.load_model()
+        self.selector = study_ranker.SELECTORS.get(self.finding_policy)
+        if self.selector:
+            self.selector[1]()
     def execute(self, run_id):
         dbs = self.database
         with dbs.connect() as db:
@@ -185,7 +186,7 @@ class ResearchEngine:
 
             def assess_passages(retrieved=None):
                 citations, retrieval = retrieve_passages() if retrieved is None else retrieved
-                select = rationale_ranker.extract if self.finding_policy == rationale_ranker.POLICY else extract
+                select = self.selector[0] if self.selector else extract
                 findings = select(citations, run["question"])
                 with dbs.connect() as db:
                     contexts = reviewed_finding_contexts(db, run["project_id"], findings)
@@ -293,7 +294,8 @@ class ResearchEngine:
 
             screening = None
             if selected_claim is not None:
-                screening = claim_review.screen(citations, selected_claim["statement"], stopped)
+                screening = claim_review.screen(citations, selected_claim["statement"], stopped,
+                                                selector_policy=self.finding_policy if self.selector else rationale_ranker.POLICY)
                 screening["claim_id"] = selected_claim["id"]
                 event("claim_screened", {"policy": screening["policy"], "status": screening["status"],
                                          "pairs_attempted": screening["attempted"]})
@@ -370,8 +372,8 @@ class ResearchEngine:
                     "finding_selection": self.finding_policy, "evidence_critic": self.critic_policy,
                     "parallel_work": parallel_work,
                 }
-                if self.finding_policy == rationale_ranker.POLICY:
-                    report['execution']['selector_sha256'] = rationale_ranker.load_model()[1]
+                if self.selector:
+                    report['execution']['selector_sha256'] = self.selector[1]()[1]
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
                     from .retrieval import DENSE, RERANKER_MODEL
                     report['execution']['finding_reranker'] = {

@@ -3,14 +3,15 @@ import json
 
 import pytest
 
-from ares import rationale_ranker as ranker
+from ares import rationale_ranker as ranker, study_ranker
 from ares.replay import verify_findings
 from test_research import client, project, source
 
 
-def test_ranker_is_explicit_project_scoped_and_replayable(tmp_path, monkeypatch):
+@pytest.mark.parametrize('selector', [ranker, study_ranker])
+def test_ranker_is_explicit_project_scoped_and_replayable(tmp_path, monkeypatch, selector):
     monkeypatch.setenv('ARES_LEXICAL_ONLY', '1')
-    monkeypatch.setenv('ARES_FINDING_SELECTOR', ranker.POLICY)
+    monkeypatch.setenv('ARES_FINDING_SELECTOR', selector.POLICY)
     api = client(tmp_path)
     pid = project(api)
     quote = 'After 30 days, measured coating adhesion decreased under sustained humidity.'
@@ -19,10 +20,10 @@ def test_ranker_is_explicit_project_scoped_and_replayable(tmp_path, monkeypatch)
     rid = api.post(root, json={'question': 'How does humidity affect measured coating adhesion?',
                                'mode': 'evidence_only'}).raise_for_status().json()['id']
     report = api.get(f'{root}/{rid}/report').raise_for_status().json()
-    assert report['execution']['finding_selection'] == ranker.POLICY
-    assert report['execution']['selector_sha256'] == ranker.load_model()[1]
+    assert report['execution']['finding_selection'] == selector.POLICY
+    assert report['execution']['selector_sha256'] == selector.load_model()[1]
     f = report['findings'][0]
-    assert f['method'] == ranker.POLICY
+    assert f['method'] == selector.POLICY
     assert f['statement'] == quote[f['start_offset']:f['end_offset']]
     archive = api.get(f'{root}/{rid}/replay.json').raise_for_status().json()
     monkeypatch.setenv('ARES_FINDING_SELECTOR', ranker.BASELINE)
