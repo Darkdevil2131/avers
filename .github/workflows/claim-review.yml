@@ -7,6 +7,8 @@ on:
       - 'ares/research.py'
       - 'ares/rationale_ranker.py'
       - 'ares/rationale_weights_v1.json'
+      - 'ares/study_ranker.py'
+      - 'ares/study_weights_v2.json'
       - 'scripts/*claim_review.py'
       - 'scripts/benchmark_rationale_ranker.py'
       - '.github/workflows/claim-review.yml'

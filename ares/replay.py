@@ -86,16 +86,17 @@ def replay_markdown(bundle):
 def verify_findings(bundle):
     """Rerun extraction over archived passages using the current local models."""
     replay_markdown(bundle)
-    from . import rationale_ranker
+    from .study_ranker import SELECTORS
     from .agents import extract
     from .retrieval import DENSE, RERANKER_MODEL
 
     report = bundle['report']
     original = report.get('findings', [])
     policy = (report.get('execution') or {}).get('finding_selection')
-    learned = policy == rationale_ranker.POLICY
+    selector = SELECTORS.get(policy)
+    learned = selector is not None
     if learned:
-        rerun = rationale_ranker.extract(report['citations'], report['question'])
+        rerun = selector[0](report['citations'], report['question'])
     else:
         rerun = extract(report['citations'], report['question'],
                         diversify=policy in {'study-diverse-v1', 'study-diverse-lexical-v2', 'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
@@ -114,7 +115,7 @@ def verify_findings(bundle):
                              and recorded_model.get('model') == RERANKER_MODEL)
     if learned:
         recorded_hash = report['execution'].get('selector_sha256')
-        current_hash = rationale_ranker.load_model()[1]
+        current_hash = selector[1]()[1]
         identity_verified = current_hash == recorded_hash
     identity_mismatch = (learned or bool(recorded_hash)) and not identity_verified
     return {

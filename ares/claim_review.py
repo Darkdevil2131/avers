@@ -7,7 +7,8 @@ import threading
 
 import numpy as np
 
-from .rationale_ranker import extract, words
+from .rationale_ranker import POLICY as LINEAR_POLICY, words
+from .study_ranker import SELECTORS
 
 POLICY = 'deberta-nli-v1'
 MODEL = 'cross-encoder/nli-deberta-v3-small'
@@ -86,12 +87,13 @@ def topical_overlap(premise, claim):
     return len(shared) >= 2 and 2 * len(shared) >= len(terms)
 
 
-def screen(citations, claim, stopped=lambda: False):
+def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_POLICY):
     result = {'policy': POLICY, 'revision': REVISION, 'model_sha256': MODEL_SHA, 'items': [],
-              'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
+              'selector': selector_policy, 'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
     # Stance models can rate unrelated observations as opposites. Preserve the
     # published evidence selector's ordering; stance cannot promote a passage.
-    candidates = extract(citations, claim)[:MAX_PAIRS]
+    select, _ = SELECTORS[selector_policy]
+    candidates = select(citations, claim)[:MAX_PAIRS]
     if not candidates:
         return result
     model = None

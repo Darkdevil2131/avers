@@ -33,6 +33,10 @@ jobs:
           cmp /tmp/rationale-weights.json ares/rationale_weights_v1.json
           python scripts/benchmark_rationale_ranker.py evaluate --output /tmp/rationale-holdout.json
           cmp /tmp/rationale-holdout.json docs/rationale-ranker-holdout-v1.json
+          python scripts/evaluate_study_ranker.py --train /tmp/study-weights.json
+          cmp /tmp/study-weights.json ares/study_weights_v2.json
+          python scripts/evaluate_study_ranker.py --output /tmp/study-comparison.json
+          cmp /tmp/study-comparison.json docs/study-ranker-v2.json
       - name: Compare model-free evidence selection on SciFact annotations
         run: PYTHONPATH=. python scripts/compare_sentence_selection.py
   postgres:
