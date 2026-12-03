@@ -2,6 +2,8 @@ import gzip
 import http.client
 import json
 import copy
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import re
 from .documents import DocumentIdentityError, DocumentLimitError, UnsupportedLicense, parse_jats,parse_bioc,parse_pmc_record
 import threading
@@ -20,6 +22,22 @@ class ProviderError(Exception):
         self.attempts = attempts or []
 
 
+def retry_after_seconds(headers):
+    """Parse the provider's delay without logging the raw response header."""
+    value = (headers.get("Retry-After", "") if headers else "").strip()
+    if not value:
+        return None
+    if value.isascii() and value.isdecimal():
+        return int(value) if len(value) <= 8 else 100_000_000
+    try:
+        date = parsedate_to_datetime(value)
+        if date.tzinfo is None:
+            return None
+        return max(0, (date - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def fulltext_failure(provider, error):
     """Classify failures without exposing remote payloads or exception messages."""
     if isinstance(error, UnsupportedLicense):
@@ -33,6 +51,8 @@ def fulltext_failure(provider, error):
             reason = 'not_found'
         elif error.code == 429:
             reason = 'rate_limited'
+        elif error.code in (502, 503, 504):
+            reason = 'upstream_unavailable'
         elif error.code in (401, 403):
             reason = 'access_denied'
         else:
@@ -49,7 +69,12 @@ def fulltext_failure(provider, error):
         reason = 'invalid_or_unreadable_content'
     else:
         reason = 'processing_error'
-    return {'provider': provider, 'reason': reason}
+    result = {'provider': provider, 'reason': reason}
+    if reason in {'rate_limited', 'upstream_unavailable'}:
+        delay = retry_after_seconds(error.headers)
+        if delay is not None:
+            result['retry_after_seconds'] = delay
+    return result
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
