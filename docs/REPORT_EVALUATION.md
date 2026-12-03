@@ -65,3 +65,40 @@ The optional evidence critic `ARES_EVIDENCE_CRITIC=outcome-clauses-v1` compares 
 The first real QASPER run completed all 30 jobs. Eight outputs failed the model's verbatim quotation check. The optional `ARES_PROPOSAL_GROUNDING=sentence-id-v1` protocol gives the local model up to four bounded source sentences per passage and an explicit abstention option. ARES resolves a selected ID to the stored quote and original character offsets. Unknown IDs are rejected. The export discloses who selected and copied the quotation. Replay checks the span in retained and critic-rejected proposals. A valid ID only establishes provenance. The QASPER workload separately measures whether the selected model basis falls within a reader-annotated paragraph. Remove the setting and restart to restore the baseline protocol.
 
 [Claim-to-evidence critic probe](critic-claim-routing-v1.json). On the held-out questions, both critics flagged zero of 12 contradicted claim/paper pairs and zero of 44 supported pairs. As a binary review-routing classifier, each scored macro-F1 0.44 (silence counts as no flag). This probe gives the critic gold rationale sentences. It does not assess contradictions between two independent studies. Reproduce with the ranker benchmark command above, replacing `evaluate` with `critic` and choosing a new output file.
+
+## Span-verified miss attribution
+
+The evaluator now audits each persisted citation and finding against the exact
+corpus offsets and checks that a selected span contains a **complete annotated
+sentence from that study at the annotated location**. A fragment or the same
+text at another location does not count. One complete annotated sentence is
+enough for this metric; this does not establish that all rationales supporting
+a claim were retrieved. The older substring scores remain separately available
+for comparison with the historical archives.
+
+On main `4e9e2f2` using the documented 50-claim public development cohort
+(plus eight unannotated controls), SQLite and local LangGraph/lexical retrieval:
+
+| Strict outcome | Annotated cases |
+| --- | ---: |
+| Complete annotated sentence selected first | 26 |
+| Complete annotated sentence selected later | 5 |
+| Correct sentence present in a cited passage, not selected | 10 |
+| Right study cited, complete annotated sentence outside cited passages | 7 |
+| No annotated study cited | 2 |
+
+The old scorer marked 32/50 reports as having a match. The offset-based
+audit found 31/50. Case 1042 selected only a fragment even though the old
+score counted it. Prioritize sentence selection before changing the whole
+retrieval pipeline, then address passage-window misses. Use a separate
+untouched expert-reviewed set for launch acceptance; this run cannot
+establish scientific accuracy, live discovery, or calibrated abstention.
+
+[Case-level diagnostics](report-span-audit-2026-12-03.json). Reproduce with the
+same pinned archive and a new output path:
+
+```sh
+ARES_ORCHESTRATION=langgraph ARES_LEXICAL_ONLY=1 PYTHONPATH=. \
+  python scripts/evaluate_research_reports.py --split train \
+  --exclude-previous-cohorts --output /tmp/ares-span-audit.json
+```
