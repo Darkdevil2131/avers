@@ -1,0 +1,1394 @@
+{
+  "dataset_sha256": "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72",
+  "selector_sha256": "86765879f21757581a1c8b6e844862d2135fb3e949ba5dd62f83e268ae4ad164",
+  "scope": "30 fixed reader questions; one full-text NLP paper per project. Evidence overlap, not answer correctness or inference load.",
+  "totals": {
+    "questions": 30,
+    "default_first": 1,
+    "default_any": 2,
+    "default_spans": 30,
+    "v2_first": 8,
+    "v2_any": 12,
+    "v2_spans": 88,
+    "v3_first": 7,
+    "v3_any": 11,
+    "v3_spans": 88
+  },
+  "cases": [
+    {
+      "paper_id": "1603.00957",
+      "question_id": "55bafa0f7394163f4afd1d73340aac94c2d9f36c",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 617,
+            "end_offset": 775,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 617,
+            "end_offset": 775,
+            "match": false
+          },
+          {
+            "start_offset": 26815,
+            "end_offset": 26954,
+            "match": false
+          },
+          {
+            "start_offset": 2177,
+            "end_offset": 2291,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 617,
+            "end_offset": 775,
+            "match": false
+          },
+          {
+            "start_offset": 26815,
+            "end_offset": 26954,
+            "match": false
+          },
+          {
+            "start_offset": 2177,
+            "end_offset": 2291,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1603.07252",
+      "question_id": "f2bcfdbebb418e7da165c19b8c7167719432ee48",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 22491,
+            "end_offset": 22728,
+            "match": false
+          },
+          {
+            "start_offset": 12913,
+            "end_offset": 12975,
+            "match": false
+          },
+          {
+            "start_offset": 13071,
+            "end_offset": 13299,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 22491,
+            "end_offset": 22728,
+            "match": false
+          },
+          {
+            "start_offset": 12913,
+            "end_offset": 12975,
+            "match": false
+          },
+          {
+            "start_offset": 13071,
+            "end_offset": 13299,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1604.02201",
+      "question_id": "b210c3e48c15cdc8c47cf6f4b6eb1c29a1933654",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 1951,
+            "end_offset": 2161,
+            "match": false
+          },
+          {
+            "start_offset": 292,
+            "end_offset": 498,
+            "match": false
+          },
+          {
+            "start_offset": 11592,
+            "end_offset": 11667,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 1951,
+            "end_offset": 2161,
+            "match": false
+          },
+          {
+            "start_offset": 292,
+            "end_offset": 498,
+            "match": false
+          },
+          {
+            "start_offset": 10787,
+            "end_offset": 10865,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 1951,
+            "end_offset": 2161,
+            "match": false
+          },
+          {
+            "start_offset": 292,
+            "end_offset": 498,
+            "match": false
+          },
+          {
+            "start_offset": 499,
+            "end_offset": 627,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1606.02601",
+      "question_id": "2b75df325c98b761faf2fecf6e71ac7366eb15ea",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 22498,
+            "end_offset": 22635,
+            "match": true
+          },
+          {
+            "start_offset": 23243,
+            "end_offset": 23371,
+            "match": true
+          },
+          {
+            "start_offset": 15952,
+            "end_offset": 16166,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 23243,
+            "end_offset": 23371,
+            "match": true
+          },
+          {
+            "start_offset": 22498,
+            "end_offset": 22635,
+            "match": true
+          },
+          {
+            "start_offset": 22775,
+            "end_offset": 22864,
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1606.02892",
+      "question_id": "2686e8d51caff9a19684e0c9984bcb5a1937d08d",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 15326,
+            "end_offset": 15506,
+            "match": false
+          },
+          {
+            "start_offset": 15616,
+            "end_offset": 15751,
+            "match": false
+          },
+          {
+            "start_offset": 21680,
+            "end_offset": 21941,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 21433,
+            "end_offset": 21679,
+            "match": false
+          },
+          {
+            "start_offset": 21680,
+            "end_offset": 21941,
+            "match": false
+          },
+          {
+            "start_offset": 15879,
+            "end_offset": 16139,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 21433,
+            "end_offset": 21679,
+            "match": false
+          },
+          {
+            "start_offset": 21680,
+            "end_offset": 21941,
+            "match": false
+          },
+          {
+            "start_offset": 15879,
+            "end_offset": 16139,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1607.03895",
+      "question_id": "f0404673085517eea708c5e91f32fb0f7728fa08",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 15024,
+            "end_offset": 15119,
+            "match": false
+          },
+          {
+            "start_offset": 14459,
+            "end_offset": 14616,
+            "match": false
+          },
+          {
+            "start_offset": 9391,
+            "end_offset": 9535,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 15024,
+            "end_offset": 15119,
+            "match": false
+          },
+          {
+            "start_offset": 14459,
+            "end_offset": 14616,
+            "match": false
+          },
+          {
+            "start_offset": 9391,
+            "end_offset": 9535,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1610.03955",
+      "question_id": "9b1382b44dc69f7ee20acf952f7ceb1c3ef83965",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 5153,
+            "end_offset": 5310,
+            "match": true
+          },
+          {
+            "start_offset": 5441,
+            "end_offset": 5639,
+            "match": false
+          },
+          {
+            "start_offset": 19099,
+            "end_offset": 19196,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 19099,
+            "end_offset": 19196,
+            "match": false
+          },
+          {
+            "start_offset": 5153,
+            "end_offset": 5310,
+            "match": true
+          },
+          {
+            "start_offset": 19384,
+            "end_offset": 19603,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 19099,
+            "end_offset": 19196,
+            "match": false
+          },
+          {
+            "start_offset": 19384,
+            "end_offset": 19603,
+            "match": false
+          },
+          {
+            "start_offset": 5153,
+            "end_offset": 5310,
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1610.07149",
+      "question_id": "97055ab0227ed6ac7a8eba558b94f01867bb9562",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 16797,
+            "end_offset": 16915,
+            "match": true
+          },
+          {
+            "start_offset": 17173,
+            "end_offset": 17273,
+            "match": true
+          },
+          {
+            "start_offset": 15993,
+            "end_offset": 16144,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 16797,
+            "end_offset": 16915,
+            "match": true
+          },
+          {
+            "start_offset": 17173,
+            "end_offset": 17273,
+            "match": true
+          },
+          {
+            "start_offset": 15993,
+            "end_offset": 16144,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1610.09722",
+      "question_id": "742d5e182b57bfa5f589fde645717ed0ac3f49c2",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 20228,
+            "end_offset": 20289,
+            "match": true
+          },
+          {
+            "start_offset": 17946,
+            "end_offset": 18243,
+            "match": false
+          },
+          {
+            "start_offset": 20043,
+            "end_offset": 20093,
+            "match": true
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 20228,
+            "end_offset": 20289,
+            "match": true
+          },
+          {
+            "start_offset": 17946,
+            "end_offset": 18243,
+            "match": false
+          },
+          {
+            "start_offset": 20043,
+            "end_offset": 20093,
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1611.01884",
+      "question_id": "05118578b46e9d93052e8a760019ca735d6513ab",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 4280,
+            "end_offset": 4521,
+            "match": false
+          },
+          {
+            "start_offset": 2929,
+            "end_offset": 3176,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 11546,
+            "end_offset": 11701,
+            "match": true
+          },
+          {
+            "start_offset": 4280,
+            "end_offset": 4521,
+            "match": false
+          },
+          {
+            "start_offset": 11359,
+            "end_offset": 11451,
+            "match": true
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 11546,
+            "end_offset": 11701,
+            "match": true
+          },
+          {
+            "start_offset": 4280,
+            "end_offset": 4521,
+            "match": false
+          },
+          {
+            "start_offset": 11359,
+            "end_offset": 11451,
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1611.04234",
+      "question_id": "fcdbaa08cccda9968f3fd433c99338cc60f596a7",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 6658,
+            "end_offset": 6783,
+            "match": false
+          },
+          {
+            "start_offset": 4689,
+            "end_offset": 4781,
+            "match": false
+          },
+          {
+            "start_offset": 6058,
+            "end_offset": 6209,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 4689,
+            "end_offset": 4781,
+            "match": false
+          },
+          {
+            "start_offset": 6658,
+            "end_offset": 6783,
+            "match": false
+          },
+          {
+            "start_offset": 6058,
+            "end_offset": 6209,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1612.02695",
+      "question_id": "bb7c80ab28c2aebfdd0bd90b22a55dbdf3a8ed5b",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 19734,
+            "end_offset": 19883,
+            "match": false
+          },
+          {
+            "start_offset": 19998,
+            "end_offset": 20137,
+            "match": false
+          },
+          {
+            "start_offset": 20152,
+            "end_offset": 20347,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 236,
+            "end_offset": 375,
+            "match": false
+          },
+          {
+            "start_offset": 19734,
+            "end_offset": 19883,
+            "match": false
+          },
+          {
+            "start_offset": 19998,
+            "end_offset": 20137,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1701.03578",
+      "question_id": "fc62549a8f0922c09996a119b2b6a8b5e829e989",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 23554,
+            "end_offset": 23676,
+            "match": false
+          },
+          {
+            "start_offset": 3446,
+            "end_offset": 3553,
+            "match": false
+          },
+          {
+            "start_offset": 522,
+            "end_offset": 787,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 23554,
+            "end_offset": 23676,
+            "match": false
+          },
+          {
+            "start_offset": 3446,
+            "end_offset": 3553,
+            "match": false
+          },
+          {
+            "start_offset": 522,
+            "end_offset": 787,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1703.04357",
+      "question_id": "7cf44877dae8873139aede381fb9908dd0c546c4",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 3169,
+            "end_offset": 3380,
+            "match": false
+          },
+          {
+            "start_offset": 4091,
+            "end_offset": 4288,
+            "match": false
+          },
+          {
+            "start_offset": 3004,
+            "end_offset": 3167,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 3169,
+            "end_offset": 3380,
+            "match": false
+          },
+          {
+            "start_offset": 4091,
+            "end_offset": 4288,
+            "match": false
+          },
+          {
+            "start_offset": 3004,
+            "end_offset": 3167,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1703.05320",
+      "question_id": "50bcbb730aa74637503c227f022a10f57d43f1f7",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 17948,
+            "end_offset": 18115,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 16495,
+            "end_offset": 16623,
+            "match": true
+          },
+          {
+            "start_offset": 17948,
+            "end_offset": 18115,
+            "match": false
+          },
+          {
+            "start_offset": 18802,
+            "end_offset": 18923,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 16495,
+            "end_offset": 16623,
+            "match": true
+          },
+          {
+            "start_offset": 17948,
+            "end_offset": 18115,
+            "match": false
+          },
+          {
+            "start_offset": 18802,
+            "end_offset": 18923,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1704.03279",
+      "question_id": "73d87f6ead32653a518fbe8cdebd81b4a3ffcac0",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 21664,
+            "end_offset": 21881,
+            "match": true
+          },
+          {
+            "start_offset": 5041,
+            "end_offset": 5184,
+            "match": false
+          },
+          {
+            "start_offset": 15338,
+            "end_offset": 15578,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 5041,
+            "end_offset": 5184,
+            "match": false
+          },
+          {
+            "start_offset": 21664,
+            "end_offset": 21881,
+            "match": true
+          },
+          {
+            "start_offset": 15338,
+            "end_offset": 15578,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1704.06851",
+      "question_id": "b78bb6fe817c2d4bc69236df998f546e94c3ee21",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 27942,
+            "end_offset": 28095,
+            "match": false
+          },
+          {
+            "start_offset": 27730,
+            "end_offset": 27941,
+            "match": false
+          },
+          {
+            "start_offset": 28463,
+            "end_offset": 28637,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 28463,
+            "end_offset": 28637,
+            "match": false
+          },
+          {
+            "start_offset": 27942,
+            "end_offset": 28095,
+            "match": false
+          },
+          {
+            "start_offset": 26899,
+            "end_offset": 27071,
+            "match": true
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 28463,
+            "end_offset": 28637,
+            "match": false
+          },
+          {
+            "start_offset": 27942,
+            "end_offset": 28095,
+            "match": false
+          },
+          {
+            "start_offset": 27730,
+            "end_offset": 27941,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1704.08390",
+      "question_id": "7b76b8b69246525a48c0a8ca0c42db3319cd10a5",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 9972,
+            "end_offset": 10086,
+            "match": false
+          },
+          {
+            "start_offset": 9172,
+            "end_offset": 9319,
+            "match": true
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 8284,
+            "end_offset": 8442,
+            "match": true
+          },
+          {
+            "start_offset": 9972,
+            "end_offset": 10086,
+            "match": false
+          },
+          {
+            "start_offset": 8443,
+            "end_offset": 8592,
+            "match": true
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 8284,
+            "end_offset": 8442,
+            "match": true
+          },
+          {
+            "start_offset": 9972,
+            "end_offset": 10086,
+            "match": false
+          },
+          {
+            "start_offset": 9172,
+            "end_offset": 9319,
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1705.10272",
+      "question_id": "c7d3bccee59ab683e6bf047579bc6eab9de9d973",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 1111,
+            "end_offset": 1281,
+            "match": false
+          },
+          {
+            "start_offset": 4377,
+            "end_offset": 4528,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 3633,
+            "end_offset": 3738,
+            "match": false
+          },
+          {
+            "start_offset": 1111,
+            "end_offset": 1281,
+            "match": false
+          },
+          {
+            "start_offset": 1817,
+            "end_offset": 1929,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 1111,
+            "end_offset": 1281,
+            "match": false
+          },
+          {
+            "start_offset": 4377,
+            "end_offset": 4528,
+            "match": false
+          },
+          {
+            "start_offset": 3633,
+            "end_offset": 3738,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1706.08568",
+      "question_id": "a526c63fc8dc1b79702b481b77e3922d7002d973",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 2930,
+            "end_offset": 3029,
+            "match": false
+          },
+          {
+            "start_offset": 3175,
+            "end_offset": 3319,
+            "match": false
+          },
+          {
+            "start_offset": 3030,
+            "end_offset": 3173,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 2930,
+            "end_offset": 3029,
+            "match": false
+          },
+          {
+            "start_offset": 3175,
+            "end_offset": 3319,
+            "match": false
+          },
+          {
+            "start_offset": 3030,
+            "end_offset": 3173,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1707.02892",
+      "question_id": "5752c8d333afc1e6c666b18d1477c8f669b7a602",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 18787,
+            "end_offset": 18900,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 18787,
+            "end_offset": 18900,
+            "match": false
+          },
+          {
+            "start_offset": 18745,
+            "end_offset": 18785,
+            "match": false
+          },
+          {
+            "start_offset": 14647,
+            "end_offset": 14753,
+            "match": true
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 18787,
+            "end_offset": 18900,
+            "match": false
+          },
+          {
+            "start_offset": 18745,
+            "end_offset": 18785,
+            "match": false
+          },
+          {
+            "start_offset": 14647,
+            "end_offset": 14753,
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1707.05589",
+      "question_id": "58a3cfbbf209174fcffe44ce99840c758b448364",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 8846,
+            "end_offset": 9006,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 8846,
+            "end_offset": 9006,
+            "match": false
+          },
+          {
+            "start_offset": 1769,
+            "end_offset": 1907,
+            "match": true
+          },
+          {
+            "start_offset": 2339,
+            "end_offset": 2574,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 8846,
+            "end_offset": 9006,
+            "match": false
+          },
+          {
+            "start_offset": 1769,
+            "end_offset": 1907,
+            "match": true
+          },
+          {
+            "start_offset": 1908,
+            "end_offset": 2183,
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1707.07568",
+      "question_id": "79258cea30cd6c0662df4bb712bf667589498a1f",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 14307,
+            "end_offset": 14374,
+            "match": false
+          },
+          {
+            "start_offset": 1342,
+            "end_offset": 1585,
+            "match": false
+          },
+          {
+            "start_offset": 4579,
+            "end_offset": 4761,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 14307,
+            "end_offset": 14374,
+            "match": false
+          },
+          {
+            "start_offset": 1342,
+            "end_offset": 1585,
+            "match": false
+          },
+          {
+            "start_offset": 4579,
+            "end_offset": 4761,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1708.01065",
+      "question_id": "4e63454275380787ebd0e38aa885977332ab33af",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 17090,
+            "end_offset": 17165,
+            "match": true
+          },
+          {
+            "start_offset": 17456,
+            "end_offset": 17599,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 17090,
+            "end_offset": 17165,
+            "match": true
+          },
+          {
+            "start_offset": 17456,
+            "end_offset": 17599,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1708.05482",
+      "question_id": "9ea3669528c2b295f21770cb7f70d0c4b4389223",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 2969,
+            "end_offset": 3023,
+            "match": false
+          },
+          {
+            "start_offset": 2795,
+            "end_offset": 2886,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 2969,
+            "end_offset": 3023,
+            "match": false
+          },
+          {
+            "start_offset": 2795,
+            "end_offset": 2886,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1708.07252",
+      "question_id": "22375aac4cbafd252436b756bdf492a05f97eed8",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 36914,
+            "end_offset": 37101,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 12589,
+            "end_offset": 12898,
+            "match": false
+          },
+          {
+            "start_offset": 11876,
+            "end_offset": 12336,
+            "match": false
+          },
+          {
+            "start_offset": 12338,
+            "end_offset": 12443,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 11876,
+            "end_offset": 12336,
+            "match": false
+          },
+          {
+            "start_offset": 12338,
+            "end_offset": 12443,
+            "match": false
+          },
+          {
+            "start_offset": 37731,
+            "end_offset": 37947,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1708.07690",
+      "question_id": "0bb97991fc297aa5aed784568de52d5b9121f920",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 14206,
+            "end_offset": 14409,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 13639,
+            "end_offset": 13811,
+            "match": false
+          },
+          {
+            "start_offset": 2904,
+            "end_offset": 3100,
+            "match": false
+          },
+          {
+            "start_offset": 14206,
+            "end_offset": 14409,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 13639,
+            "end_offset": 13811,
+            "match": false
+          },
+          {
+            "start_offset": 2904,
+            "end_offset": 3100,
+            "match": false
+          },
+          {
+            "start_offset": 14206,
+            "end_offset": 14409,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1709.05295",
+      "question_id": "74cc0300e22f60232812019011a09df92bbec803",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 14218,
+            "end_offset": 14449,
+            "match": false
+          },
+          {
+            "start_offset": 16851,
+            "end_offset": 17136,
+            "match": false
+          },
+          {
+            "start_offset": 14644,
+            "end_offset": 14821,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 17946,
+            "end_offset": 18100,
+            "match": false
+          },
+          {
+            "start_offset": 13918,
+            "end_offset": 14027,
+            "match": false
+          },
+          {
+            "start_offset": 16851,
+            "end_offset": 17136,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 17946,
+            "end_offset": 18100,
+            "match": false
+          },
+          {
+            "start_offset": 16851,
+            "end_offset": 17136,
+            "match": false
+          },
+          {
+            "start_offset": 13918,
+            "end_offset": 14027,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1709.05453",
+      "question_id": "3a01dc85ac983002fd631f1c28fc1cbe16094c24",
+      "selections": {
+        "default": [],
+        "v2": [
+          {
+            "start_offset": 17758,
+            "end_offset": 17903,
+            "match": false
+          },
+          {
+            "start_offset": 17905,
+            "end_offset": 18160,
+            "match": false
+          },
+          {
+            "start_offset": 17484,
+            "end_offset": 17589,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 17758,
+            "end_offset": 17903,
+            "match": false
+          },
+          {
+            "start_offset": 17905,
+            "end_offset": 18160,
+            "match": false
+          },
+          {
+            "start_offset": 17484,
+            "end_offset": 17589,
+            "match": false
+          }
+        ]
+      }
+    },
+    {
+      "paper_id": "1709.06136",
+      "question_id": "55e3daecaf8030ed627e037992402dd0a7dd67ff",
+      "selections": {
+        "default": [
+          {
+            "start_offset": 930,
+            "end_offset": 1136,
+            "match": false
+          },
+          {
+            "start_offset": 669,
+            "end_offset": 812,
+            "match": false
+          },
+          {
+            "start_offset": 3982,
+            "end_offset": 4132,
+            "match": false
+          }
+        ],
+        "v2": [
+          {
+            "start_offset": 930,
+            "end_offset": 1136,
+            "match": false
+          },
+          {
+            "start_offset": 7682,
+            "end_offset": 7840,
+            "match": false
+          },
+          {
+            "start_offset": 3982,
+            "end_offset": 4132,
+            "match": false
+          }
+        ],
+        "v3": [
+          {
+            "start_offset": 930,
+            "end_offset": 1136,
+            "match": false
+          },
+          {
+            "start_offset": 3982,
+            "end_offset": 4132,
+            "match": false
+          },
+          {
+            "start_offset": 7682,
+            "end_offset": 7840,
+            "match": false
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -34,7 +34,9 @@ jobs:
           python scripts/evaluate_expanded_ranker.py --output /tmp/expanded-selection.json
           cmp /tmp/expanded-selection.json docs/expanded-ranker-v3.json
       - name: Check full-text selection on NLP papers
-        run: python scripts/evaluate_qasper_selection.py --output /tmp/qasper-selection.json
+        run: |
+          python scripts/evaluate_qasper_selection.py --output /tmp/qasper-selection.json
+          cmp /tmp/qasper-selection.json docs/qasper-selection-v3.json
       - uses: actions/upload-artifact@v4
         with:
           name: evidence-selection-results

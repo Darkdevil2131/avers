@@ -97,7 +97,7 @@ class ResearchEngine:
         self.critic_policy = os.environ.get("ARES_EVIDENCE_CRITIC", "lexical-v1")
         if self.critic_policy not in {"lexical-v1", critic_clauses.POLICY}:
             raise ValueError("Unknown ARES_EVIDENCE_CRITIC")
-        self.finding_policy = os.environ.get("ARES_FINDING_SELECTOR", rationale_ranker.BASELINE)
+        self.finding_policy = os.environ.get("ARES_FINDING_SELECTOR", study_ranker.POLICY)
         if self.finding_policy not in {rationale_ranker.BASELINE, *study_ranker.SELECTORS}:
             raise ValueError("Unknown ARES_FINDING_SELECTOR")
         self.selector = study_ranker.SELECTORS.get(self.finding_policy)

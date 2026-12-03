@@ -9,19 +9,25 @@ class Stop:
     def is_set(self):return self.done
     def wait(self,delay):self.delays.append(delay)
 
-def test_failed_job_does_not_prevent_next_report(tmp_path,monkeypatch,caplog):
+@pytest.mark.parametrize('policy', ['study-diverse-lexical-v4', 'scifact-study-v2'])
+def test_failed_job_does_not_prevent_next_report(tmp_path,monkeypatch,caplog,policy):
     import ares.research as research
+    monkeypatch.setenv('ARES_FINDING_SELECTOR',policy)
     app=create_app(tmp_path/'worker.db',{'alice':'a'*40},auto_process=False)
     c=TestClient(app,headers={'Authorization':'Bearer '+'a'*40})
     pid=c.post('/projects',json={'name':'Failure recovery'}).json()['id']
     c.post(f'/projects/{pid}/sources',json={'url':'https://example.org/fixture','text':'Humidity reduced coating stability by 20% in a synthetic test.','license_status':'fixture'})
     ids=[c.post(f'/projects/{pid}/runs',json={'question':q}).json()['id'] for q in ['First humidity question','Second humidity question']]
-    actual=research.extract;calls=[]
+    engine=app.state.engine
+    actual=engine.selector[0] if engine.selector else research.extract;calls=[]
     def fail_first(citations,question):
         calls.append(question)
         if len(calls)==1:raise RuntimeError('private source content must not appear in logs')
         return actual(citations,question)
-    monkeypatch.setattr(research,'extract',fail_first)
+    if engine.selector:
+        monkeypatch.setattr(engine,'selector',(fail_first,engine.selector[1]))
+    else:
+        monkeypatch.setattr(research,'extract',fail_first)
     stop=Stop();engine=app.state.engine
     class Drain:
         def run_once(self):
@@ -94,7 +100,10 @@ def check_lease_fencing(app, monkeypatch, outcome):
             if outcome in {'replacement_then_error', 'cancel_then_error'}:
                 raise RuntimeError('Old worker failed after losing ownership')
         return []
-    monkeypatch.setattr(research, 'extract', interleave)
+    if engine.selector:
+        monkeypatch.setattr(engine,'selector',(interleave,engine.selector[1]))
+    else:
+        monkeypatch.setattr(research, 'extract', interleave)
     token = PRINCIPAL.set('fence')
     try:
         if outcome in {'replacement_then_error', 'cancel_then_error'}:
@@ -116,6 +125,8 @@ def check_lease_fencing(app, monkeypatch, outcome):
 
 
 @pytest.mark.parametrize('outcome', ['replacement', 'replacement_then_error', 'cancel_then_error', 'expire_only'])
-def test_stale_worker_cannot_publish_or_overwrite_status(tmp_path, monkeypatch, outcome):
+@pytest.mark.parametrize('policy', ['study-diverse-lexical-v4', 'scifact-study-v2'])
+def test_stale_worker_cannot_publish_or_overwrite_status(tmp_path, monkeypatch, outcome, policy):
+    monkeypatch.setenv('ARES_FINDING_SELECTOR',policy)
     app = create_app(tmp_path / 'fencing.db', {'fence': 'f' * 40}, auto_process=False)
     check_lease_fencing(app, monkeypatch, outcome)

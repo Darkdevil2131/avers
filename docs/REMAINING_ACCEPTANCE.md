@@ -2,6 +2,8 @@
 
 Current reviewed base is main at 6955d928aa7601c5aa867b6011f19127840fd176, after merged PR #48. Production scientific acceptance remains open. PR #49 adds per-case evaluation artifacts and audited replay of experimental model context. The bounded-context experiment regressed on the larger cohort and is rejected by deployed configuration. Its code is retained only for reproducible evaluation; see [the measured comparison](claim-context-comparison.json).
 
+PR #50 builds on merged #49 (main `acdc7640e1a8074102b3fa5725d854eca2c9c42c`). Expanded training improves first evidence matches from 24/50 to 25/50 and 8/15 to 10/15 on two development cohorts. A 30-paper full-text transfer check favors v2 over the expanded v3 model (8 versus 7 first matches, 12 versus 11 any matches), so v2 becomes the default for new runs and v3 remains optional. The previous lexical default scored 1 first match and 2 any matches in that full-text comparison. All results concern selected evidence, not scientific answer correctness. [Details and reproducible records](STUDY_RANKING.md).
+
 | PDF requirement | Verified progress | Remaining acceptance |
 | --- | --- | --- |
 | Evidence selection | Versioned within-study selector tested through queued reports. Reference first rationale 24/50 and any rationale 26/50. Additional first 8/15 and any 9/15. | PDF targets of 85% first and 90% any rationale. Independent, expert-reviewed cases. |

@@ -1,5 +1,9 @@
 # Evidence selection within a study
 
+The default worker selector is now `scifact-study-v2`, including in Docker Compose. This changes the evidence chosen for new runs without requiring an opt-in setting. Existing explicit overrides still take precedence, and historical reports retain their recorded policy. Scientific assessment still requires reviewed evidence; better selection is not proof that an answer is true.
+
+The QASPER full-text comparison found first/any evidence-paragraph matches of **1/30 and 2/30** for the previous default, **8/30 and 12/30** for v2, and **7/30 and 11/30** for v3. This small transfer check supports choosing v2 as the default and keeping v3 optional. These 30 fixed reader questions were also used in earlier workload testing; they are not unseen expert acceptance. See [all per-case results](qasper-selection-v3.json). The evaluation's `default` column names the previous lexical selector, frozen for comparison.
+
 ## Expanded training, 3 December 2026
 
 `ARES_FINDING_SELECTOR=scifact-expanded-v3` trains the same paper and sentence feature models on 403 eligible labeled claims rather than 91. Both fixed evaluation corpora (including distractor documents), exact duplicate abstract text and repeated evaluation questions are excluded from training. The fixed optimizer and feature definitions were unchanged. The artifact contains 12,056 paper-ranking pairs and 3,416 within-paper pairs; 293 training claims supplied paper-ranking pairs. No held-out labels enter the serving process.
@@ -17,7 +21,7 @@ Reproduce using `scripts/evaluate_expanded_ranker.py --train <new-path>` and `--
 
 ## Earlier within-study model
 
-The new optional policy, `ARES_FINDING_SELECTOR=scifact-study-v2`, retains the existing learned study ordering and ranks sentences within each study with a second local linear model. It reaches the normal report worker, claim screening, saved execution identity and replay checks. The worker loads the bundled weights without a remote inference call. Set the policy on the worker and restart it. Roll back with `scifact-linear-v1` or the default `study-diverse-lexical-v4`.
+The `ARES_FINDING_SELECTOR=scifact-study-v2` policy retains the existing learned study ordering and ranks sentences within each study with a second local linear model. It reaches the normal report worker, claim screening, saved execution identity and replay checks. The worker loads the bundled weights without a remote inference call. Roll back explicitly with `scifact-linear-v1` or the earlier `study-diverse-lexical-v4`.
 
 The second model uses 715 annotated sentence comparisons from the existing 91 training claims. Training uses annotated abstracts. Evaluation sends each question through the authenticated API and queued worker against a 1,000-document corpus, then compares both selectors on the same retrieved passages. Public rationale labels remain in the evaluator.
 
@@ -39,4 +43,4 @@ PYTHONPATH=. python scripts/evaluate_study_ranker.py --output /tmp/study-compari
 cmp /tmp/study-comparison.json docs/study-ranker-v2.json
 ```
 
-Use `ARES_SCIFACT_ARCHIVE` to supply the pinned dataset archive offline. CI performs both comparisons on a standard public runner. The policy remains opt-in because these small improvements do not establish production scientific accuracy.
+Use `ARES_SCIFACT_ARCHIVE` to supply the pinned dataset archive offline. CI performs both comparisons on a standard public runner. The measured improvements do not establish production scientific accuracy.

@@ -9,11 +9,15 @@ from ares.replay import verify_findings
 from test_research import client, project, source
 
 
-@pytest.mark.parametrize('selector', [ranker, study_ranker,
+@pytest.mark.parametrize('selector', [None, ranker, study_ranker,
     SimpleNamespace(POLICY=study_ranker.EXPANDED_POLICY,load_model=study_ranker.load_expanded_model)])
 def test_ranker_is_explicit_project_scoped_and_replayable(tmp_path, monkeypatch, selector):
     monkeypatch.setenv('ARES_LEXICAL_ONLY', '1')
-    monkeypatch.setenv('ARES_FINDING_SELECTOR', selector.POLICY)
+    if selector is None:
+        monkeypatch.delenv('ARES_FINDING_SELECTOR', raising=False)
+        selector = study_ranker
+    else:
+        monkeypatch.setenv('ARES_FINDING_SELECTOR', selector.POLICY)
     api = client(tmp_path)
     pid = project(api)
     quote = 'After 30 days, measured coating adhesion decreased under sustained humidity.'
