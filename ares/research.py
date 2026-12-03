@@ -13,7 +13,7 @@ from . import space_review
 from .draft_review import draft_provenance, matches_draft, screen_draft_citation
 from .research_gaps import evidence_next_steps
 from .agents import (
-    critique, extract_for_report as extract, finding_candidates, plan, propose, propose_exposure_test, proposal_critic, select_findings,
+    critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
 )
 from uuid import uuid4
 from . import claim_review, critic_clauses, rationale_ranker, study_ranker
@@ -132,6 +132,7 @@ class ResearchEngine:
             excluded_draft = draft["digest"] if draft else None
             draft_context = json.loads(run_selected_claim["fingerprint"]) if draft else {}
             space_case = space_review.recognized_object(draft_context.get("subject", ""))
+            space_ranking = space_review.can_rank_observations(draft_context)
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
             evidence_only = db.execute("SELECT 1 FROM evidence_only_runs WHERE run_id=?", (run_id,)).fetchone() is not None
             research_plan = plan(run["question"])
@@ -232,10 +233,8 @@ class ResearchEngine:
                 citations, _ = retrieved
                 select = self.selector[0] if self.selector else extract
                 ranked = select(citations, run["question"])
-                if space_case and all(draft_context.get(field) for field in ("variable", "measurement", "study_design")):
-                    candidates = finding_candidates(citations, run["question"])
-                    prioritized = space_review.prioritize_observations(candidates, ranked, draft_context)
-                    return select_findings(prioritized, citations, diversify=False)
+                if space_ranking:
+                    return space_review.rank_observation_findings(citations, run["question"], ranked, draft_context)
                 return ranked
 
             def review_findings(retrieved, findings):
@@ -494,6 +493,8 @@ class ResearchEngine:
                     from .workflow import POLICY
                     report["execution"]["orchestration_policy"] = POLICY
                     report["execution"]["orchestration_stages"] = orchestration_stages
+                if space_ranking:
+                    report["execution"]["finding_postprocessor"] = space_review.FINDING_POLICY
                 if self.selector:
                     report['execution']['selector_sha256'] = self.selector[1]()[1]
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
