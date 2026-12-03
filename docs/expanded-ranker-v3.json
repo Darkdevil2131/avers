@@ -1,0 +1,3165 @@
+{
+  "dataset_sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+  "selector_sha256": "86765879f21757581a1c8b6e844862d2135fb3e949ba5dd62f83e268ae4ad164",
+  "scope": "Previously inspected development cohorts; not independent acceptance.",
+  "cohorts": {
+    "reference": {
+      "totals": {
+        "claims": 50,
+        "gold_paper_retrieved": 46,
+        "v2_first": 24,
+        "v2_any": 26,
+        "v2_spans": 150,
+        "v3_first": 25,
+        "v3_any": 27,
+        "v3_spans": 150
+      },
+      "cases": [
+        {
+          "claim_id": 111,
+          "gold_studies": [
+            "13513790"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "13513790",
+                "start_offset": 49,
+                "end_offset": 198,
+                "match": false
+              },
+              {
+                "source_id": "23418635",
+                "start_offset": 792,
+                "end_offset": 1043,
+                "match": false
+              },
+              {
+                "source_id": "10546779",
+                "start_offset": 546,
+                "end_offset": 716,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "13513790",
+                "start_offset": 49,
+                "end_offset": 198,
+                "match": false
+              },
+              {
+                "source_id": "10546779",
+                "start_offset": 258,
+                "end_offset": 545,
+                "match": false
+              },
+              {
+                "source_id": "23418635",
+                "start_offset": 792,
+                "end_offset": 1043,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 61,
+          "gold_studies": [
+            "13899137"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "13899137",
+                "start_offset": 1961,
+                "end_offset": 2227,
+                "match": true
+              },
+              {
+                "source_id": "45461275",
+                "start_offset": 847,
+                "end_offset": 958,
+                "match": false
+              },
+              {
+                "source_id": "31562330",
+                "start_offset": 615,
+                "end_offset": 827,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "13899137",
+                "start_offset": 1961,
+                "end_offset": 2227,
+                "match": true
+              },
+              {
+                "source_id": "45461275",
+                "start_offset": 847,
+                "end_offset": 958,
+                "match": false
+              },
+              {
+                "source_id": "31562330",
+                "start_offset": 615,
+                "end_offset": 827,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 366,
+          "gold_studies": [
+            "13956305"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "13956305",
+                "start_offset": 747,
+                "end_offset": 927,
+                "match": true
+              },
+              {
+                "source_id": "8476213",
+                "start_offset": 815,
+                "end_offset": 964,
+                "match": false
+              },
+              {
+                "source_id": "6544701",
+                "start_offset": 164,
+                "end_offset": 384,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "13956305",
+                "start_offset": 747,
+                "end_offset": 927,
+                "match": true
+              },
+              {
+                "source_id": "8476213",
+                "start_offset": 815,
+                "end_offset": 964,
+                "match": false
+              },
+              {
+                "source_id": "20886584",
+                "start_offset": 1143,
+                "end_offset": 1258,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1142,
+          "gold_studies": [
+            "5260382"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "57574395",
+                "start_offset": 565,
+                "end_offset": 673,
+                "match": false
+              },
+              {
+                "source_id": "39903312",
+                "start_offset": 0,
+                "end_offset": 200,
+                "match": false
+              },
+              {
+                "source_id": "5260382",
+                "start_offset": 889,
+                "end_offset": 993,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "57574395",
+                "start_offset": 334,
+                "end_offset": 456,
+                "match": false
+              },
+              {
+                "source_id": "39903312",
+                "start_offset": 0,
+                "end_offset": 200,
+                "match": false
+              },
+              {
+                "source_id": "5260382",
+                "start_offset": 889,
+                "end_offset": 993,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 280,
+          "gold_studies": [
+            "25001628"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "25001628",
+                "start_offset": 262,
+                "end_offset": 389,
+                "match": false
+              },
+              {
+                "source_id": "22914228",
+                "start_offset": 619,
+                "end_offset": 823,
+                "match": false
+              },
+              {
+                "source_id": "14075252",
+                "start_offset": 320,
+                "end_offset": 505,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "25001628",
+                "start_offset": 532,
+                "end_offset": 763,
+                "match": false
+              },
+              {
+                "source_id": "22914228",
+                "start_offset": 619,
+                "end_offset": 823,
+                "match": false
+              },
+              {
+                "source_id": "13277623",
+                "start_offset": 428,
+                "end_offset": 589,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 531,
+          "gold_studies": [
+            "10546779",
+            "25413327",
+            "36651210"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "25413327",
+                "start_offset": 717,
+                "end_offset": 867,
+                "match": false
+              },
+              {
+                "source_id": "36651210",
+                "start_offset": 874,
+                "end_offset": 1210,
+                "match": false
+              },
+              {
+                "source_id": "10546779",
+                "start_offset": 258,
+                "end_offset": 545,
+                "match": true
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "25413327",
+                "start_offset": 717,
+                "end_offset": 867,
+                "match": false
+              },
+              {
+                "source_id": "36651210",
+                "start_offset": 874,
+                "end_offset": 1210,
+                "match": false
+              },
+              {
+                "source_id": "10546779",
+                "start_offset": 258,
+                "end_offset": 545,
+                "match": true
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 657,
+          "gold_studies": [
+            "8533245"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "8533245",
+                "start_offset": 743,
+                "end_offset": 933,
+                "match": false
+              },
+              {
+                "source_id": "8246090",
+                "start_offset": 892,
+                "end_offset": 1007,
+                "match": false
+              },
+              {
+                "source_id": "365896",
+                "start_offset": 1209,
+                "end_offset": 1364,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "8533245",
+                "start_offset": 743,
+                "end_offset": 933,
+                "match": false
+              },
+              {
+                "source_id": "8246090",
+                "start_offset": 892,
+                "end_offset": 1007,
+                "match": false
+              },
+              {
+                "source_id": "26108767",
+                "start_offset": 950,
+                "end_offset": 1101,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 694,
+          "gold_studies": [
+            "1071991"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "1071991",
+                "start_offset": 567,
+                "end_offset": 750,
+                "match": false
+              },
+              {
+                "source_id": "40365566",
+                "start_offset": 399,
+                "end_offset": 533,
+                "match": false
+              },
+              {
+                "source_id": "1933281",
+                "start_offset": 660,
+                "end_offset": 820,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "1071991",
+                "start_offset": 567,
+                "end_offset": 750,
+                "match": false
+              },
+              {
+                "source_id": "40365566",
+                "start_offset": 399,
+                "end_offset": 533,
+                "match": false
+              },
+              {
+                "source_id": "1933281",
+                "start_offset": 660,
+                "end_offset": 820,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 98,
+          "gold_studies": [
+            "6540064"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "6540064",
+                "start_offset": 1312,
+                "end_offset": 1428,
+                "match": true
+              },
+              {
+                "source_id": "37205759",
+                "start_offset": 130,
+                "end_offset": 339,
+                "match": false
+              },
+              {
+                "source_id": "27995781",
+                "start_offset": 668,
+                "end_offset": 849,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "6540064",
+                "start_offset": 1312,
+                "end_offset": 1428,
+                "match": true
+              },
+              {
+                "source_id": "27995781",
+                "start_offset": 668,
+                "end_offset": 849,
+                "match": false
+              },
+              {
+                "source_id": "37205759",
+                "start_offset": 130,
+                "end_offset": 339,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 863,
+          "gold_studies": [
+            "16361581",
+            "20568364"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "16361581",
+                "start_offset": 809,
+                "end_offset": 975,
+                "match": false
+              },
+              {
+                "source_id": "20568364",
+                "start_offset": 724,
+                "end_offset": 886,
+                "match": true
+              },
+              {
+                "source_id": "1346695",
+                "start_offset": 759,
+                "end_offset": 1053,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "16361581",
+                "start_offset": 809,
+                "end_offset": 975,
+                "match": false
+              },
+              {
+                "source_id": "20568364",
+                "start_offset": 724,
+                "end_offset": 886,
+                "match": true
+              },
+              {
+                "source_id": "1346695",
+                "start_offset": 759,
+                "end_offset": 1053,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 740,
+          "gold_studies": [
+            "23078022"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "23078022",
+                "start_offset": 953,
+                "end_offset": 1029,
+                "match": false
+              },
+              {
+                "source_id": "27093166",
+                "start_offset": 1695,
+                "end_offset": 1885,
+                "match": false
+              },
+              {
+                "source_id": "43419566",
+                "start_offset": 357,
+                "end_offset": 533,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "23078022",
+                "start_offset": 267,
+                "end_offset": 400,
+                "match": false
+              },
+              {
+                "source_id": "27093166",
+                "start_offset": 1695,
+                "end_offset": 1885,
+                "match": false
+              },
+              {
+                "source_id": "23737024",
+                "start_offset": 1438,
+                "end_offset": 1615,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 854,
+          "gold_studies": [
+            "12206390"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "12206390",
+                "start_offset": 777,
+                "end_offset": 997,
+                "match": true
+              },
+              {
+                "source_id": "51972698",
+                "start_offset": 521,
+                "end_offset": 684,
+                "match": false
+              },
+              {
+                "source_id": "9547722",
+                "start_offset": 1087,
+                "end_offset": 1249,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "12206390",
+                "start_offset": 777,
+                "end_offset": 997,
+                "match": true
+              },
+              {
+                "source_id": "51972698",
+                "start_offset": 521,
+                "end_offset": 684,
+                "match": false
+              },
+              {
+                "source_id": "9547722",
+                "start_offset": 1087,
+                "end_offset": 1249,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 242,
+          "gold_studies": [
+            "2212067"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "10704438",
+                "start_offset": 1503,
+                "end_offset": 1683,
+                "match": false
+              },
+              {
+                "source_id": "323335",
+                "start_offset": 1690,
+                "end_offset": 2152,
+                "match": false
+              },
+              {
+                "source_id": "2488880",
+                "start_offset": 1816,
+                "end_offset": 2029,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "10704438",
+                "start_offset": 1503,
+                "end_offset": 1683,
+                "match": false
+              },
+              {
+                "source_id": "323335",
+                "start_offset": 1690,
+                "end_offset": 2152,
+                "match": false
+              },
+              {
+                "source_id": "2488880",
+                "start_offset": 1816,
+                "end_offset": 2029,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 566,
+          "gold_studies": [
+            "16120395"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "16120395",
+                "start_offset": 374,
+                "end_offset": 600,
+                "match": true
+              },
+              {
+                "source_id": "26596106",
+                "start_offset": 885,
+                "end_offset": 1061,
+                "match": false
+              },
+              {
+                "source_id": "11244195",
+                "start_offset": 753,
+                "end_offset": 996,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "16120395",
+                "start_offset": 761,
+                "end_offset": 1002,
+                "match": true
+              },
+              {
+                "source_id": "26596106",
+                "start_offset": 885,
+                "end_offset": 1061,
+                "match": false
+              },
+              {
+                "source_id": "11244195",
+                "start_offset": 753,
+                "end_offset": 996,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1171,
+          "gold_studies": [
+            "18956141"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "18956141",
+                "start_offset": 607,
+                "end_offset": 881,
+                "match": true
+              },
+              {
+                "source_id": "29367554",
+                "start_offset": 1378,
+                "end_offset": 1563,
+                "match": false
+              },
+              {
+                "source_id": "9614443",
+                "start_offset": 1666,
+                "end_offset": 1856,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "18956141",
+                "start_offset": 607,
+                "end_offset": 881,
+                "match": true
+              },
+              {
+                "source_id": "29367554",
+                "start_offset": 1378,
+                "end_offset": 1563,
+                "match": false
+              },
+              {
+                "source_id": "9614443",
+                "start_offset": 1666,
+                "end_offset": 1856,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1372,
+          "gold_studies": [
+            "21003930"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "21003930",
+                "start_offset": 591,
+                "end_offset": 897,
+                "match": false
+              },
+              {
+                "source_id": "12145359",
+                "start_offset": 974,
+                "end_offset": 1279,
+                "match": false
+              },
+              {
+                "source_id": "25942757",
+                "start_offset": 2126,
+                "end_offset": 2274,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "21003930",
+                "start_offset": 591,
+                "end_offset": 897,
+                "match": false
+              },
+              {
+                "source_id": "12145359",
+                "start_offset": 974,
+                "end_offset": 1279,
+                "match": false
+              },
+              {
+                "source_id": "219475",
+                "start_offset": 1002,
+                "end_offset": 1154,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 867,
+          "gold_studies": [
+            "14340571"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "14340571",
+                "start_offset": 874,
+                "end_offset": 1040,
+                "match": true
+              },
+              {
+                "source_id": "12236208",
+                "start_offset": 295,
+                "end_offset": 475,
+                "match": false
+              },
+              {
+                "source_id": "5800138",
+                "start_offset": 1264,
+                "end_offset": 1401,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "14340571",
+                "start_offset": 874,
+                "end_offset": 1040,
+                "match": true
+              },
+              {
+                "source_id": "12236208",
+                "start_offset": 981,
+                "end_offset": 1206,
+                "match": false
+              },
+              {
+                "source_id": "5800138",
+                "start_offset": 1264,
+                "end_offset": 1401,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 542,
+          "gold_studies": [
+            "19688024"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "19688024",
+                "start_offset": 608,
+                "end_offset": 750,
+                "match": true
+              },
+              {
+                "source_id": "27093166",
+                "start_offset": 1695,
+                "end_offset": 1885,
+                "match": false
+              },
+              {
+                "source_id": "41337677",
+                "start_offset": 772,
+                "end_offset": 877,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "19688024",
+                "start_offset": 608,
+                "end_offset": 750,
+                "match": true
+              },
+              {
+                "source_id": "41337677",
+                "start_offset": 395,
+                "end_offset": 536,
+                "match": false
+              },
+              {
+                "source_id": "27093166",
+                "start_offset": 1695,
+                "end_offset": 1885,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1050,
+          "gold_studies": [
+            "19878070"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "19878070",
+                "start_offset": 1529,
+                "end_offset": 1740,
+                "match": true
+              },
+              {
+                "source_id": "275294",
+                "start_offset": 1373,
+                "end_offset": 1501,
+                "match": false
+              },
+              {
+                "source_id": "18691097",
+                "start_offset": 0,
+                "end_offset": 107,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "19878070",
+                "start_offset": 1529,
+                "end_offset": 1740,
+                "match": true
+              },
+              {
+                "source_id": "275294",
+                "start_offset": 1373,
+                "end_offset": 1501,
+                "match": false
+              },
+              {
+                "source_id": "44624045",
+                "start_offset": 1482,
+                "end_offset": 1660,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 189,
+          "gold_studies": [
+            "4421578"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "4421578",
+                "start_offset": 429,
+                "end_offset": 567,
+                "match": true
+              },
+              {
+                "source_id": "23915841",
+                "start_offset": 702,
+                "end_offset": 956,
+                "match": false
+              },
+              {
+                "source_id": "26038789",
+                "start_offset": 389,
+                "end_offset": 632,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "4421578",
+                "start_offset": 429,
+                "end_offset": 567,
+                "match": true
+              },
+              {
+                "source_id": "23915841",
+                "start_offset": 702,
+                "end_offset": 956,
+                "match": false
+              },
+              {
+                "source_id": "26038789",
+                "start_offset": 389,
+                "end_offset": 632,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 626,
+          "gold_studies": [
+            "16355392"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "16355392",
+                "start_offset": 220,
+                "end_offset": 432,
+                "match": true
+              },
+              {
+                "source_id": "22241778",
+                "start_offset": 624,
+                "end_offset": 691,
+                "match": false
+              },
+              {
+                "source_id": "35008773",
+                "start_offset": 1031,
+                "end_offset": 1179,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "16355392",
+                "start_offset": 220,
+                "end_offset": 432,
+                "match": true
+              },
+              {
+                "source_id": "22241778",
+                "start_offset": 692,
+                "end_offset": 881,
+                "match": false
+              },
+              {
+                "source_id": "24185667",
+                "start_offset": 595,
+                "end_offset": 799,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 860,
+          "gold_studies": [
+            "16066726"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "16066726",
+                "start_offset": 753,
+                "end_offset": 932,
+                "match": true
+              },
+              {
+                "source_id": "5273056",
+                "start_offset": 395,
+                "end_offset": 529,
+                "match": false
+              },
+              {
+                "source_id": "2825380",
+                "start_offset": 991,
+                "end_offset": 1245,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "16066726",
+                "start_offset": 753,
+                "end_offset": 932,
+                "match": true
+              },
+              {
+                "source_id": "5273056",
+                "start_offset": 395,
+                "end_offset": 529,
+                "match": false
+              },
+              {
+                "source_id": "2825380",
+                "start_offset": 991,
+                "end_offset": 1245,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1311,
+          "gold_studies": [
+            "13763195"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "7029990",
+                "start_offset": 287,
+                "end_offset": 444,
+                "match": false
+              },
+              {
+                "source_id": "13552682",
+                "start_offset": 732,
+                "end_offset": 929,
+                "match": false
+              },
+              {
+                "source_id": "13868795",
+                "start_offset": 1127,
+                "end_offset": 1366,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "7029990",
+                "start_offset": 287,
+                "end_offset": 444,
+                "match": false
+              },
+              {
+                "source_id": "13552682",
+                "start_offset": 732,
+                "end_offset": 929,
+                "match": false
+              },
+              {
+                "source_id": "663464",
+                "start_offset": 825,
+                "end_offset": 1025,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 306,
+          "gold_studies": [
+            "7821634"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "7821634",
+                "start_offset": 965,
+                "end_offset": 1114,
+                "match": false
+              },
+              {
+                "source_id": "35962023",
+                "start_offset": 565,
+                "end_offset": 757,
+                "match": false
+              },
+              {
+                "source_id": "24190159",
+                "start_offset": 1005,
+                "end_offset": 1215,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "7821634",
+                "start_offset": 839,
+                "end_offset": 964,
+                "match": true
+              },
+              {
+                "source_id": "35962023",
+                "start_offset": 565,
+                "end_offset": 757,
+                "match": false
+              },
+              {
+                "source_id": "24190159",
+                "start_offset": 1005,
+                "end_offset": 1215,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 919,
+          "gold_studies": [
+            "16422880"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "16422880",
+                "start_offset": 997,
+                "end_offset": 1343,
+                "match": false
+              },
+              {
+                "source_id": "7639744",
+                "start_offset": 1749,
+                "end_offset": 1965,
+                "match": false
+              },
+              {
+                "source_id": "12145359",
+                "start_offset": 974,
+                "end_offset": 1279,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "16422880",
+                "start_offset": 997,
+                "end_offset": 1343,
+                "match": false
+              },
+              {
+                "source_id": "12145359",
+                "start_offset": 974,
+                "end_offset": 1279,
+                "match": false
+              },
+              {
+                "source_id": "7639744",
+                "start_offset": 2152,
+                "end_offset": 2301,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 640,
+          "gold_studies": [
+            "6503185"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "40900567",
+                "start_offset": 620,
+                "end_offset": 813,
+                "match": false
+              },
+              {
+                "source_id": "6503185",
+                "start_offset": 509,
+                "end_offset": 565,
+                "match": false
+              },
+              {
+                "source_id": "17925632",
+                "start_offset": 907,
+                "end_offset": 974,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "40900567",
+                "start_offset": 817,
+                "end_offset": 963,
+                "match": false
+              },
+              {
+                "source_id": "3770726",
+                "start_offset": 818,
+                "end_offset": 1091,
+                "match": false
+              },
+              {
+                "source_id": "6503185",
+                "start_offset": 509,
+                "end_offset": 565,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 203,
+          "gold_studies": [
+            "9558539"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "9558539",
+                "start_offset": 361,
+                "end_offset": 618,
+                "match": true
+              },
+              {
+                "source_id": "39465575",
+                "start_offset": 905,
+                "end_offset": 1060,
+                "match": false
+              },
+              {
+                "source_id": "8702697",
+                "start_offset": 583,
+                "end_offset": 776,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "9558539",
+                "start_offset": 361,
+                "end_offset": 618,
+                "match": true
+              },
+              {
+                "source_id": "8702697",
+                "start_offset": 777,
+                "end_offset": 1010,
+                "match": false
+              },
+              {
+                "source_id": "39465575",
+                "start_offset": 905,
+                "end_offset": 1060,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 160,
+          "gold_studies": [
+            "52874170"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "52874170",
+                "start_offset": 840,
+                "end_offset": 961,
+                "match": false
+              },
+              {
+                "source_id": "5260382",
+                "start_offset": 889,
+                "end_offset": 993,
+                "match": false
+              },
+              {
+                "source_id": "23816832",
+                "start_offset": 857,
+                "end_offset": 1092,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "52874170",
+                "start_offset": 121,
+                "end_offset": 374,
+                "match": false
+              },
+              {
+                "source_id": "5260382",
+                "start_offset": 889,
+                "end_offset": 993,
+                "match": false
+              },
+              {
+                "source_id": "23816832",
+                "start_offset": 857,
+                "end_offset": 1092,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1255,
+          "gold_studies": [
+            "16939583"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "16939583",
+                "start_offset": 798,
+                "end_offset": 1041,
+                "match": true
+              },
+              {
+                "source_id": "23036207",
+                "start_offset": 840,
+                "end_offset": 1027,
+                "match": false
+              },
+              {
+                "source_id": "25413327",
+                "start_offset": 1078,
+                "end_offset": 1219,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "16939583",
+                "start_offset": 798,
+                "end_offset": 1041,
+                "match": true
+              },
+              {
+                "source_id": "23036207",
+                "start_offset": 1300,
+                "end_offset": 1513,
+                "match": false
+              },
+              {
+                "source_id": "25413327",
+                "start_offset": 1078,
+                "end_offset": 1219,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1238,
+          "gold_studies": [
+            "3654468"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "3654468",
+                "start_offset": 2404,
+                "end_offset": 2672,
+                "match": true
+              },
+              {
+                "source_id": "52874170",
+                "start_offset": 652,
+                "end_offset": 839,
+                "match": false
+              },
+              {
+                "source_id": "15648443",
+                "start_offset": 1800,
+                "end_offset": 1950,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "3654468",
+                "start_offset": 2404,
+                "end_offset": 2672,
+                "match": true
+              },
+              {
+                "source_id": "52874170",
+                "start_offset": 652,
+                "end_offset": 839,
+                "match": false
+              },
+              {
+                "source_id": "15648443",
+                "start_offset": 1800,
+                "end_offset": 1950,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1106,
+          "gold_studies": [
+            "6710713"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "6710713",
+                "start_offset": 996,
+                "end_offset": 1237,
+                "match": true
+              },
+              {
+                "source_id": "12789595",
+                "start_offset": 922,
+                "end_offset": 1405,
+                "match": false
+              },
+              {
+                "source_id": "7639744",
+                "start_offset": 2152,
+                "end_offset": 2301,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "6710713",
+                "start_offset": 1238,
+                "end_offset": 1528,
+                "match": true
+              },
+              {
+                "source_id": "12789595",
+                "start_offset": 922,
+                "end_offset": 1405,
+                "match": false
+              },
+              {
+                "source_id": "7639744",
+                "start_offset": 2152,
+                "end_offset": 2301,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 355,
+          "gold_studies": [
+            "12800122",
+            "38380061"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "38380061",
+                "start_offset": 304,
+                "end_offset": 465,
+                "match": false
+              },
+              {
+                "source_id": "16057926",
+                "start_offset": 658,
+                "end_offset": 852,
+                "match": false
+              },
+              {
+                "source_id": "12800122",
+                "start_offset": 621,
+                "end_offset": 813,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "38380061",
+                "start_offset": 304,
+                "end_offset": 465,
+                "match": false
+              },
+              {
+                "source_id": "16057926",
+                "start_offset": 658,
+                "end_offset": 852,
+                "match": false
+              },
+              {
+                "source_id": "12800122",
+                "start_offset": 621,
+                "end_offset": 813,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 631,
+          "gold_studies": [
+            "5468807"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "5468807",
+                "start_offset": 387,
+                "end_offset": 546,
+                "match": true
+              },
+              {
+                "source_id": "4325398",
+                "start_offset": 432,
+                "end_offset": 762,
+                "match": false
+              },
+              {
+                "source_id": "58006489",
+                "start_offset": 496,
+                "end_offset": 658,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "5468807",
+                "start_offset": 387,
+                "end_offset": 546,
+                "match": true
+              },
+              {
+                "source_id": "4325398",
+                "start_offset": 432,
+                "end_offset": 762,
+                "match": false
+              },
+              {
+                "source_id": "58006489",
+                "start_offset": 784,
+                "end_offset": 961,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 749,
+          "gold_studies": [
+            "13868795"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "19688024",
+                "start_offset": 361,
+                "end_offset": 607,
+                "match": false
+              },
+              {
+                "source_id": "1933281",
+                "start_offset": 501,
+                "end_offset": 659,
+                "match": false
+              },
+              {
+                "source_id": "2462673",
+                "start_offset": 115,
+                "end_offset": 291,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "19688024",
+                "start_offset": 608,
+                "end_offset": 750,
+                "match": false
+              },
+              {
+                "source_id": "1933281",
+                "start_offset": 660,
+                "end_offset": 820,
+                "match": false
+              },
+              {
+                "source_id": "2462673",
+                "start_offset": 424,
+                "end_offset": 628,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1406,
+          "gold_studies": [
+            "2617858"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "2617858",
+                "start_offset": 890,
+                "end_offset": 1123,
+                "match": true
+              },
+              {
+                "source_id": "39291138",
+                "start_offset": 3549,
+                "end_offset": 3823,
+                "match": false
+              },
+              {
+                "source_id": "26710772",
+                "start_offset": 857,
+                "end_offset": 1025,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "2617858",
+                "start_offset": 890,
+                "end_offset": 1123,
+                "match": true
+              },
+              {
+                "source_id": "23727313",
+                "start_offset": 1450,
+                "end_offset": 1569,
+                "match": false
+              },
+              {
+                "source_id": "26710772",
+                "start_offset": 857,
+                "end_offset": 1025,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 955,
+          "gold_studies": [
+            "2078658",
+            "30507607"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "1684489",
+                "start_offset": 713,
+                "end_offset": 853,
+                "match": false
+              },
+              {
+                "source_id": "8331432",
+                "start_offset": 931,
+                "end_offset": 1103,
+                "match": false
+              },
+              {
+                "source_id": "13790144",
+                "start_offset": 532,
+                "end_offset": 677,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "1684489",
+                "start_offset": 713,
+                "end_offset": 853,
+                "match": false
+              },
+              {
+                "source_id": "8331432",
+                "start_offset": 931,
+                "end_offset": 1103,
+                "match": false
+              },
+              {
+                "source_id": "13790144",
+                "start_offset": 360,
+                "end_offset": 531,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 815,
+          "gold_studies": [
+            "8148304"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "8148304",
+                "start_offset": 1219,
+                "end_offset": 1359,
+                "match": false
+              },
+              {
+                "source_id": "4409524",
+                "start_offset": 1186,
+                "end_offset": 1316,
+                "match": false
+              },
+              {
+                "source_id": "24725136",
+                "start_offset": 1481,
+                "end_offset": 1666,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "8148304",
+                "start_offset": 1219,
+                "end_offset": 1359,
+                "match": false
+              },
+              {
+                "source_id": "4409524",
+                "start_offset": 1186,
+                "end_offset": 1316,
+                "match": false
+              },
+              {
+                "source_id": "7317051",
+                "start_offset": 813,
+                "end_offset": 982,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1333,
+          "gold_studies": [
+            "1649738"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "1649738",
+                "start_offset": 119,
+                "end_offset": 282,
+                "match": true
+              },
+              {
+                "source_id": "1153655",
+                "start_offset": 669,
+                "end_offset": 917,
+                "match": false
+              },
+              {
+                "source_id": "35314705",
+                "start_offset": 1593,
+                "end_offset": 1738,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "1649738",
+                "start_offset": 119,
+                "end_offset": 282,
+                "match": true
+              },
+              {
+                "source_id": "1153655",
+                "start_offset": 669,
+                "end_offset": 917,
+                "match": false
+              },
+              {
+                "source_id": "35314705",
+                "start_offset": 1165,
+                "end_offset": 1359,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 940,
+          "gold_studies": [
+            "12258338"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "12258338",
+                "start_offset": 166,
+                "end_offset": 295,
+                "match": false
+              },
+              {
+                "source_id": "52874170",
+                "start_offset": 652,
+                "end_offset": 839,
+                "match": false
+              },
+              {
+                "source_id": "5114940",
+                "start_offset": 4417,
+                "end_offset": 4556,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "12258338",
+                "start_offset": 300,
+                "end_offset": 469,
+                "match": false
+              },
+              {
+                "source_id": "52874170",
+                "start_offset": 652,
+                "end_offset": 839,
+                "match": false
+              },
+              {
+                "source_id": "5114940",
+                "start_offset": 4417,
+                "end_offset": 4556,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 568,
+          "gold_studies": [
+            "23418635"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "23418635",
+                "start_offset": 792,
+                "end_offset": 1043,
+                "match": true
+              },
+              {
+                "source_id": "2078658",
+                "start_offset": 324,
+                "end_offset": 581,
+                "match": false
+              },
+              {
+                "source_id": "92499",
+                "start_offset": 460,
+                "end_offset": 544,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "23418635",
+                "start_offset": 792,
+                "end_offset": 1043,
+                "match": true
+              },
+              {
+                "source_id": "2078658",
+                "start_offset": 324,
+                "end_offset": 581,
+                "match": false
+              },
+              {
+                "source_id": "4784069",
+                "start_offset": 317,
+                "end_offset": 517,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 330,
+          "gold_studies": [
+            "9505448"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "9505448",
+                "start_offset": 614,
+                "end_offset": 833,
+                "match": false
+              },
+              {
+                "source_id": "35448676",
+                "start_offset": 1111,
+                "end_offset": 1165,
+                "match": false
+              },
+              {
+                "source_id": "29807737",
+                "start_offset": 554,
+                "end_offset": 786,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "9505448",
+                "start_offset": 614,
+                "end_offset": 833,
+                "match": false
+              },
+              {
+                "source_id": "35448676",
+                "start_offset": 1111,
+                "end_offset": 1165,
+                "match": false
+              },
+              {
+                "source_id": "29807737",
+                "start_offset": 554,
+                "end_offset": 786,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 441,
+          "gold_studies": [
+            "2014909"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "25726838",
+                "start_offset": 958,
+                "end_offset": 1059,
+                "match": false
+              },
+              {
+                "source_id": "2014909",
+                "start_offset": 694,
+                "end_offset": 805,
+                "match": false
+              },
+              {
+                "source_id": "3559136",
+                "start_offset": 713,
+                "end_offset": 843,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "25726838",
+                "start_offset": 958,
+                "end_offset": 1059,
+                "match": false
+              },
+              {
+                "source_id": "2014909",
+                "start_offset": 694,
+                "end_offset": 805,
+                "match": false
+              },
+              {
+                "source_id": "3559136",
+                "start_offset": 584,
+                "end_offset": 712,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 752,
+          "gold_studies": [
+            "19800147"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "19800147",
+                "start_offset": 466,
+                "end_offset": 516,
+                "match": false
+              },
+              {
+                "source_id": "29366489",
+                "start_offset": 577,
+                "end_offset": 906,
+                "match": false
+              },
+              {
+                "source_id": "53211308",
+                "start_offset": 1462,
+                "end_offset": 1655,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "19800147",
+                "start_offset": 466,
+                "end_offset": 516,
+                "match": false
+              },
+              {
+                "source_id": "29366489",
+                "start_offset": 577,
+                "end_offset": 906,
+                "match": false
+              },
+              {
+                "source_id": "53211308",
+                "start_offset": 1462,
+                "end_offset": 1655,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 346,
+          "gold_studies": [
+            "11902109"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "17933691",
+                "start_offset": 809,
+                "end_offset": 982,
+                "match": false
+              },
+              {
+                "source_id": "21804115",
+                "start_offset": 292,
+                "end_offset": 394,
+                "match": false
+              },
+              {
+                "source_id": "11902109",
+                "start_offset": 915,
+                "end_offset": 1043,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "17933691",
+                "start_offset": 809,
+                "end_offset": 982,
+                "match": false
+              },
+              {
+                "source_id": "21804115",
+                "start_offset": 292,
+                "end_offset": 394,
+                "match": false
+              },
+              {
+                "source_id": "3863543",
+                "start_offset": 707,
+                "end_offset": 923,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 221,
+          "gold_studies": [
+            "19205437"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "19205437",
+                "start_offset": 141,
+                "end_offset": 355,
+                "match": true
+              },
+              {
+                "source_id": "36464673",
+                "start_offset": 1403,
+                "end_offset": 1568,
+                "match": false
+              },
+              {
+                "source_id": "42873134",
+                "start_offset": 1768,
+                "end_offset": 2008,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "19205437",
+                "start_offset": 141,
+                "end_offset": 355,
+                "match": true
+              },
+              {
+                "source_id": "36464673",
+                "start_offset": 1403,
+                "end_offset": 1568,
+                "match": false
+              },
+              {
+                "source_id": "34630025",
+                "start_offset": 484,
+                "end_offset": 628,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1224,
+          "gold_studies": [
+            "21932050",
+            "34016987"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "30933307",
+                "start_offset": 429,
+                "end_offset": 807,
+                "match": false
+              },
+              {
+                "source_id": "21932050",
+                "start_offset": 637,
+                "end_offset": 837,
+                "match": false
+              },
+              {
+                "source_id": "10450300",
+                "start_offset": 982,
+                "end_offset": 1216,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "30933307",
+                "start_offset": 429,
+                "end_offset": 807,
+                "match": false
+              },
+              {
+                "source_id": "21932050",
+                "start_offset": 637,
+                "end_offset": 837,
+                "match": false
+              },
+              {
+                "source_id": "10450300",
+                "start_offset": 982,
+                "end_offset": 1216,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 266,
+          "gold_studies": [
+            "22405338"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "22405338",
+                "start_offset": 752,
+                "end_offset": 834,
+                "match": true
+              },
+              {
+                "source_id": "10189634",
+                "start_offset": 209,
+                "end_offset": 289,
+                "match": false
+              },
+              {
+                "source_id": "23918031",
+                "start_offset": 902,
+                "end_offset": 1047,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "22405338",
+                "start_offset": 752,
+                "end_offset": 834,
+                "match": true
+              },
+              {
+                "source_id": "10189634",
+                "start_offset": 209,
+                "end_offset": 289,
+                "match": false
+              },
+              {
+                "source_id": "23918031",
+                "start_offset": 902,
+                "end_offset": 1047,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1127,
+          "gold_studies": [
+            "27466734"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "27466734",
+                "start_offset": 829,
+                "end_offset": 1543,
+                "match": true
+              },
+              {
+                "source_id": "7115651",
+                "start_offset": 252,
+                "end_offset": 510,
+                "match": false
+              },
+              {
+                "source_id": "14853989",
+                "start_offset": 0,
+                "end_offset": 229,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "27466734",
+                "start_offset": 829,
+                "end_offset": 1543,
+                "match": true
+              },
+              {
+                "source_id": "7115651",
+                "start_offset": 252,
+                "end_offset": 510,
+                "match": false
+              },
+              {
+                "source_id": "14853989",
+                "start_offset": 0,
+                "end_offset": 229,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 846,
+          "gold_studies": [
+            "22696649"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "22696649",
+                "start_offset": 670,
+                "end_offset": 818,
+                "match": true
+              },
+              {
+                "source_id": "14407673",
+                "start_offset": 786,
+                "end_offset": 991,
+                "match": false
+              },
+              {
+                "source_id": "2236768",
+                "start_offset": 897,
+                "end_offset": 1085,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "22696649",
+                "start_offset": 670,
+                "end_offset": 818,
+                "match": true
+              },
+              {
+                "source_id": "14407673",
+                "start_offset": 786,
+                "end_offset": 991,
+                "match": false
+              },
+              {
+                "source_id": "2236768",
+                "start_offset": 897,
+                "end_offset": 1085,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 570,
+          "gold_studies": [
+            "20333864"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "20333864",
+                "start_offset": 0,
+                "end_offset": 133,
+                "match": false
+              },
+              {
+                "source_id": "32534305",
+                "start_offset": 606,
+                "end_offset": 758,
+                "match": false
+              },
+              {
+                "source_id": "40667577",
+                "start_offset": 976,
+                "end_offset": 1170,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "20333864",
+                "start_offset": 0,
+                "end_offset": 133,
+                "match": false
+              },
+              {
+                "source_id": "32534305",
+                "start_offset": 606,
+                "end_offset": 758,
+                "match": false
+              },
+              {
+                "source_id": "8774475",
+                "start_offset": 833,
+                "end_offset": 1051,
+                "match": false
+              }
+            ]
+          }
+        }
+      ],
+      "corpus_sha256": "7d4927c1712b7dbf4a2e10de1e5ba05976c64e35a4b11281fca8a209c55c2734"
+    },
+    "additional": {
+      "totals": {
+        "claims": 15,
+        "gold_paper_retrieved": 14,
+        "v2_first": 8,
+        "v2_any": 9,
+        "v2_spans": 45,
+        "v3_first": 10,
+        "v3_any": 11,
+        "v3_spans": 45
+      },
+      "cases": [
+        {
+          "claim_id": 44,
+          "gold_studies": [
+            "56893404"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "56893404",
+                "start_offset": 312,
+                "end_offset": 728,
+                "match": true
+              },
+              {
+                "source_id": "24704139",
+                "start_offset": 1939,
+                "end_offset": 2146,
+                "match": false
+              },
+              {
+                "source_id": "2138843",
+                "start_offset": 1533,
+                "end_offset": 1700,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "56893404",
+                "start_offset": 312,
+                "end_offset": 728,
+                "match": true
+              },
+              {
+                "source_id": "24704139",
+                "start_offset": 1939,
+                "end_offset": 2146,
+                "match": false
+              },
+              {
+                "source_id": "2138843",
+                "start_offset": 1282,
+                "end_offset": 1532,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 78,
+          "gold_studies": [
+            "5099266"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "5099266",
+                "start_offset": 957,
+                "end_offset": 1166,
+                "match": true
+              },
+              {
+                "source_id": "15414628",
+                "start_offset": 443,
+                "end_offset": 605,
+                "match": false
+              },
+              {
+                "source_id": "8246090",
+                "start_offset": 892,
+                "end_offset": 1007,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "5099266",
+                "start_offset": 957,
+                "end_offset": 1166,
+                "match": true
+              },
+              {
+                "source_id": "8246090",
+                "start_offset": 892,
+                "end_offset": 1007,
+                "match": false
+              },
+              {
+                "source_id": "15414628",
+                "start_offset": 443,
+                "end_offset": 605,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 159,
+          "gold_studies": [
+            "9394119"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "9394119",
+                "start_offset": 754,
+                "end_offset": 889,
+                "match": false
+              },
+              {
+                "source_id": "3285322",
+                "start_offset": 846,
+                "end_offset": 974,
+                "match": false
+              },
+              {
+                "source_id": "1866911",
+                "start_offset": 538,
+                "end_offset": 705,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "9394119",
+                "start_offset": 754,
+                "end_offset": 889,
+                "match": false
+              },
+              {
+                "source_id": "3285322",
+                "start_offset": 846,
+                "end_offset": 974,
+                "match": false
+              },
+              {
+                "source_id": "1866911",
+                "start_offset": 538,
+                "end_offset": 705,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 201,
+          "gold_studies": [
+            "2462673"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "2462673",
+                "start_offset": 945,
+                "end_offset": 1193,
+                "match": false
+              },
+              {
+                "source_id": "35651106",
+                "start_offset": 81,
+                "end_offset": 157,
+                "match": false
+              },
+              {
+                "source_id": "46926352",
+                "start_offset": 536,
+                "end_offset": 691,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "2462673",
+                "start_offset": 292,
+                "end_offset": 423,
+                "match": true
+              },
+              {
+                "source_id": "35651106",
+                "start_offset": 81,
+                "end_offset": 157,
+                "match": false
+              },
+              {
+                "source_id": "44640124",
+                "start_offset": 770,
+                "end_offset": 835,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 258,
+          "gold_studies": [
+            "22080671"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "22080671",
+                "start_offset": 967,
+                "end_offset": 1209,
+                "match": true
+              },
+              {
+                "source_id": "21382907",
+                "start_offset": 657,
+                "end_offset": 1012,
+                "match": false
+              },
+              {
+                "source_id": "15521377",
+                "start_offset": 2230,
+                "end_offset": 2459,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "22080671",
+                "start_offset": 967,
+                "end_offset": 1209,
+                "match": true
+              },
+              {
+                "source_id": "21382907",
+                "start_offset": 657,
+                "end_offset": 1012,
+                "match": false
+              },
+              {
+                "source_id": "15521377",
+                "start_offset": 2230,
+                "end_offset": 2459,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 290,
+          "gold_studies": [
+            "15048300"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "15048300",
+                "start_offset": 1912,
+                "end_offset": 2119,
+                "match": true
+              },
+              {
+                "source_id": "44586415",
+                "start_offset": 888,
+                "end_offset": 1049,
+                "match": false
+              },
+              {
+                "source_id": "14361849",
+                "start_offset": 1584,
+                "end_offset": 1922,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "15048300",
+                "start_offset": 1912,
+                "end_offset": 2119,
+                "match": true
+              },
+              {
+                "source_id": "44586415",
+                "start_offset": 888,
+                "end_offset": 1049,
+                "match": false
+              },
+              {
+                "source_id": "21274919",
+                "start_offset": 1484,
+                "end_offset": 1812,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 375,
+          "gold_studies": [
+            "1522647"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "1522647",
+                "start_offset": 806,
+                "end_offset": 1146,
+                "match": true
+              },
+              {
+                "source_id": "4429932",
+                "start_offset": 700,
+                "end_offset": 853,
+                "match": false
+              },
+              {
+                "source_id": "22483580",
+                "start_offset": 799,
+                "end_offset": 941,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "1522647",
+                "start_offset": 806,
+                "end_offset": 1146,
+                "match": true
+              },
+              {
+                "source_id": "14021596",
+                "start_offset": 898,
+                "end_offset": 1043,
+                "match": false
+              },
+              {
+                "source_id": "4429932",
+                "start_offset": 700,
+                "end_offset": 853,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 470,
+          "gold_studies": [
+            "12685434"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "12685434",
+                "start_offset": 299,
+                "end_offset": 501,
+                "match": true
+              },
+              {
+                "source_id": "35314705",
+                "start_offset": 0,
+                "end_offset": 229,
+                "match": false
+              },
+              {
+                "source_id": "40710501",
+                "start_offset": 814,
+                "end_offset": 1014,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "12685434",
+                "start_offset": 299,
+                "end_offset": 501,
+                "match": true
+              },
+              {
+                "source_id": "35314705",
+                "start_offset": 0,
+                "end_offset": 229,
+                "match": false
+              },
+              {
+                "source_id": "14768471",
+                "start_offset": 707,
+                "end_offset": 981,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 767,
+          "gold_studies": [
+            "2488880"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "2488880",
+                "start_offset": 1521,
+                "end_offset": 1811,
+                "match": false
+              },
+              {
+                "source_id": "33835579",
+                "start_offset": 747,
+                "end_offset": 938,
+                "match": false
+              },
+              {
+                "source_id": "37065914",
+                "start_offset": 810,
+                "end_offset": 980,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "2488880",
+                "start_offset": 1816,
+                "end_offset": 2029,
+                "match": true
+              },
+              {
+                "source_id": "33835579",
+                "start_offset": 939,
+                "end_offset": 1094,
+                "match": false
+              },
+              {
+                "source_id": "37065914",
+                "start_offset": 1675,
+                "end_offset": 1776,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 782,
+          "gold_studies": [
+            "8246922"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "8246922",
+                "start_offset": 847,
+                "end_offset": 1076,
+                "match": false
+              },
+              {
+                "source_id": "35651106",
+                "start_offset": 526,
+                "end_offset": 675,
+                "match": false
+              },
+              {
+                "source_id": "29015485",
+                "start_offset": 872,
+                "end_offset": 956,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "8246922",
+                "start_offset": 847,
+                "end_offset": 1076,
+                "match": false
+              },
+              {
+                "source_id": "35651106",
+                "start_offset": 526,
+                "end_offset": 675,
+                "match": false
+              },
+              {
+                "source_id": "29015485",
+                "start_offset": 872,
+                "end_offset": 956,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 818,
+          "gold_studies": [
+            "17814815"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "10555591",
+                "start_offset": 472,
+                "end_offset": 684,
+                "match": false
+              },
+              {
+                "source_id": "8002529",
+                "start_offset": 1747,
+                "end_offset": 1882,
+                "match": false
+              },
+              {
+                "source_id": "15889329",
+                "start_offset": 811,
+                "end_offset": 994,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "10555591",
+                "start_offset": 472,
+                "end_offset": 684,
+                "match": false
+              },
+              {
+                "source_id": "8002529",
+                "start_offset": 1747,
+                "end_offset": 1882,
+                "match": false
+              },
+              {
+                "source_id": "15889329",
+                "start_offset": 811,
+                "end_offset": 994,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 962,
+          "gold_studies": [
+            "13931771",
+            "4306711",
+            "935538"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "13931771",
+                "start_offset": 940,
+                "end_offset": 1024,
+                "match": false
+              },
+              {
+                "source_id": "935538",
+                "start_offset": 940,
+                "end_offset": 1039,
+                "match": true
+              },
+              {
+                "source_id": "16242975",
+                "start_offset": 576,
+                "end_offset": 760,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "13931771",
+                "start_offset": 940,
+                "end_offset": 1024,
+                "match": false
+              },
+              {
+                "source_id": "935538",
+                "start_offset": 940,
+                "end_offset": 1039,
+                "match": true
+              },
+              {
+                "source_id": "16242975",
+                "start_offset": 576,
+                "end_offset": 760,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1258,
+          "gold_studies": [
+            "12040627"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "12040627",
+                "start_offset": 918,
+                "end_offset": 1095,
+                "match": true
+              },
+              {
+                "source_id": "14198646",
+                "start_offset": 789,
+                "end_offset": 987,
+                "match": false
+              },
+              {
+                "source_id": "21557055",
+                "start_offset": 675,
+                "end_offset": 855,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "12040627",
+                "start_offset": 918,
+                "end_offset": 1095,
+                "match": true
+              },
+              {
+                "source_id": "14198646",
+                "start_offset": 789,
+                "end_offset": 987,
+                "match": false
+              },
+              {
+                "source_id": "21557055",
+                "start_offset": 675,
+                "end_offset": 855,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1289,
+          "gold_studies": [
+            "21239672"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "21239672",
+                "start_offset": 0,
+                "end_offset": 195,
+                "match": false
+              },
+              {
+                "source_id": "15925931",
+                "start_offset": 846,
+                "end_offset": 988,
+                "match": false
+              },
+              {
+                "source_id": "46266579",
+                "start_offset": 1262,
+                "end_offset": 1446,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "21239672",
+                "start_offset": 0,
+                "end_offset": 195,
+                "match": false
+              },
+              {
+                "source_id": "46266579",
+                "start_offset": 1262,
+                "end_offset": 1446,
+                "match": false
+              },
+              {
+                "source_id": "15925931",
+                "start_offset": 846,
+                "end_offset": 988,
+                "match": false
+              }
+            ]
+          }
+        },
+        {
+          "claim_id": 1346,
+          "gold_studies": [
+            "9505402"
+          ],
+          "selections": {
+            "v2": [
+              {
+                "source_id": "9505402",
+                "start_offset": 547,
+                "end_offset": 901,
+                "match": true
+              },
+              {
+                "source_id": "9929089",
+                "start_offset": 633,
+                "end_offset": 737,
+                "match": false
+              },
+              {
+                "source_id": "34016944",
+                "start_offset": 775,
+                "end_offset": 954,
+                "match": false
+              }
+            ],
+            "v3": [
+              {
+                "source_id": "9505402",
+                "start_offset": 547,
+                "end_offset": 901,
+                "match": true
+              },
+              {
+                "source_id": "9929089",
+                "start_offset": 0,
+                "end_offset": 209,
+                "match": false
+              },
+              {
+                "source_id": "34016944",
+                "start_offset": 775,
+                "end_offset": 954,
+                "match": false
+              }
+            ]
+          }
+        }
+      ],
+      "corpus_sha256": "9cdfa5a5933eecf8a087106c7699f0ca13a444641ead29ff65fac96765ca1897"
+    }
+  }
+}

@@ -24,7 +24,7 @@ def test_offered_premise_precedes_claim_and_long_inputs_abstain():
     assert review.classify(model, 'Source.', 'Claim.') == 'unresolved'
 
 
-@pytest.mark.parametrize('policy', ['scifact-linear-v1', study_ranker.POLICY])
+@pytest.mark.parametrize('policy', ['scifact-linear-v1', study_ranker.POLICY, study_ranker.EXPANDED_POLICY])
 def test_claim_workflow_preserves_human_assessment_and_integrity(tmp_path,monkeypatch,policy):
     monkeypatch.setenv('ARES_FINDING_SELECTOR',policy)
     monkeypatch.setenv('ARES_CLAIM_REVIEW',review.POLICY)
