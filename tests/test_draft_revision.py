@@ -242,3 +242,59 @@ def test_exact_wasp_alias_matches_spaced_planet_but_not_other_targets_or_fields(
                                {"subject": "WASP-39 b"})["subject"] == "present"
     assert screen_draft_citation({"title": "GJ 1214 b", "quote": "reviewed"},
                                {"subject": "GJ 1214 b"})["subject"] == "present"
+
+
+def test_wasp_draft_search_requires_consent_and_does_not_send_private_context(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
+    monkeypatch.setenv("ARES_ORCHESTRATION", "langgraph")
+    crossref_questions = []
+
+    def lookup_abstracts(question):
+        crossref_questions.append(question)
+        return []
+
+    monkeypatch.setattr("ares.research.search_abstracts", lookup_abstracts)
+
+    class Recorder:
+        def __init__(self):
+            self.queries = []
+
+        def search(self, query):
+            self.queries.append(query)
+            return []
+
+        def fulltext(self, _pmcid):
+            raise AssertionError("No document was returned by the software fixture")
+
+    provider = Recorder()
+    api = client(tmp_path, auto=False, provider=provider)
+    pid = project(api)
+    root = "/projects/" + pid
+    _, path, snapshot, _ = upload_and_queue(api, root)
+    # Drain the two local jobs from the upload helper before the new probes.
+    assert api.app.state.engine.run_once() and api.app.state.engine.run_once()
+    question = "Did JWST detect carbon dioxide in the atmosphere of WASP-39b?"
+    with api.app.state.engine.database.connect() as db:
+        api.app.state.engine.database.add_source(db, pid, {
+            "url": "https://example.org/software-only",
+            "title": "Software fixture: WASP-39b",
+            "text": "JWST detected carbon dioxide in the atmosphere of WASP-39b during a primary transit.",
+            "license_status": "Software fixture",
+        }, "alice")
+    excerpt = snapshot["candidates"][0]
+    pick = {key: excerpt[key] for key in ("page", "start_offset", "end_offset")}
+    pick.update(source_digest=snapshot["source_digest"], statement=question,
+                fingerprint={"subject": "WASP-39b", "conditions": "PRIVATE_CONTEXT_DO_NOT_SHARE"})
+    for external in (False, True):
+        run = api.post(path + "/draft-batch", json={"excerpts": [pick], "external": external}).raise_for_status().json()["runs"][0]
+        assert api.app.state.engine.run_once()
+        saved = api.get(root + "/runs/" + run["run_id"] + "/report").raise_for_status().json()
+        assert saved["assessment"] == "inconclusive"
+        if not external:
+            assert provider.queries == crossref_questions == []
+        else:
+            assert crossref_questions == [question]
+            assert len(provider.queries) == 2 and provider.queries[0] == question
+            assert provider.queries[1].startswith('("WASP-39b" OR "WASP-39 b") AND ("CO2" OR "carbon dioxide")')
+            assert all("PRIVATE_CONTEXT" not in q and DRAFT not in q for q in provider.queries)
+            assert saved["collection"]["queries"][1]["strategy"] == "counterevidence"

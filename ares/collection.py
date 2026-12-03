@@ -1,6 +1,7 @@
 """Bounded collection and evidence-triggered follow-up planning."""
 
 import re
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 from .providers import ProviderError
@@ -82,7 +83,40 @@ def follow_up(question, signals):
     return None
 
 
+_WASP_QUERY_TARGET = re.compile(r"\bwasp[\s‐‑‒–—-]+([0-9]{1,6})[ \t]*([b-z])\b")
+_ATMOSPHERE_QUANTITIES = {
+    "CO2": ("carbon dioxide",),
+    "SO2": ("sulfur dioxide", "sulphur dioxide"),
+    "CH4": ("methane",),
+}
+
+
+def _wasp_counterevidence_base(question):
+    """Build a bounded query from the approved question, not draft context."""
+    normalized = unicodedata.normalize("NFKC", question).casefold()
+    targets = set(_WASP_QUERY_TARGET.findall(normalized))
+    if len(targets) != 1:
+        return None
+    words = " " + " ".join(re.findall(r"[^\W_]+", normalized)) + " "
+    quantities = [
+        (formula, *names)
+        for formula, names in _ATMOSPHERE_QUANTITIES.items()
+        if any(f" {name} " in words for name in (formula.lower(), *names))
+    ]
+    # Only the CO2 route has a completed live provider comparison.
+    if len(quantities) != 1 or quantities[0][0] != "CO2":
+        return None
+    number, suffix = next(iter(targets))
+    aliases = " OR ".join(f'"{term}"' for term in quantities[0])
+    return f'("WASP-{number}{suffix}" OR "WASP-{number} {suffix}") AND ({aliases})'
+
+
 def draft_counterevidence(question):
+    anchored = _wasp_counterevidence_base(question)
+    if anchored:
+        return ("counterevidence",
+                anchored + ' AND (comparison OR reanalysis OR variability OR "non-detection" OR independent OR constraints)',
+                "Look for comparative or contrary research on the planet and quantity named in the approved question.")
     tokens = question_keywords(question)
     if tokens:
         base = ' AND '.join(f'"{word}"' for word in tokens)
