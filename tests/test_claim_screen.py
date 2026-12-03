@@ -79,3 +79,52 @@ def test_topic_gate_keeps_source_order_and_skips_inapplicable_inference(monkeypa
     result = review.screen([row], claim)
     assert result['status'] == 'completed' and result['attempted'] == 0 and result['limited_overlap'] == 1
     assert result['items'][0]['signal'] == 'unresolved'
+
+
+def test_context_has_exact_bounded_offsets_and_does_not_cross_sources(monkeypatch):
+    before = 'The translation system used multilingual embeddings.'
+    quote = 'It improved the measured score.'
+    after = 'Further evaluation is required.'
+    text = before + ' ' + quote + ' ' + after
+    citation = {'label':'S1','source_id':'one','start_offset':70,'quote':text}
+    finding = {'statement':quote,'start_offset':71+len(before),'end_offset':71+len(before)+len(quote)}
+    context = review.evidence_context(citation, finding)
+    assert context == {'quote':text,'start_offset':70,'end_offset':70+len(text)}
+    with pytest.raises(ValueError,match='cited span'):
+        review.evidence_context(citation,dict(finding,statement='Invented statement'))
+    long = 'x'*1700 + '. '
+    extended = dict(citation, quote=long+text)
+    finding = {**finding,'start_offset':70+len(long),'end_offset':70+len(long)+len(before),'statement':before}
+    assert review.evidence_context(extended,finding)['quote'] == before
+
+
+def test_context_policy_reaches_model_and_replay_detects_tampering(tmp_path,monkeypatch):
+    monkeypatch.setenv('ARES_CLAIM_REVIEW',review.CONTEXT_POLICY)
+    monkeypatch.setenv('ARES_LEXICAL_ONLY','1')
+    monkeypatch.setattr(review,'load',lambda:object())
+    examined=[]
+    def classify(model,premise,claim):
+        examined.append(premise)
+        return 'unresolved'
+    monkeypatch.setattr(review,'classify',classify)
+    api=client(tmp_path)
+    pid=project(api)
+    quote='Humidity reduced coating adhesion. The coating also lost stability during testing.'
+    source(api,pid,quote)
+    base='/projects/'+pid
+    cid=api.post(base+'/claims',json={'statement':'Humidity reduces coating adhesion.','fingerprint':{}}).raise_for_status().json()['id']
+    rid=api.post(base+'/runs',json={'question':'Humidity reduces coating adhesion.','claim_id':cid,'mode':'evidence_only'}).raise_for_status().json()['id']
+    bundle=api.get(base+'/runs/'+rid+'/replay.json').raise_for_status().json()
+    assert examined and all(p==quote for p in examined)
+    assert 'Model context' in replay_markdown(bundle)
+    missing = deepcopy(bundle)
+    del missing['report']['claim_screen']['items'][0]['context']
+    with pytest.raises(ValueError,match='missing its source context'):
+        replay_markdown(missing)
+    outside = deepcopy(bundle)
+    outside['report']['claim_screen']['items'][0]['context']['end_offset'] += 1
+    with pytest.raises(ValueError,match='invalid source context'):
+        replay_markdown(outside)
+    bundle['report']['claim_screen']['items'][0]['context']['quote']='Invented context.'
+    with pytest.raises(ValueError,match='invalid source context'):
+        replay_markdown(bundle)

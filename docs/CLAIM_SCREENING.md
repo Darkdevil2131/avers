@@ -23,3 +23,13 @@ Stance is scored twice. The controlled test supplies the annotated rationale sen
 In **Calculations → Event proportion and uncertainty**, enter the observed event count and number of independent binary observations. The authorized project endpoint `POST /projects/{project_id}/tools/binomial_interval` records the input and output in the project audit. The result includes the observed fraction and two-sided 95% Wilson interval. Study-level dependency, selection bias and causal effects require a different analysis. [NIST method reference](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
 
 The optional [within-study evidence selector](STUDY_RANKING.md) also supplies the claim-screening candidates. Its policy is recorded as `claim_screen.selector`.
+
+## Bounded context review
+
+The optional `ARES_CLAIM_REVIEW=deberta-context-v2` policy gives the model the selected sentence together with its immediately preceding and following sentences from the same audited passage. It expands only when the complete context fits 1,600 characters. The existing 384-token input limit still applies to the complete premise–claim pair. Oversize input produces an unresolved result.
+
+The report stores the exact context text and offsets alongside the selected evidence sentence. The review panel and document exports show that context. Offline replay rejects altered, missing or out-of-passage context. The policy retains the chosen evidence order and leaves scientific assessment to recorded human reviews.
+
+The real-publication workflow compares this policy with `deberta-nli-v1` on the same fixed cohorts. Both policies use the same model and evidence selector. The gold-rationale diagnostic remains common to both, while end-to-end stance counts reflect the actual pipeline. This context change has software regression coverage. Its scientific benefit requires the model comparison and independent review.
+
+Each policy run publishes a `claim-review-<policy>` artifact for seven days. It contains the commit and model identities, cohort summaries, selected source spans, model context, abstention reasons and annotated/predicted stance pairs for every case. Download it from the workflow run to inspect missed evidence or false contradictions. These development cohorts have already been inspected; they are not a new unseen acceptance set. A successful workflow means the evaluation completed, not that the scientific accuracy targets passed.

@@ -1,6 +1,6 @@
-# Release acceptance update, 2 December 2026
+# Release acceptance update, 3 December 2026
 
-Current reviewed base is main at b8bfec928411405af17ff2eac1f959396e2d6b91, after PR #47. The next evidence-ranking increment is in PR #48. Production scientific acceptance remains open.
+Current reviewed base is main at 6955d928aa7601c5aa867b6011f19127840fd176, after merged PR #48. Production scientific acceptance remains open. The next increment adds optional bounded source context to claim screening, verified context replay, and paired evaluation artifacts. Its scientific effect has not yet been measured.
 
 | PDF requirement | Verified progress | Remaining acceptance |
 | --- | --- | --- |

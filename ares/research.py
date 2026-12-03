@@ -92,7 +92,7 @@ class ResearchEngine:
         self.database = database
         self.provider = provider
         self.claim_review_policy = os.environ.get("ARES_CLAIM_REVIEW", "off")
-        if self.claim_review_policy not in {"off", claim_review.POLICY}:
+        if self.claim_review_policy not in {"off", claim_review.POLICY, claim_review.CONTEXT_POLICY}:
             raise ValueError("Unknown ARES_CLAIM_REVIEW")
         self.critic_policy = os.environ.get("ARES_EVIDENCE_CRITIC", "lexical-v1")
         if self.critic_policy not in {"lexical-v1", critic_clauses.POLICY}:
@@ -295,7 +295,8 @@ class ResearchEngine:
             screening = None
             if selected_claim is not None:
                 screening = claim_review.screen(citations, selected_claim["statement"], stopped,
-                                                selector_policy=self.finding_policy if self.selector else rationale_ranker.POLICY)
+                                                selector_policy=self.finding_policy if self.selector else rationale_ranker.POLICY,
+                                                policy=self.claim_review_policy)
                 screening["claim_id"] = selected_claim["id"]
                 event("claim_screened", {"policy": screening["policy"], "status": screening["status"],
                                          "pairs_attempted": screening["attempted"]})

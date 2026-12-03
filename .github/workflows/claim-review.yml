@@ -19,6 +19,10 @@ jobs:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        policy: [deberta-nli-v1, deberta-context-v2]
     env:
       HF_HUB_DISABLE_TELEMETRY: '1'
       PYTHONPATH: .
@@ -33,4 +37,11 @@ jobs:
       - name: Measure claim-linked reports and independent gold-rationale routing
         env:
           HF_HUB_OFFLINE: '1'
-        run: python scripts/evaluate_claim_review.py
+        run: python scripts/evaluate_claim_review.py --policy ${{ matrix.policy }} --output claim-review.json
+      - name: Preserve per-case scientific results
+        uses: actions/upload-artifact@v4
+        with:
+          name: claim-review-${{ matrix.policy }}
+          path: claim-review.json
+          if-no-files-found: error
+          retention-days: 7
