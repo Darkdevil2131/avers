@@ -91,6 +91,10 @@ class ResearchEngine:
     def __init__(self, database, provider):
         self.database = database
         self.provider = provider
+        backfill = os.environ.get('ARES_PASSAGE_BACKFILL', '0')
+        if backfill not in {'0','1'}:
+            raise ValueError('ARES_PASSAGE_BACKFILL must be 0 or 1')
+        self.passage_backfill = backfill == '1'
         self.claim_review_policy = os.environ.get("ARES_CLAIM_REVIEW", "off")
         if self.claim_review_policy not in {"off", claim_review.POLICY}:
             raise ValueError("Unknown ARES_CLAIM_REVIEW")
@@ -155,7 +159,8 @@ class ResearchEngine:
                 event("retrieval_started", {})
                 with dbs.connect() as db:
                     db.execute("BEGIN IMMEDIATE")
-                    passages,retrieval = hybrid_search(dbs, db, run["project_id"], run["question"], diversify=True)
+                    passages,retrieval = hybrid_search(dbs, db, run["project_id"], run["question"], diversify=True,
+                                                       backfill_sparse=self.passage_backfill)
                     citations = []
                     pdf_documents = {}
                     for passage in passages:

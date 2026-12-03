@@ -8,21 +8,22 @@ import secrets
 from tempfile import TemporaryDirectory
 
 from fastapi.testclient import TestClient
-from ares.agents import extract_for_report
+from ares.agents import extract_for_report, finding_candidates
 from ares.api import create_app
 from ares import study_ranker
 from ares.replay import verify_findings
 from qasper_workload import SHA256, read_papers, select_cases
 
 
-def evaluate(cases):
+def evaluate(cases, *, backfill_sparse=False, diagnostics=False, lexical_only=True):
     counts, results = Counter(), []
-    os.environ.update(ARES_LEXICAL_ONLY='1', ARES_FINDING_SELECTOR=study_ranker.EXPANDED_POLICY,
+    os.environ.update(ARES_LEXICAL_ONLY='1' if lexical_only else '0', ARES_FINDING_SELECTOR=study_ranker.EXPANDED_POLICY,
                       ARES_CLAIM_REVIEW='off')
     with TemporaryDirectory() as tmp:
         for i,case in enumerate(cases):
             key=secrets.token_urlsafe(40)
             app=create_app(Path(tmp)/f'{i}.db',{'reader':key},auto_process=False)
+            app.state.engine.passage_backfill=backfill_sparse
             with TestClient(app,headers={'Authorization':'Bearer '+key}) as api:
                 pid=api.post('/projects',json={'name':'Full-text selection comparison'}).raise_for_status().json()['id']
                 root='/projects/'+pid
@@ -33,8 +34,17 @@ def evaluate(cases):
                 archive=api.get(root+'/runs/'+rid+'/replay.json').raise_for_status().json()
                 assert verify_findings(archive)['match']
                 assert report['assessment']=='inconclusive'
+                if not lexical_only:
+                    assert report['retrieval']['mode']=='hybrid' and report['retrieval']['dense_available']
                 row={'paper_id':case['paper_id'],'question_id':case['question_id'],'selections':{}}
                 counts['questions']+=1
+                if diagnostics:
+                    offered=finding_candidates(report['citations'],case['question'])
+                    covered=any(f['statement'] in paragraph for f in offered for paragraph in case['gold'])
+                    counts['candidate_evidence_available']+=covered
+                    counts['retrieved_passages']+=len(report['citations'])
+                    row['candidate_evidence_available']=covered
+                    row['retrieval']=report['retrieval']
                 for name,findings in [('default',extract_for_report(report['citations'],case['question'])),
                                       ('v2',study_ranker.extract(report['citations'],case['question'])),
                                       ('v3',report['findings'])]:

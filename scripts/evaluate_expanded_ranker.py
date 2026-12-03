@@ -48,9 +48,11 @@ def train(directory, corpus, claims, docs):
             'paper_pairs':paper['training_pairs'], 'sentence_pairs':sentence['pairs']}
 
 
-def compare(directory, corpus, claims, docs):
+def compare(directory, corpus, claims, docs, *, backfill_sparse=False, lexical_only=True):
+    os.environ['ARES_LEXICAL_ONLY']='1' if lexical_only else '0'
     key = secrets.token_urlsafe(40)
     app = create_app(directory/'reports.db', {'reviewer':key}, auto_process=False)
+    app.state.engine.passage_backfill=backfill_sparse
     counts, cases = Counter(), []
     with TestClient(app, headers={'Authorization':'Bearer '+key}) as api:
         pid = request_json(api.post,'/projects',json={'name':'Expanded training evaluation'})['id']
@@ -63,6 +65,8 @@ def compare(directory, corpus, claims, docs):
             rid = request_json(api.post,root,json={'question':claim['claim'],'mode':'evidence_only'})['id']
             assert app.state.engine.run_once()
             report = api.get(f'{root}/{rid}/report').raise_for_status().json()
+            if not lexical_only:
+                assert report['retrieval']['mode']=='hybrid' and report['retrieval']['dense_available']
             bundle = request_json(api.get,f'{root}/{rid}/replay.json')
             replay = verify_findings(bundle)
             assert replay['match'] and replay['model_identity_verified']

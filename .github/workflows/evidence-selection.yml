@@ -5,6 +5,9 @@ on:
     paths:
       - 'ares/*ranker.py'
       - 'ares/*weights*.json'
+      - 'ares/retrieval.py'
+      - 'ares/research.py'
+      - 'scripts/evaluate_passage_backfill.py'
       - 'scripts/evaluate_expanded_ranker.py'
       - 'scripts/evaluate_qasper_selection.py'
       - 'scripts/qasper_workload.py'
@@ -15,7 +18,7 @@ jobs:
   compare:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       PYTHONPATH: .
       OPENBLAS_NUM_THREADS: '1'
@@ -37,6 +40,10 @@ jobs:
         run: |
           python scripts/evaluate_qasper_selection.py --output /tmp/qasper-selection.json
           cmp /tmp/qasper-selection.json docs/qasper-selection-v3.json
+      - name: Compare sparse-corpus retrieval on fixed and separate questions
+        run: |
+          python scripts/prepare_models.py
+          python scripts/evaluate_passage_backfill.py --output /tmp/backfill-selection.json
       - uses: actions/upload-artifact@v4
         with:
           name: evidence-selection-results

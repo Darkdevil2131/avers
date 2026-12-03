@@ -91,8 +91,14 @@ def matching_feedback(db, project_id, question):
     return matched
 
 
-def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
+def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False):
     lexical=storage.search(db,project_id,question,limit=40,per_snapshot=3 if diversify else None)
+    backfill = {}
+    if backfill_sparse and diversify and 0 < len(lexical) < limit:
+        initial_count = len(lexical)
+        lexical = storage.search(db,project_id,question,limit=40,per_snapshot=min(limit,40))
+        backfill = {'sparse_backfill': {'initial_candidates':initial_count,
+                    'expanded_candidates':len(lexical),'per_snapshot_limit':min(limit,40)}}
     reviews = matching_feedback(db, project_id, question)
     def select(rows):
         if not diversify:
@@ -109,7 +115,7 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
         ordered = sorted(enumerate(lexical), key=lambda pair: pair[0] - 2 * votes.get(pair[1]['source_id'], 0))
         return select([row for _, row in ordered]), {
             'mode': 'lexical', 'dense_available': False, 'reason': reason,
-            'reviewed_feedback_used': len(votes), 'applied_feedback': applied, **details,
+            'reviewed_feedback_used': len(votes), 'applied_feedback': applied, **backfill, **details,
         }
 
     if os.environ.get('ARES_LEXICAL_ONLY') == '1':
@@ -193,8 +199,8 @@ def expand_passages(db,passages):
         result.append(dict(passage,retrieved_start_offset=passage['start_offset'],retrieved_end_offset=passage['end_offset'],start_offset=start,end_offset=end,text=text[start:end]))
     return result
 
-def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False):
-    passages,details=_hybrid_search(storage,db,project_id,question,limit,diversify=diversify)
+def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False):
+    passages,details=_hybrid_search(storage,db,project_id,question,limit,diversify=diversify,backfill_sparse=backfill_sparse)
     if diversify:
         details['selection_policy'] = 'study-diverse-v1'
     return expand_passages(db,passages),dict(details,passage_boundaries='bounded-sentence-expansion-v1')
