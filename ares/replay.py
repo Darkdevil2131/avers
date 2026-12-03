@@ -100,7 +100,8 @@ def verify_findings(bundle):
 
     report = bundle['report']
     original = report.get('findings', [])
-    policy = (report.get('execution') or {}).get('finding_selection')
+    execution = report.get("execution") or {}
+    policy = execution.get("finding_selection")
     selector = SELECTORS.get(policy)
     learned = selector is not None
     if learned:
@@ -111,6 +112,15 @@ def verify_findings(bundle):
                         rank_fallback=policy in {'study-diverse-lexical-v2', 'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
                         include_reported=policy in {'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
                         weight_passages=policy == 'study-diverse-lexical-v4')
+    postprocessor = execution.get("finding_postprocessor")
+    if postprocessor is not None:
+        from . import space_review
+        if postprocessor != space_review.FINDING_POLICY:
+            raise ValueError("Unsupported archived finding postprocessor.")
+        context = (report.get("reviewed_claim") or {}).get("fingerprint")
+        if not isinstance(context, dict) or not space_review.can_rank_observations(context):
+            raise ValueError("Archived Space ranking context is missing or incomplete.")
+        rerun = space_review.rank_observation_findings(report["citations"], report["question"], rerun, context)
     fields = ('citation', 'source_id', 'statement', 'start_offset', 'end_offset', 'method')
     saved = [{key: item[key] for key in fields} for item in original]
     current = [{key: item[key] for key in fields} for item in rerun]

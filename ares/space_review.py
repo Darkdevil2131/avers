@@ -6,6 +6,8 @@ from typing import Literal, TypedDict
 
 from .study_identifiers import evidence_identity
 
+FINDING_POLICY = "space-observation-context-v1"
+
 Status = Literal["reported", "different", "unknown"]
 _OBJECT = re.compile(r"\b(?:wasp\s+\d+[a-z]|trappist\s+\d+\s*[a-z]|toi\s+\d+(?:\s+[a-z])?)\b")
 _INSTRUMENTS = {
@@ -84,6 +86,19 @@ def examine(citation: dict, context: dict) -> ObservationContext:
     }
 
 
+def can_rank_observations(context: dict) -> bool:
+    return recognized_object(context.get("subject", "")) and all(
+        context.get(field) for field in ("variable", "measurement", "study_design")
+    )
+
+
+def rank_observation_findings(citations: list[dict], question: str, ranked: list[dict], context: dict) -> list[dict]:
+    from .agents import finding_candidates, select_findings
+
+    candidates = finding_candidates(citations, question)
+    return select_findings(prioritize_observations(candidates, ranked, context), citations, diversify=False)
+
+
 def prioritize_observations(candidates: list[dict], ranked: list[dict], context: dict) -> list[dict]:
     """Prefer complete, contextual observation sentences within the existing review cap."""
     selected = []
@@ -98,7 +113,7 @@ def prioritize_observations(candidates: list[dict], ranked: list[dict], context:
         if not re.search(r"\b(?:detect\w*|measur\w*|observ\w*|report\w*|found|shows?)\b", statement, re.I):
             continue
         key = (candidate["source_id"], candidate["start_offset"])
-        selected.append({**candidate, "method": "space-observation-context-v1"})
+        selected.append({**candidate, "method": FINDING_POLICY})
         seen.add(key)
         if len(selected) == 3:
             return selected
