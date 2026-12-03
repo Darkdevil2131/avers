@@ -98,6 +98,10 @@ def test_authorized_revision_reflows_draft_and_preserves_the_original(tmp_path, 
     revised_body, changes = result.split('Change record', 1)
     assert QUOTE in revised_body and DRAFT not in revised_body and UNCHANGED in revised_body
     assert 'Revision SHA-256:' in revised_body
+    assert '[Revision 1; assessment: inconclusive]' in revised_body
+    approved, _ = changes.split('Selected claims without approved changes', 1)
+    assert 'Assessment in saved run: inconclusive' in approved
+    assert 'Wording approval does not change the saved evidence assessment.' in approved
     assert 'Selected claims without approved changes' in changes and UNCHANGED in changes
     assert 'Researcher follow-up: Measure adhesion' in changes
     assert DRAFT in changes and candidate['digest'] in changes and candidate['url'] in changes

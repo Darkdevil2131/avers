@@ -47,10 +47,21 @@ def main(first, second):
             assert (shared["programme"], shared["observation"]) == ("1366", "4")
             assert item["report"]["assessment"] == "inconclusive"
             assert "Shared publisher pointer:" in text and "instrument may differ" in text
+            candidate = item["revision_candidates"][0]
+            approved = api.post(path + "/draft-revision.pdf", json={
+                "source_digest": excerpts["source_digest"],
+                "changes": [{"claim_id": item["claim_id"], "candidate_id": candidate["id"]}],
+            }).raise_for_status().content
+            revision = " ".join(check_output(["pdftotext", "-", "-"], input=approved).decode().split())
+            body, changes = revision.split("Change record", 1)
+            assert "Revision 1; assessment: inconclusive" in body
+            assert "Shared publisher pointer:" in changes and "instrument may differ" in changes
+            assert "PMC9946830" in changes and "PMC9946835" in changes and "Next:" in changes
             assert api.get(path + "/original.pdf").raise_for_status().content == original
             print(json.dumps({"assessment": item["report"]["assessment"], "shared_pointer": shared,
                               "archive_checksums": [a["document"]["original_sha256"] for a in articles],
-                              "selected_claims": len(packet["items"]), "original_unchanged": True}, indent=2))
+                              "selected_claims": len(packet["items"]), "approved_pdf_retained_caveats": True,
+                              "original_unchanged": True}, indent=2))
 
 
 if __name__ == "__main__":

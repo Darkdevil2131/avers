@@ -52,6 +52,26 @@ def revision_candidates(report, draft_digest, draft_study_id=""):
     return result
 
 
+def _saved_review_notes(report):
+    lines = [f"Assessment in saved run: {report['assessment']}."]
+    if report['outdated_sources'] or report['review_links_changed']:
+        lines.append('Evidence or review records changed. Rerun this claim before relying on the assessment.')
+        return lines
+    if report['evidence_next_steps']:
+        lines.append('Next: ' + report['evidence_next_steps'][0]['action'])
+    citations = {entry['label']: entry for entry in report.get('citations', [])}
+    for shared in report.get('shared_observation_pointers', []):
+        labels = shared['citations']
+        refs = ' '.join(f'[{label}]' for label in labels)
+        lines += [f"Shared publisher pointer: {refs} · JWST programme {shared['programme']}, "
+                  f"observation {shared['observation']}.", shared['note']]
+        for label in labels:
+            source = citations.get(label)
+            if source:
+                lines.append(f"[{label}] {source['title']} · {source['url']}")
+    return lines
+
+
 def revision_markdown(text, source_digest, locations, page_count, changes, *, review_items, truncated):
     """Replace only exact, non-overlapping spans; do not edit the archive."""
     ordered = sorted(changes, key=lambda row: row['location']['start_offset'])
@@ -93,7 +113,9 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, re
             if item['location']['page'] != page_number:
                 continue
             loc, candidate = item['location'], item['candidate']
-            chunks += [text[start:loc['start_offset']], f'The cited study reports: “{candidate["quote"]}” [Revision {index}].']
+            report = item.get('report')
+            assessment = f"; assessment: {report['assessment']}" if report else ""
+            chunks += [text[start:loc['start_offset']], f'The cited study reports: “{candidate["quote"]}” [Revision {index}{assessment}].']
             start = loc['end_offset']
         chunks.append(text[start:page['end']])
         lines.append(''.join(chunks))
@@ -108,6 +130,9 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, re
         ]
         if candidate['retrieved_at']:
             lines.append(f"Source retrieved {candidate['retrieved_at']}.")
+        if item.get('report'):
+            lines += ['Wording approval does not change the saved evidence assessment.']
+            lines += _saved_review_notes(item['report'])
     edited_ids = {item['claim_id'] for item in ordered}
     remaining = [item for item in review_items if item['claim_id'] not in edited_ids]
     if remaining:
@@ -118,11 +143,7 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, re
         lines += ['', f"## Original page {location['page'] or 'unknown'}", item['statement'],
                   f"Review status: {item['status'].replace('_', ' ')}."]
         if report:
-            lines.append(f"Assessment in saved run: {report['assessment']}.")
-            if report['outdated_sources'] or report['review_links_changed']:
-                lines.append('Evidence or review records changed. Rerun this claim before relying on the assessment.')
-            elif report['evidence_next_steps']:
-                lines.append('Next: ' + report['evidence_next_steps'][0]['action'])
+            lines += _saved_review_notes(report)
         if item.get('researcher_follow_up'):
             lines.append('Researcher follow-up: ' + item['researcher_follow_up'])
     return '\n'.join(lines) + '\n'
