@@ -2,7 +2,7 @@
 from collections import Counter
 
 
-def packet_markdown(items, truncated=False):
+def packet_markdown(items, truncated=False, coverage=None):
     counts = Counter(item["status"] for item in items)
     lines = ["# ARES draft evidence review", "",
              "This packet records checks on selected draft excerpts, not proof or a rewrite of the original.",
@@ -11,6 +11,16 @@ def packet_markdown(items, truncated=False):
              f"not started: {counts['not_started']}.", ""]
     if truncated:
         lines += ["This packet is limited to the latest 40 saved draft claims.", ""]
+    if coverage:
+        lines += ["## Draft passage coverage", coverage["scope"], ""]
+        for page in coverage["pages"]:
+            if page["extraction"] is None:
+                lines.append(f"- Page {page['page']}: no extracted text; inspect the original.")
+            else:
+                cap = " (passage limit reached)" if page["offer_capped"] else ""
+                lines.append(f"- Page {page['page']}: {page['offered']} offered{cap}; {page['selected']} selected; "
+                             f"{page['completed']} completed; {page['current']} without known stale evidence.")
+        lines.append("")
     for index, item in enumerate(items, 1):
         location = item["location"]
         lines += [f"## Claim {index}", item["statement"],

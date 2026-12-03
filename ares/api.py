@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from .database import AccessDenied, StorageBudget, StorageUnavailable, Database, now
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
-from .draft_review import DRAFT_RATIONALE, draft_excerpts
+from .draft_review import DRAFT_RATIONALE, draft_excerpts, draft_review_coverage
 from .draft_packet import packet_markdown
 from .draft_revision import reusable_quote, revision_candidates, revision_markdown
 from .providers import EuropePMC
@@ -615,7 +615,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
 
     def load_draft_packet(db, project_id, source_id):
         source = pdf_draft_row(db, project_id, source_id)
-        locations = json.loads(source["metadata"])["locations"]
+        metadata = json.loads(source["metadata"])
+        locations = metadata["locations"]
         rows = db.execute("""
             SELECT c.id,c.statement,e.start_offset,e.end_offset,
               (SELECT rc.run_id FROM run_claims rc JOIN runs r ON r.id=rc.run_id
@@ -648,13 +649,15 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                     for c in report["citations"]
                 ]
             items.append(entry)
+        truncated = len(rows) > 40
         return {"source_id": source_id, "source_digest": source["digest"], "items": items,
-                "truncated": len(rows) > 40}
+                "truncated": truncated,
+                "coverage": draft_review_coverage(source["text"], metadata, items, truncated)}
 
     @app.get("/projects/{project_id}/sources/{source_id}/draft-packet.pdf")
     def download_draft_packet(project_id: str, source_id: str, user=Depends(limited)):
         packet = draft_packet(project_id, source_id, user)
-        markdown = packet_markdown(packet["items"], packet["truncated"])
+        markdown = packet_markdown(packet["items"], packet["truncated"], packet["coverage"])
         if not Path(FONT_PATH).is_file():
             raise HTTPException(503, "PDF export requires an installed DejaVu Sans font.")
         if len(markdown) > MAX_REPORT_CHARS:

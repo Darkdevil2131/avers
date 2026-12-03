@@ -116,6 +116,20 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
       <p role="status">{packet.items.filter(item => item.status === 'completed').length} of {packet.items.length} reviews complete.
         {refreshNotice ? ' '+refreshNotice : pending ? ' Checking for updates.' : ''}</p>
       {packet.truncated&&<p>Showing the latest 40 selected claims.</p>}
+      {packet.coverage&&<details>
+        <summary>Draft passage coverage by page</summary>
+        <p>{packet.coverage.scope}</p>
+        {packet.coverage.packet_truncated&&<p>Review counts only include the latest 40 saved claims shown here.</p>}
+        <ul>{packet.coverage.pages.map(row=><li key={row.page}>
+          <strong>Page {row.page}: </strong>
+          {row.extraction === null ? 'No extracted text. Inspect the original.' :
+            `${row.offered} offered${row.offer_capped ? ' (passage limit reached)' : ''}; ${row.selected} selected; ${row.completed} completed; ${row.current} without known stale evidence.`}
+          {row.extraction !== null && row.offered > row.selected &&
+            <button type="button" onClick={()=>setPage(String(row.page))} disabled={busy}>
+              Show page {row.page} excerpts
+            </button>}
+        </li>)}</ul>
+      </details>}
       {!packet.items.length&&<p>No claims have been saved yet.</p>}
       <ol>{packet.items.map(item=><li key={item.claim_id}><strong>{item.status.replaceAll('_',' ')} · Page {item.location.page||'unknown'}</strong>
         <p>{item.statement}</p>
