@@ -144,3 +144,27 @@ it('opts into quantitative comparisons without changing saved draft text', async
   expect(await screen.findByText(/Suggested quantitative comparison/)).toBeTruthy();
   expect(api.mock.calls[1][0]).toBe('/projects/p1/sources/s1/draft-excerpts?quantitative=true');
 });
+
+
+it('keeps reviewed support and opposition separate from raw citations',async()=>{
+  const locator = {title:'Opposing paper',url:'https://example.org/opposing',
+                   start_offset:25,end_offset:89,digest:'a'.repeat(64)};
+  const entry = {claim_id:'claim',statement:'Reviewed claim',status:'completed',location:{page:1},
+    report:{assessment:'mixed',summary:'Saved review',reviewed_evidence:{
+      scope:'These relationships do not establish independent confirmation.',
+      snapshot_truncated:true,
+      groups:{supports:{count:0,items:[]},contradicts:{count:1,items:[locator]}},
+    }}};
+  const api=vi.fn().mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[]})
+    .mockResolvedValueOnce({source_digest:'version',items:[entry]});
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
+  await screen.findByLabelText('PDF page');
+  fireEvent.click(screen.getByRole('button',{name:'View or refresh combined review'}));
+  const summary = await screen.findByText('Reviewed evidence relationships');
+  summary.parentElement.open = true;
+  expect(screen.getByText('Supporting evidence: 0 reviewed links (showing 0)')).toBeTruthy();
+  expect(screen.getByText('Opposing evidence: 1 reviewed links (showing 1)')).toBeTruthy();
+  expect(screen.getByText(/counts reflect only its included links/)).toBeTruthy();
+  expect(screen.getByRole('link',{name:'Opposing paper'}).getAttribute('href')).toBe(locator.url);
+  expect(screen.getByText('Source text SHA-256: '+locator.digest)).toBeTruthy();
+});

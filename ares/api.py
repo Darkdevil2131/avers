@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from .database import AccessDenied, StorageBudget, StorageUnavailable, Database, now
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
 from .draft_review import DRAFT_RATIONALE, draft_excerpts, draft_review_coverage, recover_excerpt, suggest_claims
-from .draft_packet import packet_markdown
+from .draft_packet import packet_markdown, reviewed_evidence_locators
 from .observation_provenance import compare_observation_pointers
 from .draft_revision import reusable_quote, revision_candidates, revision_markdown
 from .providers import EuropePMC
@@ -633,7 +633,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             storage.authorize(db, project_id, user)
             return load_draft_packet(db, project_id, source_id)
 
-    def load_draft_packet(db, project_id, source_id):
+    def load_draft_packet(db, project_id, source_id, *, include_review_locators=True):
         source = pdf_draft_row(db, project_id, source_id)
         metadata = json.loads(source["metadata"])
         locations = metadata["locations"]
@@ -660,6 +660,10 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 entry["report"] = {key: report.get(key, []) for key in
                                    ("assessment", "summary", "evidence_next_steps", "outdated_sources",
                                     "review_links_changed")}
+                if include_review_locators:
+                    reviewed = reviewed_evidence_locators(report)
+                    if reviewed:
+                        entry["report"]["reviewed_evidence"] = reviewed
                 space_decisions = report.get("critique", {}).get("space_observation_review", [])
                 entry["report"]["space_observation_review"] = space_decisions
                 entry["report"]["shared_observation_pointers"] = compare_observation_pointers(report["citations"])
@@ -699,7 +703,9 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
     def download_draft_revision(project_id: str, source_id: str, body: DraftRevisionInput, user=Depends(limited)):
         with storage.connect() as db:
             storage.authorize(db, project_id, user, write=True)
-            packet = load_draft_packet(db, project_id, source_id)
+            # The separate combined-packet display projection is not part of
+            # the revision document or the existing revision digest.
+            packet = load_draft_packet(db, project_id, source_id, include_review_locators=False)
             source = pdf_draft_row(db, project_id, source_id)
             if body.source_digest != source["digest"]:
                 raise HTTPException(409, "Draft snapshot changed; reload the review.")

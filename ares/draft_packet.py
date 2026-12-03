@@ -1,5 +1,48 @@
 """Summarize a set of claim reviews without creating a scientific verdict."""
 from collections import Counter
+from urllib.parse import urlsplit
+
+
+REVIEW_LOCATORS_PER_DIRECTION = 3
+REVIEW_DIRECTIONS = {"supports": "Supporting evidence", "contradicts": "Opposing evidence"}
+REVIEW_SCOPE = ("Reviewer-entered relationships in this saved run. "
+                "They do not establish independent confirmation.")
+
+
+def _locator_url(value):
+    if not isinstance(value, str) or len(value) > 2000 or any(
+            character.isspace() or ord(character) < 32 or character == "\\"
+            for character in value):
+        return None
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme in {"http", "https"} and parsed.hostname and parsed.username is None and parsed.password is None:
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def reviewed_evidence_locators(report):
+    """Display a bounded, quote-free projection of a current reviewer snapshot."""
+    reviewed = report.get("reviewed_claim")
+    if not reviewed or report.get("outdated_sources") or report.get("review_links_changed"):
+        return None
+    groups = {stance: {"count": 0, "items": []} for stance in REVIEW_DIRECTIONS}
+    for link in reviewed.get("evidence", []):
+        group = groups.get(link.get("stance"))
+        if group is None or link.get("exclusions") != []:
+            continue
+        group["count"] += 1
+        if len(group["items"]) >= REVIEW_LOCATORS_PER_DIRECTION:
+            continue
+        group["items"].append({
+            "title": " ".join(link["title"].split())[:300] or "Untitled source",
+            "url": _locator_url(link.get("url")),
+            **{key: link[key] for key in ("start_offset", "end_offset", "digest")},
+        })
+    return {"scope": REVIEW_SCOPE, "groups": groups,
+            "snapshot_truncated": reviewed.get("link_count", 0) > len(reviewed.get("evidence", []))}
 
 
 def packet_markdown(items, truncated=False, coverage=None):
@@ -40,6 +83,19 @@ def packet_markdown(items, truncated=False, coverage=None):
                   "This assessment applies only to the cited research run.", report["summary"]]
         if report["outdated_sources"] or report["review_links_changed"]:
             lines += ["WARNING: evidence or review records changed since this run. Rerun before relying on it."]
+        reviewed = report.get("reviewed_evidence")
+        if reviewed:
+            lines += ["Reviewed evidence relationships", reviewed["scope"]]
+            if reviewed["snapshot_truncated"]:
+                lines += ["The saved evidence snapshot was capped; counts reflect only its included links."]
+            for stance, heading in REVIEW_DIRECTIONS.items():
+                group = reviewed["groups"][stance]
+                lines += [f"{heading}: {group['count']} reviewed links (showing {len(group['items'])})."]
+                for row in group["items"]:
+                    locator = f" · {row['url']}" if row["url"] else ""
+                    lines += [f"- {row['title']}{locator}",
+                              f"  Extracted characters {row['start_offset']}–{row['end_offset']}; "
+                              f"source text SHA-256 {row['digest']}."]
         shown_data_pointers = set()
         for citation in report["citations"]:
             lines += [f"[{citation['label']}] {citation['title']} · {citation['url']}",

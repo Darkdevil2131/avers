@@ -15,6 +15,29 @@ as four distinct release gates:
 4. Run sustained genuine local inference, tenant isolation, backup/restore and
    rollback on the intended ₹0 host, not just disposable CI.
 
+## Four-gate checkpoint
+
+- **Evidence selection:** on the strict 50-case public development replay,
+  the default got 26 first and 31 any matches. Existing linear ranking got
+  27/32 but regressed on two first matches. A shadow candidate holding the
+  original first selection got 26/32 and lost one previously correct
+  any-match case. No serving policy changed. See the paired comparison
+  in [Report evaluation](REPORT_EVALUATION.md).
+- **Whole-draft review:** the combined workspace, JSON and PDF now group
+  reviewer-entered supporting and opposing relationships with source
+  locators and hashes. Stale links are withheld until rerun. This is not
+  automated stance classification or measured claim recall. In a licensed
+  known-paper WASP-39b replay, one exact supporting span was displayed,
+  no opposing link was recorded, the variability claim stayed inconclusive,
+  and the original file stayed byte-identical. An empty opposition group
+  does not establish that no opposing evidence exists.
+- **Scientific quality:** the [frozen evaluation protocol](FROZEN_RELEASE_EVALUATION.md)
+  defines blind annotation, provenance and scoring. There is no qualified
+  three-domain release cohort or independent sign-off yet.
+- **₹0 production:** see the [intended-host checklist](ZERO_COST_HOST_ACCEPTANCE.md).
+  No eligible live host, durable recovery, or sustained inference on
+  that host has been verified.
+
 The historical numbers below describe development cohorts, not release acceptance.
 
 Current reviewed base is main at 6955d928aa7601c5aa867b6011f19127840fd176, after merged PR #48. Production scientific acceptance remains open. PR #49 adds per-case evaluation artifacts and audited replay of experimental model context. The bounded-context experiment regressed on the larger cohort and is rejected by deployed configuration. Its code is retained only for reproducible evaluation; see [the measured comparison](claim-context-comparison.json).

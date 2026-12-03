@@ -13,11 +13,38 @@ from fastapi.testclient import TestClient
 
 from ares.agents import extract
 from ares.api import create_app
+from ares import rationale_ranker, study_ranker
+from ares.study_ranker import SELECTORS
 from compare_sentence_selection import DIGEST, load_corpus, previous_claims
-from research_report_diagnostics import diagnose_evidence
+from research_report_diagnostics import diagnose_evidence, paired_selector_counts, reserve_shadow_slot
 
 
-def evaluate(folder, split, *, exclude_previous_cohorts=False):
+SHADOW_SLOT = 'study-v2-plus-linear-top-v1'
+
+
+def comparison_manifest(policies, active):
+    result = {name: {'model_sha256': model()[1], 'paired_counts': Counter()}
+              for name, (_, model) in policies.items()}
+    if policies and active == study_ranker.POLICY:
+        result[SHADOW_SLOT] = {'component_digests': {
+            study_ranker.POLICY: study_ranker.load_model()[1],
+            rationale_ranker.POLICY: rationale_ranker.load_model()[1],
+        }, 'paired_counts': Counter(), 'scope': 'offline prototype; not a serving policy'}
+    return result
+
+
+def compare_selectors(report, claim, corpus, policies, manifest):
+    comparisons = {}
+    for name, (select, _) in policies.items():
+        shadow = {**report, 'findings': select(report['citations'], claim['claim'])}
+        comparisons[name] = diagnose_evidence(claim, corpus, shadow)
+        if name == rationale_ranker.POLICY and SHADOW_SLOT in manifest:
+            selected = reserve_shadow_slot(report['findings'], shadow['findings'])
+            comparisons[SHADOW_SLOT] = diagnose_evidence(claim, corpus, {**report, 'findings': selected})
+    return comparisons
+
+
+def evaluate(folder, split, *, exclude_previous_cohorts=False, compare_existing_selectors=False):
     claims, corpus = load_corpus(split)
     if split == 'train':
         dev, _ = load_corpus()
@@ -50,6 +77,9 @@ def evaluate(folder, split, *, exclude_previous_cohorts=False):
     totals = Counter()
     baseline = Counter()
     diagnostic_stages = Counter()
+    compared = {name: pair for name, pair in SELECTORS.items()
+                if compare_existing_selectors and name != app.state.engine.finding_policy}
+    selector_summary = comparison_manifest(compared, app.state.engine.finding_policy)
     with TestClient(app, headers={'Authorization': 'Bearer ' + token}) as api:
         project = api.post('/projects', json={'name': 'SciFact evaluation'}).raise_for_status().json()['id']
         with app.state.storage.connect() as db:
@@ -85,6 +115,14 @@ def evaluate(folder, split, *, exclude_previous_cohorts=False):
                      'assessment': report['assessment']}
             entry['evidence_audit'] = diagnose_evidence(claim, corpus, report)
             diagnostic_stages[entry['evidence_audit']['stage']] += 1
+            if compared:
+                compared_case = compare_selectors(report, claim, corpus, compared, selector_summary)
+                entry['shadow_selectors'] = compared_case
+                if gold:
+                    current = entry['evidence_audit']['complete_rationale_matches']
+                    for name, audit in compared_case.items():
+                        candidate = audit['complete_rationale_matches']
+                        selector_summary[name]['paired_counts'].update(paired_selector_counts(current, candidate))
             outcomes.append(entry)
             if gold:
                 baseline['first_selection_matches'] += bool(before and before[0])
@@ -103,8 +141,11 @@ def evaluate(folder, split, *, exclude_previous_cohorts=False):
                 totals['unannotated_controls'] += 1
                 totals['controls_inconclusive'] += report['assessment'] == 'inconclusive'
             totals['inconclusive_reports'] += report['assessment'] == 'inconclusive'
+    for item in selector_summary.values():
+        item['annotated_cases'] = totals['annotated_claims']
     return {'dataset_sha256': DIGEST, 'public_split': split, 'baseline_v3': dict(baseline), 'documents': len(chosen), 'totals': dict(totals),
             'strict_evidence_stages': dict(diagnostic_stages), 'cases': outcomes,
+            'active_selector': app.state.engine.finding_policy, 'selector_comparison': selector_summary,
             'scope': 'Public SciFact annotated claims outside historical benchmark IDs, with all annotated papers included in one shared 1000-abstract corpus. Report creation, queued worker, lexical retrieval and evidence selection via disposable SQLite. No article IDs or labels are passed in the submitted questions.',
             'limits': 'Restricted corpus, no live discovery or local model inference. Unannotated controls have no supplied rationale. An inconclusive assessment alone does not demonstrate calibrated abstention.'}
 
@@ -115,13 +156,18 @@ if __name__ == '__main__':
     parser.add_argument('--split', choices=['dev', 'train'], default='dev')
     parser.add_argument('--exclude-previous-cohorts', action='store_true',
                         help='Exclude claim IDs and annotated studies from the previous saved evaluations.')
+    parser.add_argument('--compare-existing-selectors', action='store_true',
+                        help='Score existing offline selectors against the same worker passages without changing serving policy.')
     args = parser.parse_args()
     if os.environ.get('ARES_REASONER_MODEL'):
         parser.error('Unset the reasoner for the model-free evaluation.')
     with TemporaryDirectory() as temp:
-        result = evaluate(Path(temp), args.split, exclude_previous_cohorts=args.exclude_previous_cohorts)
+        result = evaluate(Path(temp), args.split, exclude_previous_cohorts=args.exclude_previous_cohorts,
+                          compare_existing_selectors=args.compare_existing_selectors)
     with args.output.open('x') as output:
         json.dump(result, output, indent=2)
         output.write('\n')
     print(json.dumps({'baseline_v3': result['baseline_v3'], 'reports': result['totals'],
-                      'strict_evidence_stages': result['strict_evidence_stages']}, indent=2))
+                      'strict_evidence_stages': result['strict_evidence_stages'],
+                      'active_selector': result['active_selector'],
+                      'selector_comparison': result['selector_comparison']}, indent=2))

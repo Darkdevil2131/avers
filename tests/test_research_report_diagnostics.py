@@ -41,3 +41,26 @@ def test_corrupt_span_raises_instead_of_becoming_a_retrieval_miss():
     data["findings"][0]["statement"] = "A different sentence."
     with pytest.raises(ValueError, match="Finding text"):
         diagnose_evidence(CLAIM, CORPUS, data)
+
+
+def test_paired_selector_counts_keeps_benefits_and_regressions_separate():
+    from scripts.research_report_diagnostics import paired_selector_counts
+
+    gain = paired_selector_counts([False, True], [True])
+    assert gain == {"first_matches": True, "first_gains": True, "first_regressions": False,
+                    "any_matches": True, "any_gains": False, "any_regressions": False}
+    loss = paired_selector_counts([True], [])
+    assert loss["first_regressions"] and loss["any_regressions"]
+    assert not loss["first_matches"] and not loss["any_matches"]
+
+
+def test_shadow_slot_preserves_first_rank_deduplicates_and_stays_bounded():
+    from scripts.research_report_diagnostics import reserve_shadow_slot
+
+    def finding(n):
+        return {"source_id": "same-paper", "start_offset": n, "end_offset": n + 5}
+
+    primary = [finding(1), finding(2), finding(3)]
+    assert reserve_shadow_slot(primary, [finding(1)]) == primary
+    assert reserve_shadow_slot(primary, [finding(4), finding(5)]) == [finding(1), finding(4), finding(2)]
+    assert reserve_shadow_slot([], [finding(4)]) == [finding(4)]
