@@ -92,7 +92,7 @@ class ResearchEngine:
         self.database = database
         self.provider = provider
         self.claim_review_policy = os.environ.get("ARES_CLAIM_REVIEW", "off")
-        if self.claim_review_policy not in {"off", claim_review.POLICY, claim_review.CONTEXT_POLICY}:
+        if self.claim_review_policy not in {"off", claim_review.POLICY}:
             raise ValueError("Unknown ARES_CLAIM_REVIEW")
         self.critic_policy = os.environ.get("ARES_EVIDENCE_CRITIC", "lexical-v1")
         if self.critic_policy not in {"lexical-v1", critic_clauses.POLICY}:

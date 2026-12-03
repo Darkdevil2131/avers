@@ -65,9 +65,12 @@ def request_json(method, route, **kwargs):
     return response.raise_for_status().json()
 
 
-def evaluate(directory, corpus, claims, docs):
+def evaluate(directory, corpus, claims, docs, policy=review.POLICY):
     key = secrets.token_urlsafe(40)
     app = create_app(directory/'queue.db', {'reviewer': key}, auto_process=False)
+    # Evaluation-only injection into this disposable app. Deployed configuration
+    # rejects experimental context screening after its measured regression.
+    app.state.engine.claim_review_policy = policy
     total, oracle, pipeline = Counter(), Counter(), Counter()
     cases = []
     model = review.load()
@@ -84,7 +87,7 @@ def evaluate(directory, corpus, claims, docs):
             report = api.get(route + '/report').raise_for_status().json()
             replay_markdown(request_json(api.get, route + '/replay.json'))
             screen = report['claim_screen']
-            assert report['claim_screen']['policy'] == os.environ['ARES_CLAIM_REVIEW']
+            assert report['claim_screen']['policy'] == policy
             assert report['assessment'] == 'inconclusive' and screen['claim_id'] == claim_id
             assert screen['status'] in {'completed', 'input_too_long', 'no_candidates'}, screen['status']
             gold = rationales(c, corpus)
@@ -130,14 +133,14 @@ def main():
     parser.add_argument('--policy', choices=[review.POLICY, review.CONTEXT_POLICY], default=review.POLICY)
     parser.add_argument('--output', type=Path, help='Save per-case evidence and model decisions for review.')
     args = parser.parse_args()
-    os.environ.update(ARES_CLAIM_REVIEW=args.policy, ARES_FINDING_SELECTOR=rationale_ranker.POLICY,
+    os.environ.update(ARES_CLAIM_REVIEW=review.POLICY, ARES_FINDING_SELECTOR=rationale_ranker.POLICY,
                       ARES_LEXICAL_ONLY='1')
     corpus, _, train_docs, old, docs = partitions()
     fresh, extra_docs = additional_cases(corpus, train_docs, old)
     results = []
     for name, cases, documents in [('reference',old,docs), ('additional',fresh,extra_docs)]:
         with tempfile.TemporaryDirectory() as folder:
-            result = evaluate(Path(folder), corpus, cases, documents)
+            result = evaluate(Path(folder), corpus, cases, documents, policy=args.policy)
         result = {'cohort':name,'policy':args.policy,'dataset_sha256':DIGEST, **result}
         results.append(result)
         print(json.dumps({k:v for k,v in result.items() if k != 'cases'}, sort_keys=True), flush=True)

@@ -99,7 +99,7 @@ def test_context_has_exact_bounded_offsets_and_does_not_cross_sources(monkeypatc
 
 
 def test_context_policy_reaches_model_and_replay_detects_tampering(tmp_path,monkeypatch):
-    monkeypatch.setenv('ARES_CLAIM_REVIEW',review.CONTEXT_POLICY)
+    monkeypatch.setenv('ARES_CLAIM_REVIEW',review.POLICY)
     monkeypatch.setenv('ARES_LEXICAL_ONLY','1')
     monkeypatch.setattr(review,'load',lambda:object())
     examined=[]
@@ -108,6 +108,7 @@ def test_context_policy_reaches_model_and_replay_detects_tampering(tmp_path,monk
         return 'unresolved'
     monkeypatch.setattr(review,'classify',classify)
     api=client(tmp_path)
+    api.app.state.engine.claim_review_policy = review.CONTEXT_POLICY
     pid=project(api)
     quote='Humidity reduced coating adhesion. The coating also lost stability during testing.'
     source(api,pid,quote)
@@ -143,3 +144,9 @@ def test_context_cannot_bypass_selected_sentence_topic_gate(monkeypatch):
     assert result['attempted'] == 0 and result['limited_overlap'] == 1
     assert result['items'][0]['context']['quote'] == quote
     assert result['items'][0]['signal'] == 'unresolved'
+
+
+def test_deployed_configuration_rejects_regressing_context_policy(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARES_CLAIM_REVIEW', review.CONTEXT_POLICY)
+    with pytest.raises(ValueError, match='Unknown ARES_CLAIM_REVIEW'):
+        client(tmp_path)
