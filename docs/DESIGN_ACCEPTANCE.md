@@ -127,3 +127,7 @@ the answer comparison requires both values in the same excerpt and checks the
 named stage, such as conditioning. Topical excerpts and values from a different
 stage stay available as candidates for review. The requirement applies to this
 supported question form and does not infer unstated values.
+
+### Proposed research draft export
+
+After the worker finishes a draft claim, eligible exact passages from recognized open full-text providers appear as optional wording. The researcher, not the model, selects which passages to use. **Download proposed revised PDF** reflows the original extracted text with only the selected non-overlapping edits and a change record containing original wording, source, license, offsets, digest and run. The original file is never replaced. Stale, restricted or missing evidence does not become a suggestion. Unselected passages are not verified, and the export does not reproduce original figures or layout.

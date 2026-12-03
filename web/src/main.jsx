@@ -181,17 +181,21 @@ export function App() {
     link.href = url; link.download = filename; link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  async function downloadFile(path, filename) {
+  async function downloadFile(path, filename, body) {
     try {
       const response = await fetch('/projects/' + project.id + path, {
-        headers: {Authorization: 'Bearer ' + token},
+        ...(body ? {method: 'POST', body: JSON.stringify(body)} : {}),
+        headers: {Authorization: 'Bearer ' + token, ...(body ? {'Content-Type': 'application/json'} : {})},
       });
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.detail || 'Download failed.');
       }
       saveDownload(await response.blob(), filename);
-    } catch (exc) { setError(exc.message); }
+    } catch (exc) {
+      if (body) throw exc;
+      setError(exc.message);
+    }
   }
   function download() {
     saveDownload(new Blob([report.markdown], {type: 'text/markdown'}), 'ares-report.md');

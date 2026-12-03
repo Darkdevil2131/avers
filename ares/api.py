@@ -17,6 +17,7 @@ from .database import AccessDenied, StorageBudget, StorageUnavailable, Database,
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
 from .draft_review import DRAFT_RATIONALE, draft_excerpts
 from .draft_packet import packet_markdown
+from .draft_revision import revision_candidates, revision_markdown
 from .providers import EuropePMC
 from .pdf_documents import DocumentError, DocumentUnavailable, parse_pdf
 from .pdf_export import FONT_PATH, MAX_REPORT_CHARS, PDF_EXPORT_SLOTS, render_report
@@ -53,6 +54,14 @@ class DraftClaimInput(BaseModel):
 class DraftBatchInput(BaseModel):
     excerpts: list[DraftClaimInput] = Field(min_length=1, max_length=8)
     external: bool = False
+
+class DraftRevisionEdit(BaseModel):
+    claim_id: str = Field(min_length=1, max_length=64)
+    candidate_id: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+class DraftRevisionInput(BaseModel):
+    source_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    changes: list[DraftRevisionEdit] = Field(min_length=1, max_length=8)
 
 class ReviewInput(BaseModel):
     status: Literal["active", "retracted", "excluded"]
@@ -493,7 +502,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             )]
     def pdf_draft_row(db, project_id, source_id):
         row = db.execute("""
-            SELECT s.text, s.digest, d.metadata FROM sources s
+            SELECT s.text, s.digest, d.metadata, x.study_id FROM sources s
             JOIN source_details x ON x.source_id=s.id
             JOIN documents d ON d.source_id=s.id
             WHERE s.project_id=? AND s.id=? AND x.origin='user_pdf'
@@ -599,35 +608,39 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
     def draft_packet(project_id: str, source_id: str, user=Depends(limited)):
         with storage.connect() as db:
             storage.authorize(db, project_id, user)
-            source = pdf_draft_row(db, project_id, source_id)
-            locations = json.loads(source["metadata"])["locations"]
-            rows = db.execute("""
-                SELECT c.id,c.statement,e.start_offset,e.end_offset,
-                  (SELECT rc.run_id FROM run_claims rc JOIN runs r ON r.id=rc.run_id
-                   WHERE rc.project_id=c.project_id AND rc.claim_id=c.id
-                   ORDER BY r.created_at DESC,r.id DESC LIMIT 1) AS run_id
-                FROM claims c JOIN evidence_links e ON e.claim_id=c.id
-                WHERE c.project_id=? AND e.source_id=? AND e.stance='neutral' AND e.rationale=?
-                ORDER BY c.created_at DESC,c.id LIMIT 41
-                """, (project_id, source_id, DRAFT_RATIONALE)).fetchall()
-            items = []
-            for row in rows[:40]:
-                state = require_run(db, project_id, row["run_id"]) if row["run_id"] else None
-                report = storage.report(db, project_id, row["run_id"]) if state and state["status"] == "completed" else None
-                start, end = row["start_offset"], row["end_offset"]
-                page = next((p["page"] for p in locations if p["start"] <= start < end <= p["end"]), None)
-                entry = {"claim_id": row["id"], "statement": row["statement"], "run_id": row["run_id"],
-                         "status": state["status"] if state else "not_started",
-                         "location": {"page":page, "start_offset":start, "end_offset":end}}
-                if report:
-                    entry["report"] = {key: report.get(key, []) for key in
-                                       ("assessment", "summary", "evidence_next_steps", "outdated_sources",
-                                        "review_links_changed")}
-                    entry["report"]["citations"] = [
-                        {key: c[key] for key in ("label", "title", "url", "digest", "start_offset", "end_offset")}
-                        for c in report["citations"]
-                    ]
-                items.append(entry)
+            return load_draft_packet(db, project_id, source_id)
+
+    def load_draft_packet(db, project_id, source_id):
+        source = pdf_draft_row(db, project_id, source_id)
+        locations = json.loads(source["metadata"])["locations"]
+        rows = db.execute("""
+            SELECT c.id,c.statement,e.start_offset,e.end_offset,
+              (SELECT rc.run_id FROM run_claims rc JOIN runs r ON r.id=rc.run_id
+               WHERE rc.project_id=c.project_id AND rc.claim_id=c.id
+               ORDER BY r.created_at DESC,r.id DESC LIMIT 1) AS run_id
+            FROM claims c JOIN evidence_links e ON e.claim_id=c.id
+            WHERE c.project_id=? AND e.source_id=? AND e.stance='neutral' AND e.rationale=?
+            ORDER BY c.created_at DESC,c.id LIMIT 41
+            """, (project_id, source_id, DRAFT_RATIONALE)).fetchall()
+        items = []
+        for row in rows[:40]:
+            state = require_run(db, project_id, row["run_id"]) if row["run_id"] else None
+            report = storage.report(db, project_id, row["run_id"]) if state and state["status"] == "completed" else None
+            start, end = row["start_offset"], row["end_offset"]
+            page = next((p["page"] for p in locations if p["start"] <= start < end <= p["end"]), None)
+            entry = {"claim_id": row["id"], "statement": row["statement"], "run_id": row["run_id"],
+                     "status": state["status"] if state else "not_started",
+                     "location": {"page":page, "start_offset":start, "end_offset":end}}
+            if report:
+                entry["revision_candidates"] = revision_candidates(report, source["digest"], source["study_id"])
+                entry["report"] = {key: report.get(key, []) for key in
+                                   ("assessment", "summary", "evidence_next_steps", "outdated_sources",
+                                    "review_links_changed")}
+                entry["report"]["citations"] = [
+                    {key: c[key] for key in ("label", "title", "url", "digest", "start_offset", "end_offset")}
+                    for c in report["citations"]
+                ]
+            items.append(entry)
         return {"source_id": source_id, "source_digest": source["digest"], "items": items,
                 "truncated": len(rows) > 40}
 
@@ -647,6 +660,46 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             PDF_EXPORT_SLOTS.release()
         return Response(content, media_type="application/pdf",
                         headers={"Content-Disposition": 'attachment; filename="ares-draft-review.pdf"',
+                                 "Cache-Control": "private, no-store"})
+
+    @app.post("/projects/{project_id}/sources/{source_id}/draft-revision.pdf")
+    def download_draft_revision(project_id: str, source_id: str, body: DraftRevisionInput, user=Depends(limited)):
+        with storage.connect() as db:
+            storage.authorize(db, project_id, user, write=True)
+            packet = load_draft_packet(db, project_id, source_id)
+            source = pdf_draft_row(db, project_id, source_id)
+            if body.source_digest != source["digest"]:
+                raise HTTPException(409, "Draft snapshot changed; reload the review.")
+            items = {item["claim_id"]: item for item in packet["items"]}
+            if len({edit.claim_id for edit in body.changes}) != len(body.changes):
+                raise HTTPException(422, "Select only one change per claim.")
+            selected = []
+            for edit in body.changes:
+                item = items.get(edit.claim_id)
+                candidate = next((c for c in item.get("revision_candidates", [])
+                                  if c["id"] == edit.candidate_id), None) if item else None
+                if candidate is None:
+                    raise HTTPException(409, "Evidence is no longer eligible. Refresh or rerun the review.")
+                selected.append({**item, "candidate": candidate})
+            metadata = json.loads(source["metadata"])
+            try:
+                markdown = revision_markdown(source["text"], source["digest"], metadata["locations"],
+                                             metadata["page_count"], selected,
+                                             selected_count=len(items), truncated=packet["truncated"])
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from exc
+        if len(markdown) > MAX_REPORT_CHARS:
+            raise HTTPException(413, "Draft revision exceeds the PDF export limit")
+        if not Path(FONT_PATH).is_file():
+            raise HTTPException(503, "PDF export requires an installed DejaVu Sans font.")
+        if not PDF_EXPORT_SLOTS.acquire(blocking=False):
+            raise HTTPException(503, "PDF export is busy. Try again shortly.")
+        try:
+            content = render_report(markdown)
+        finally:
+            PDF_EXPORT_SLOTS.release()
+        return Response(content, media_type="application/pdf",
+                        headers={"Content-Disposition": 'attachment; filename="ares-proposed-draft.pdf"',
                                  "Cache-Control": "private, no-store"})
 
     @app.post("/projects/{project_id}/claims", status_code=201)
