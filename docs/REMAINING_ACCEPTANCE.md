@@ -1,6 +1,6 @@
-# Release acceptance update, 2 December 2026
+# Release acceptance update, 3 December 2026
 
-Current reviewed base is main at b8bfec928411405af17ff2eac1f959396e2d6b91, after PR #47. The next evidence-ranking increment is in PR #48. Production scientific acceptance remains open.
+Current reviewed base is main at 6955d928aa7601c5aa867b6011f19127840fd176, after merged PR #48. Production scientific acceptance remains open. PR #49 adds per-case evaluation artifacts and audited replay of experimental model context. The bounded-context experiment regressed on the larger cohort and is rejected by deployed configuration. Its code is retained only for reproducible evaluation; see [the measured comparison](claim-context-comparison.json).
 
 | PDF requirement | Verified progress | Remaining acceptance |
 | --- | --- | --- |

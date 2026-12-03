@@ -11,6 +11,7 @@ from .rationale_ranker import POLICY as LINEAR_POLICY, words
 from .study_ranker import SELECTORS
 
 POLICY = 'deberta-nli-v1'
+CONTEXT_POLICY = 'deberta-context-v2'
 MODEL = 'cross-encoder/nli-deberta-v3-small'
 REVISION = '80dd65bdcda723aee9ed855dc1c3082d8b3e6842'
 ONNX = 'onnx/model_quint8_avx2.onnx'
@@ -87,8 +88,29 @@ def topical_overlap(premise, claim):
     return len(shared) >= 2 and 2 * len(shared) >= len(terms)
 
 
-def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_POLICY):
-    result = {'policy': POLICY, 'revision': REVISION, 'model_sha256': MODEL_SHA, 'items': [],
+def evidence_context(citation, finding):
+    """Use surrounding complete sentences from the same audited passage, up to 1,600 characters."""
+    from .text_spans import sentence_spans
+    text = citation['quote']
+    offset = citation['start_offset']
+    left, right = finding['start_offset'] - offset, finding['end_offset'] - offset
+    if not 0 <= left < right <= len(text) or text[left:right] != finding['statement']:
+        raise ValueError('Screening finding differs from its cited span')
+    spans = list(sentence_spans(text))
+    selected = next((i for i, bounds in enumerate(spans) if bounds == (left, right)), None)
+    if selected is not None:
+        start, end = max(0, selected - 1), min(len(spans), selected + 2)
+        context_left, context_right = spans[start][0], spans[end - 1][1]
+        if context_right - context_left <= 1600:
+            left, right = context_left, context_right
+    return {'quote': text[left:right], 'start_offset': offset + left, 'end_offset': offset + right}
+
+
+def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_POLICY, policy=POLICY):
+    if policy not in {POLICY, CONTEXT_POLICY}:
+        raise ValueError('Unknown claim screening policy')
+    by_label = {c['label']: c for c in citations}
+    result = {'policy': policy, 'revision': REVISION, 'model_sha256': MODEL_SHA, 'items': [],
               'selector': selector_policy, 'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
     # Stance models can rate unrelated observations as opposites. Preserve the
     # published evidence selector's ordering; stance cannot promote a passage.
@@ -104,6 +126,12 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
         item = {key: finding[key] for key in ('source_id', 'citation', 'statement', 'start_offset', 'end_offset')}
         item['signal'] = 'unresolved'
         items.append(item)
+        premise = finding['statement']
+        if policy == CONTEXT_POLICY:
+            item['context'] = evidence_context(by_label[finding['citation']], finding)
+            premise = item['context']['quote']
+        # Neighbouring sentences may explain a selected sentence, but must not
+        # make a weakly related selection eligible for directional screening.
         if not topical_overlap(finding['statement'], claim):
             item['reason'] = 'limited_topic_overlap'
             result['limited_overlap'] += 1
@@ -115,7 +143,7 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
                 return dict(result, status='model_unavailable')
         result['attempted'] += 1
         try:
-            signal = classify(model, finding['statement'], claim)
+            signal = classify(model, premise, claim)
         except Exception:
             return dict(result, status='inference_failed')
         if signal is None:

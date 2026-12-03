@@ -16,6 +16,10 @@ export default function ReviewedClaim({claim, screen}) {
         <h4>{item.signal.replaceAll('_', ' ')} · [{item.citation}]</h4>
         <blockquote>{item.statement}</blockquote>
         <p>Source characters {item.start_offset}–{item.end_offset}</p>
+        {item.context && <details><summary>Source context</summary>
+          <blockquote>{item.context.quote}</blockquote>
+          <p>Characters {item.context.start_offset}–{item.context.end_offset}</p>
+        </details>}
       </article>)}
       <details><summary>Screening model</summary><p>{screen.policy}</p><code>{screen.revision}</code></details>
     </section>}

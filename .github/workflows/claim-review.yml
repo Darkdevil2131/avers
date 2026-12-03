@@ -33,4 +33,13 @@ jobs:
       - name: Measure claim-linked reports and independent gold-rationale routing
         env:
           HF_HUB_OFFLINE: '1'
-        run: python scripts/evaluate_claim_review.py
+        run: |
+          python scripts/evaluate_claim_review.py --policy deberta-nli-v1 --output claim-review-v1.json
+          python scripts/evaluate_claim_review.py --policy deberta-context-v2 --output claim-review-v2.json
+      - name: Preserve per-case scientific results
+        uses: actions/upload-artifact@v4
+        with:
+          name: claim-review-comparison
+          path: claim-review-v*.json
+          if-no-files-found: error
+          retention-days: 7

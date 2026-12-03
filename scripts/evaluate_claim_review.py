@@ -1,5 +1,6 @@
 """Compare deployed claim-linked retrieval and screening with public SciFact labels."""
 from collections import Counter
+import argparse
 import hashlib
 import json
 import os
@@ -64,10 +65,14 @@ def request_json(method, route, **kwargs):
     return response.raise_for_status().json()
 
 
-def evaluate(directory, corpus, claims, docs):
+def evaluate(directory, corpus, claims, docs, policy=review.POLICY):
     key = secrets.token_urlsafe(40)
     app = create_app(directory/'queue.db', {'reviewer': key}, auto_process=False)
+    # Evaluation-only injection into this disposable app. Deployed configuration
+    # rejects experimental context screening after its measured regression.
+    app.state.engine.claim_review_policy = policy
     total, oracle, pipeline = Counter(), Counter(), Counter()
+    cases = []
     model = review.load()
     with TestClient(app, headers={'Authorization': 'Bearer ' + key}) as api:
         project = api.post('/projects', json={'name':'Claim screening evaluation'}).raise_for_status().json()['id']
@@ -82,9 +87,13 @@ def evaluate(directory, corpus, claims, docs):
             report = api.get(route + '/report').raise_for_status().json()
             replay_markdown(request_json(api.get, route + '/replay.json'))
             screen = report['claim_screen']
+            assert report['claim_screen']['policy'] == policy
             assert report['assessment'] == 'inconclusive' and screen['claim_id'] == claim_id
             assert screen['status'] in {'completed', 'input_too_long', 'no_candidates'}, screen['status']
             gold = rationales(c, corpus)
+            case = {'claim_id': c['id'], 'claim': c['claim'], 'gold_evidence': c['evidence'],
+                    'screen': screen, 'findings': report['findings'], 'stance_pairs': []}
+            cases.append(case)
             total['reports'] += 1
             total['annotated'] += bool(gold)
             total['gold_paper_retrieved'] += bool(set(gold).intersection(x['source_id'] for x in report['citations']))
@@ -110,20 +119,35 @@ def evaluate(directory, corpus, claims, docs):
                 oracle[expected, evaluated or 'unresolved'] += 1
                 found = next((f['signal'] for f in screen['items'] if f['source_id']==doc and matches(f,gold)), 'unresolved')
                 pipeline[expected,found] += 1
+                case['stance_pairs'].append({'study': doc, 'expected': expected,
+                                             'gold_rationale_prediction': evaluated or 'unresolved',
+                                             'retrieved_prediction': found})
     assert total['screen_first'] == total['linear_first'] and total['screen_any'] == total['linear_any']
     return {'totals': dict(total), 'gold_rationale_stance': metrics(oracle), 'retrieved_stance':metrics(pipeline),
-            'claim_ids': [c['id'] for c in claims], 'corpus_sha256':hashlib.sha256('\n'.join(docs).encode()).hexdigest()}
+            'claim_ids': [c['id'] for c in claims], 'corpus_sha256':hashlib.sha256('\n'.join(docs).encode()).hexdigest(),
+            'cases': cases}
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--policy', choices=[review.POLICY, review.CONTEXT_POLICY], default=review.POLICY)
+    parser.add_argument('--output', type=Path, help='Save per-case evidence and model decisions for review.')
+    args = parser.parse_args()
     os.environ.update(ARES_CLAIM_REVIEW=review.POLICY, ARES_FINDING_SELECTOR=rationale_ranker.POLICY,
                       ARES_LEXICAL_ONLY='1')
     corpus, _, train_docs, old, docs = partitions()
     fresh, extra_docs = additional_cases(corpus, train_docs, old)
+    results = []
     for name, cases, documents in [('reference',old,docs), ('additional',fresh,extra_docs)]:
         with tempfile.TemporaryDirectory() as folder:
-            result = evaluate(Path(folder), corpus, cases, documents)
-        print(json.dumps({'cohort':name,'dataset_sha256':DIGEST, **result}, sort_keys=True), flush=True)
+            result = evaluate(Path(folder), corpus, cases, documents, policy=args.policy)
+        result = {'cohort':name,'policy':args.policy,'dataset_sha256':DIGEST, **result}
+        results.append(result)
+        print(json.dumps({k:v for k,v in result.items() if k != 'cases'}, sort_keys=True), flush=True)
+    if args.output:
+        args.output.write_text(json.dumps({'format':'ares-claim-evaluation-v1',
+            'commit':os.environ.get('GITHUB_SHA'), 'model_revision':review.REVISION,
+            'model_sha256':review.MODEL_SHA, 'cohorts':results}, indent=2) + '\n')
 
 
 if __name__ == '__main__':

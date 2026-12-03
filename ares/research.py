@@ -295,7 +295,8 @@ class ResearchEngine:
             screening = None
             if selected_claim is not None:
                 screening = claim_review.screen(citations, selected_claim["statement"], stopped,
-                                                selector_policy=self.finding_policy if self.selector else rationale_ranker.POLICY)
+                                                selector_policy=self.finding_policy if self.selector else rationale_ranker.POLICY,
+                                                policy=self.claim_review_policy)
                 screening["claim_id"] = selected_claim["id"]
                 event("claim_screened", {"policy": screening["policy"], "status": screening["status"],
                                          "pairs_attempted": screening["attempted"]})

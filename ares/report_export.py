@@ -25,6 +25,10 @@ def export_markdown(saved, payload, changed, review_links_changed=False):
         for item in screen['items']:
             lines += [f"- [{item['citation']}] {item['signal'].replace('_', ' ')} · characters "
                       f"{item['start_offset']}–{item['end_offset']}: {item['statement']}"]
+            if item.get('context'):
+                context = item['context']
+                lines += [f"  Model context, characters {context['start_offset']}–{context['end_offset']}",
+                          context['quote']]
     reviewed = payload.get('reviewed_claim')
     if reviewed:
         lines += ['## Reviewed claim assessment', '', reviewed['statement'],

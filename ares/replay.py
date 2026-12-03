@@ -64,6 +64,14 @@ def replay_markdown(bundle):
                     or not citation['start_offset'] <= item['start_offset'] < item['end_offset'] <= citation['end_offset']
                     or sources[item['source_id']]['text'][item['start_offset']:item['end_offset']] != item['statement']):
                 raise ValueError('Archived claim screening has an invalid evidence span.')
+            context = item.get('context')
+            if context is not None:
+                if (not citation['start_offset'] <= context['start_offset'] <= item['start_offset']
+                        or not item['end_offset'] <= context['end_offset'] <= citation['end_offset']
+                        or sources[item['source_id']]['text'][context['start_offset']:context['end_offset']] != context['quote']):
+                    raise ValueError('Archived claim screening has invalid source context.')
+            elif screen['policy'] == 'deberta-context-v2':
+                raise ValueError('Archived context screening is missing its source context.')
     proposals = [*report.get('hypotheses', []), *(item['candidate'] for item in
                  (report.get('critique') or {}).get('rejected_proposals', []))]
     for proposal in proposals:
