@@ -85,3 +85,31 @@ def test_draft_coverage_counts_unique_spans_and_marks_unreadable_and_capped_page
         {"page": 2, "extraction": None, "offered": 0, "selected": 0, "completed": 0,
          "current": 0, "offer_capped": False, "selected_outside_offered": 0, "completed_outside_offered": 0},
     ]
+
+
+def test_quantitative_suggestions_are_opt_in_and_keep_original_spans(tmp_path):
+    api = client(tmp_path, auto=False)
+    pid = project(api)
+    computed = "The runtime is reduced by a factor of 4 under the same benchmark conditions."
+    forecast = "The runtime could be reduced by a factor of 4 once the new model is available."
+    stream = BytesIO()
+    pdf = canvas.Canvas(stream)
+    pdf.drawString(40, 740, computed)
+    pdf.drawString(40, 710, forecast)
+    pdf.save()
+    source = api.post(f"/projects/{pid}/sources/pdf", params={"license_status": "Software fixture"},
+                      content=stream.getvalue(), headers={"Content-Type": "application/pdf"}).raise_for_status().json()
+    path = f"/projects/{pid}/sources/{source['id']}/draft-excerpts"
+    baseline = api.get(path).raise_for_status().json()
+    opt_in = api.get(path, params={"quantitative": True}).raise_for_status().json()
+    assert baseline["source_digest"] == opt_in["source_digest"]
+    original = {c["quote"]: c for c in baseline["candidates"]}
+    revised = {c["quote"]: c for c in opt_in["candidates"]}
+    assert original.keys() == revised.keys() == {computed, forecast}
+    assert not original[computed]["suggested_claim"]
+    assert revised[computed]["suggested_claim"]
+    assert revised[computed]["suggestion_reason"] == "quantitative_comparison"
+    assert not revised[forecast]["suggested_claim"]
+    for text in original:
+        for key in ("page", "start_offset", "end_offset"):
+            assert revised[text][key] == original[text][key]
