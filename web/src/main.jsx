@@ -4,6 +4,7 @@ import ReviewedClaim from './ReviewedClaim';
 import { createRoot } from 'react-dom/client';
 import Scene from './Scene';
 import {researchActivity} from './researchActivity';
+import DraftReview from "./DraftReview.jsx";
 import Evidence from './Evidence';
 import Memory from './Memory';
 import ProposalReview, {ExperimentPlan, PriorArt} from './ProposalReview';
@@ -166,10 +167,10 @@ export function App() {
     const query = new URLSearchParams({title: data.get('title'), license_status: data.get('license_status'), study_id: data.get('study_id')});
     setBusy(true); setError('');
     try {
-      await api('/projects/' + project.id + '/sources/pdf?' + query, {
+      const draft = await api('/projects/' + project.id + '/sources/pdf?' + query, {
         method: 'POST', body: data.get('file'), headers: {'Content-Type': 'application/pdf'},
       });
-      setModal(null);
+      setModal({type:'draft',source:{...draft,title:query.get('title')||'Uploaded research PDF'}});
       await refresh(project.id);
     } catch (exc) { setError(exc.message); } finally { setBusy(false); }
   }
@@ -358,7 +359,7 @@ export function App() {
           </div>
         </> : tab === 'memory' && project ? <Memory key={project.id} api={api} project={project}/> : tab === 'evidence' && project ? <Evidence key={project.id} api={api} project={project} sources={sources} onResearchClaim={claim=>{setSelectedClaim(claim);setQuestion(claim.statement);setTab('research')}}/> : <section className="source-list">
           {!sources.length && <div className="empty-report"><h3>No sources yet</h3><p>Add text you have permission to use, with its source URL and license information.</p></div>}
-          {sources.map(source => <article key={source.id}><div><span className="source-icon">▤</span></div><div className="source-content"><h3>{source.title}</h3><a href={safeLink(source.url)} target="_blank" rel="noreferrer">{source.url}</a><p>{source.text.slice(0, 220)}{source.text.length > 220 ? '…' : ''}</p><span className={'source-status ' + source.status}>{source.status}</span><span className="source-kind">{source.origin.replaceAll('_', ' ')}</span>{source.origin === 'user_pdf' && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/original.pdf', 'ares-source.pdf')}>Download original PDF</button>}{['user_pdf', 'europepmc_fulltext', 'ncbi_bioc_fulltext', 'ncbi_oai_fulltext', 'crossref_abstract'].includes(source.origin) && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/document', 'ares-source-document.json')}>Download structured source</button>}</div><button className="quiet" disabled={project?.role === 'viewer'} onClick={() => setModal({ type: 'review', source })}>Review</button></article>)}
+          {sources.map(source => <article key={source.id}><div><span className="source-icon">▤</span></div><div className="source-content"><h3>{source.title}</h3><a href={safeLink(source.url)} target="_blank" rel="noreferrer">{source.url}</a><p>{source.text.slice(0, 220)}{source.text.length > 220 ? '…' : ''}</p><span className={'source-status ' + source.status}>{source.status}</span><span className="source-kind">{source.origin.replaceAll('_', ' ')}</span>{source.origin === 'user_pdf' && source.status === 'active' && <button className="quiet" onClick={() => setModal({ type:'draft', source })}>Review draft claims</button>}{source.origin === 'user_pdf' && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/original.pdf', 'ares-source.pdf')}>Download original PDF</button>}{['user_pdf', 'europepmc_fulltext', 'ncbi_bioc_fulltext', 'ncbi_oai_fulltext', 'crossref_abstract'].includes(source.origin) && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/document', 'ares-source-document.json')}>Download structured source</button>}</div><button className="quiet" disabled={project?.role === 'viewer'} onClick={() => setModal({ type: 'review', source })}>Review</button></article>)}
         </section>}
         <footer>ARES <span>Evidence stays traceable. Conclusions stay open to review.</span></footer>
         <BuildInfo backend={user?.build_revision}/>
@@ -371,6 +372,8 @@ export function App() {
       {modal.type === 'pdf' && <form onSubmit={uploadPdf}><h2>Upload research PDF</h2><p>Up to 2 MB and 40 pages. English OCR runs on up to eight pages without a text layer.</p><label>PDF file<input name="file" type="file" accept=".pdf,application/pdf" required/></label><label>Title<input name="title" maxLength={500}/></label><label>Study identifier<input name="study_id" maxLength={500} placeholder="DOI or study ID, if known"/></label><label>License or permission<input name="license_status" required maxLength={200}/></label><button className="primary" disabled={busy}>Upload PDF</button></form>}
       {modal.type === 'source' && <form onSubmit={addSource}><h2>Add a source</h2><button type="button" className="secondary" onClick={() => setModal({type:'pdf'})}>Upload a PDF</button><p>Paste text you have permission to store. The original text is preserved for exact citations.</p><label>Title<input name="title" maxLength={500} placeholder="Study title"/></label><label>Source URL or reference<input name="url" required maxLength={2000} placeholder="https://…"/></label><label>License or permission<input name="license_status" required maxLength={200} placeholder="CC BY 4.0, or your permission to use this text"/></label><label>Study identifier<input name="study_id" maxLength={500} placeholder="DOI or trial ID, if known"/></label><label>Source text<textarea name="text" required maxLength={100000} rows={7}/></label><button className="primary" disabled={busy}>Save source</button></form>}
       {modal.type === 'review' && <form onSubmit={review}><h2>Review source</h2><p>{modal.source.title}</p><label>Status<select name="status" defaultValue={modal.source.status}><option>active</option><option>retracted</option><option>excluded</option></select></label><label>Reason and supporting reference<textarea name="reason" required minLength={8} maxLength={2000} rows={4}/></label><button className="primary" disabled={busy}>Record review</button></form>}
+      {modal.type === 'draft' && <DraftReview key={project.id+modal.source.id} api={api} project={project} source={modal.source}
+        onClaim={claim=>{setSelectedClaim(claim);setQuestion(claim.statement);setTab('research');setModal(null)}}/>}
       {modal.type === 'tool' && <Calculations key={project.id} api={api} project={project}/>}
     </div></div>}
   </div>;
