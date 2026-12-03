@@ -58,3 +58,45 @@ The gate requires **at least 85% first correct match, 90% any correct match,
 and 0.85 contradiction macro-F1 in each launch domain**. A pooled score cannot
 substitute for a missed domain. No expert sign-off or unverified run means
 the gate stays open.
+
+## Run the offline scorer
+
+The curator records the SHA-256 of the exact `freeze.json` bytes
+independently before the worker runs. The freeze file records
+`frozen_at`, `top_k`, `inputs_sha256` and `gold_sha256`. The run
+repeats that digest as `freeze_sha256`, with `run_id`, `started_at`,
+`cutoff_at`, and `outputs_sha256`. Use ISO 8601 timestamps with an
+explicit UTC offset. All three JSONL manifests are sorted by string
+`case_id`; include `domain` and `run_mode` in inputs. The run custodian
+locks the output digest before gold is opened and keeps the original
+separate from the scorer. Paths and digests do not authenticate custody.
+
+Each gold row supplies `stance` and `spans`. Worker output rows supply
+`status` (completed, failed, timeout or cancelled); for completed rows
+give `completed_at`, `stance` and ordered `findings`. An explicit
+abstention without findings requires a nonempty `evidence_gap`; an
+empty or missing result, or one arriving after the cutoff, is a failure.
+
+Spans and findings use `canonical_study_id`, `source_url`,
+`source_archive_sha256`, `extracted_text_sha256`, `extractor_revision`,
+`start_offset` and `end_offset`. A finding also needs its verbatim
+`quote`. Provide the exact extracted UTF-8 text, without any additional
+newline, as `<extracted_text_sha256>.txt` in the local snapshot directory.
+Use only snapshots the offline reviewers are authorized to access
+locally; this command does not fetch, copy or publish source text.
+
+```sh
+python scripts/score_release_evaluation.py /path/to/locked-run \
+  --snapshots /path/to/authorized-text-snapshots \
+  --freeze-sha256 "$CURATOR_RECORDED_FREEZE_SHA256" \
+  --output /path/to/new-score.json
+```
+
+The scorer records per-case first/any hits and failures, per-domain and
+per-mode counts, Wilson intervals for evidence recall, and direction
+confusion and macro-F1. It does not validate qualifications, curator
+custody, annotation independence, dataset size, or the archive provenance
+underlying extracted text. Numeric thresholds alone do not grant release
+acceptance. Publish expert sign-off and the separately specified uncertainty
+analysis only after actual independent evaluation; do not expose locked
+gold or use it to tune the system.
