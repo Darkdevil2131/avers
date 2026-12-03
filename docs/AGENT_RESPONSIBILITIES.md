@@ -30,3 +30,16 @@ All four [launch gates](REMAINING_ACCEPTANCE.md) remain open. The known-paper
 source discovery or scientific accuracy. Keep future frozen expert-reviewed acceptance
 sets separate from tuning. Do not substitute disposable CI for intended-host
 inference, restore, rollback or isolation tests.
+
+
+## PET development trace
+
+Intake authenticated upload and staged the selected claims. The source broker ran
+bounded, opt-in discovery with the approved question only. Candidate extraction
+and materials checks used existing local indexed retrieval and evidence selection;
+the separate Critic and reviewer assessment preserved abstention. No optional
+hypothesis inference ran for the evidence-only jobs. Report/Audit saved the
+immutable evidence results and exposed the explicitly approved revision in the
+known-corpus workflow. Pending memory used existing staging without demonstrating
+a learning gain. The [PET case](PET_DRAFT_CASE.md) adds no validated Technology
+specialist, independent Critic evaluation, inference capacity or learning result.

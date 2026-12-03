@@ -15,6 +15,12 @@ as four distinct release gates:
 4. Run sustained genuine local inference, tenant isolation, backup/restore and
    rollback on the intended ₹0 host, not just disposable CI.
 
+The [PET concrete development case](PET_DRAFT_CASE.md) improved opt-in claim recall from
+1/3 to 2/3. The autonomous runs still missed both exact positive evidence targets.
+The known-corpus browser diagnostic validated explicit approval and revised export
+for one measured claim. No independent corroboration, frozen scientific sign-off,
+or intended-host evidence was added. All four gates remain open.
+
 ## Four-gate checkpoint
 
 - **Evidence selection:** on the strict 50-case public development replay,

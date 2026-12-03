@@ -298,3 +298,31 @@ def test_wasp_draft_search_requires_consent_and_does_not_send_private_context(tm
             assert provider.queries[1].startswith('("WASP-39b" OR "WASP-39 b") AND ("CO2" OR "carbon dioxide")')
             assert all("PRIVATE_CONTEXT" not in q and DRAFT not in q for q in provider.queries)
             assert saved["collection"]["queries"][1]["strategy"] == "counterevidence"
+
+
+def test_opt_in_measurement_uses_exact_authenticated_batch_route(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARES_LEXICAL_ONLY', '1')
+    api = client(tmp_path, auto=False)
+    root = '/projects/' + project(api)
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer)
+    quote = 'Test group A: 2.5 MPa.'
+    pdf.drawString(35, 740, quote)
+    pdf.save()
+    raw = buffer.getvalue()
+    saved = api.post(root + '/sources/pdf', params={'license_status': 'Synthetic software fixture'},
+                     content=raw, headers={'Content-Type': 'application/pdf'}).raise_for_status().json()
+    path = root + '/sources/' + saved['id']
+    assert api.get(path + '/draft-excerpts').raise_for_status().json()['candidates'] == []
+    preview = api.get(path + '/draft-excerpts?quantitative=true').raise_for_status().json()
+    [candidate] = preview['candidates']
+    excerpt = {key: candidate[key] for key in ('page', 'start_offset', 'end_offset')}
+    excerpt.update(source_digest=preview['source_digest'], statement='What strength was measured for software group A?')
+    outsider = TestClient(api.app, headers={'Authorization': 'Bearer ' + KEYS['bob']})
+    assert outsider.post(path + '/draft-batch', json={'excerpts': [excerpt]}).status_code == 404
+    truncated = {**excerpt, 'end_offset': excerpt['end_offset'] - 1}
+    assert api.post(path + '/draft-batch', json={'excerpts': [truncated]}).status_code == 422
+    api.post(path + '/draft-batch', json={'excerpts': [excerpt]}).raise_for_status()
+    [item] = api.get(path + '/draft-packet').raise_for_status().json()['items']
+    assert item['draft_quote'] == quote and item['statement'] == excerpt['statement']
+    assert api.get(path + '/original.pdf').raise_for_status().content == raw
