@@ -45,3 +45,12 @@ original draft unchanged. Archive SHA-256 values for the retrieved XML
 No dataset was downloaded or classified as independent. The two papers were
 preloaded, not discovered by ARES. This is a software replay on genuine
 material, not an accuracy benchmark or production validation.
+
+## Approved wording is not scientific approval
+
+The same replay explicitly selects one licensed quotation in the proposed
+revised PDF. The inline revision marker keeps the saved assessment visible;
+the change record retains the claim-level next action and shared pointer
+warning, with both article URLs. Selection changes the wording, not the
+evidence assessment. The original PDF stays byte-identical. Stale reports
+remain ineligible for new revisions.
