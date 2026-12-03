@@ -102,3 +102,33 @@ ARES_ORCHESTRATION=langgraph ARES_LEXICAL_ONLY=1 PYTHONPATH=. \
   python scripts/evaluate_research_reports.py --split train \
   --exclude-previous-cohorts --output /tmp/ares-span-audit.json
 ```
+
+
+## Paired selector comparison on identical worker passages
+
+Use `--compare-existing-selectors` to score the existing offline policies
+against the same saved passages and annotate per-case gains and regressions.
+The worker does not see the labels. An offline prototype keeps the default
+first finding and reserves a remaining slot for the linear selector's top
+distinct span. It does not change the serving default or report semantics.
+
+| Policy | First / 50 | Any / 50 | First gains/losses | Any gains/losses |
+| --- | ---: | ---: | ---: | ---: |
+| Current study-v2 | 26 | 31 | — | — |
+| Linear | 27 | 32 | 3/2 | 3/2 |
+| Expanded v3 | 23 | 28 | 1/4 | 1/4 |
+| QASPER question policy | 17 | 22 | 2/11 | 2/11 |
+| Study-v2 plus linear slot (shadow) | 26 | 32 | 0/0 | 2/1 |
+
+The 50 annotated SciFact claims and eight unannotated controls are reused
+public development cases. The separate dev-split attempt had **zero eligible
+annotated cases** after historical study exclusions, so it supplies no
+second validation score. The one-case net gains do not justify changing the
+default. The evaluation is lexical, uses a restricted corpus, and does not
+establish accuracy or independent confirmation.
+
+```sh
+ARES_ORCHESTRATION=langgraph ARES_LEXICAL_ONLY=1 PYTHONPATH=. \
+  python scripts/evaluate_research_reports.py --split train \
+  --exclude-previous-cohorts --compare-existing-selectors --output /tmp/ares-paired.json
+```

@@ -64,3 +64,26 @@ def diagnose_evidence(claim, corpus, report):
     else:
         stage = "source_miss"
     return {"stage": stage, "complete_rationale_matches": selected_matches}
+
+
+def paired_selector_counts(current, candidate):
+    """Count gains and regressions on the same annotated case."""
+    results = {}
+    for metric, matches in [('first', lambda row: bool(row and row[0])), ('any', any)]:
+        before, after = matches(current), matches(candidate)
+        results[metric + '_matches'] = after
+        results[metric + '_gains'] = after and not before
+        results[metric + '_regressions'] = before and not after
+    return results
+
+
+def reserve_shadow_slot(primary, alternate):
+    """Hold rank 1 and offer the alternate's first finding within a three-item cap."""
+    ordered = [*primary[:1], *alternate[:1], *primary[1:]]
+    deduped, seen = [], set()
+    for finding in ordered:
+        key = finding["source_id"], finding["start_offset"], finding["end_offset"]
+        if key not in seen:
+            deduped.append(finding)
+            seen.add(key)
+    return deduped[:3]

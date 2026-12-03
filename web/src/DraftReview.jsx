@@ -181,6 +181,26 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
         {item.report&&<><p>Assessment: {item.report.assessment}</p><p>{item.report.summary}</p>
           {(item.report.outdated_sources?.length > 0 || item.report.review_links_changed) ?
             <p>Evidence or review records changed. Rerun this claim before relying on the assessment.</p> : null}
+          {item.report.reviewed_evidence && <details>
+            <summary>Reviewed evidence relationships</summary>
+            <p>{item.report.reviewed_evidence.scope}</p>
+            {item.report.reviewed_evidence.snapshot_truncated &&
+              <p>The saved evidence snapshot was capped; counts reflect only its included links.</p>}
+            {[['supports','Supporting evidence'], ['contradicts','Opposing evidence']].map(([stance,label]) => {
+              const group = item.report.reviewed_evidence.groups[stance];
+              return <section key={stance} aria-label={label}>
+                <strong>{label}: {group.count} reviewed links (showing {group.items.length})</strong>
+                {group.items.length > 0 && <ul>{group.items.map((row, index) => {
+                  const url = citationUrl(row.url);
+                  return <li key={index}>
+                    {url ? <a href={url} target="_blank" rel="noreferrer">{row.title}</a> : row.title}
+                    {' · Extracted characters '+row.start_offset+'–'+row.end_offset}
+                    <p>Source text SHA-256: {row.digest}</p>
+                  </li>;
+                })}</ul>}
+              </section>;
+            })}
+          </details>}
           {item.report.citations?.length > 0 && <ul aria-label="Citations">
             {item.report.citations.map(c => {
               const url = citationUrl(c.url);

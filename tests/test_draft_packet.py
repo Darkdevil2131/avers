@@ -113,3 +113,68 @@ def test_quantitative_suggestions_are_opt_in_and_keep_original_spans(tmp_path):
     for text in original:
         for key in ("page", "start_offset", "end_offset"):
             assert revised[text][key] == original[text][key]
+
+
+def test_saved_review_directions_in_combined_packet_and_pdf(tmp_path, monkeypatch):
+    """Software-only integration fixture; not a scientific acceptance case."""
+    from ares.evidence import Fingerprint
+
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
+    monkeypatch.setenv("ARES_ORCHESTRATION", "langgraph")
+    api = client(tmp_path, auto=False)
+    root = f"/projects/{project(api)}"
+    saved_draft = api.post(root + "/sources/pdf", params={"license_status": "Software fixture"},
+                           content=fixture_pdf(), headers={"Content-Type": "application/pdf"}).raise_for_status().json()
+    path = root + "/sources/" + saved_draft["id"]
+    preview = api.get(path + "/draft-excerpts").raise_for_status().json()
+    excerpt = preview["candidates"][0]
+    fingerprint = dict.fromkeys(Fingerprint.model_fields, "matched software test context")
+    selection = {key: excerpt[key] for key in ("page", "start_offset", "end_offset")}
+    selection.update(source_digest=preview["source_digest"], fingerprint=fingerprint)
+    [queued] = api.post(path + "/draft-batch", json={"excerpts": [selection]}).raise_for_status().json()["runs"]
+    assert api.app.state.engine.run_once()
+    claim_id = queued["claim_id"]
+    source_rows = {}
+    for i, stance in enumerate(("supports", "supports", "supports", "supports", "contradicts", "neutral")):
+        quote = f"Private software fixture quotation for link number {i}."
+        title = ("Opposing" if stance == "contradicts" else stance.capitalize()) + f" fixture {i}"
+        url = f"https://example.org/reviewer-source-{i}"
+        saved = api.post(root + "/sources", json={
+            "url": url, "title": title, "text": quote, "license_status": "Private fixture",
+        }).raise_for_status().json()
+        source_rows[title] = (url, quote, saved)
+        api.post(root + f"/claims/{claim_id}/evidence", json={
+            "source_id": saved["id"], "start_offset": 0, "end_offset": len(quote),
+            "stance": stance, "fingerprint": fingerprint, "rationale": "Private reviewer rationale.",
+        }).raise_for_status()
+
+    def saved_report():
+        [item] = api.get(path + "/draft-packet").raise_for_status().json()["items"]
+        return item["report"]
+
+    stale = saved_report()
+    assert stale["review_links_changed"] and "reviewed_evidence" not in stale
+    statement = excerpt["quote"]
+    api.post(root + "/runs", json={"question": statement, "mode": "evidence_only",
+                                  "claim_id": claim_id}).raise_for_status()
+    assert api.app.state.engine.run_once()
+    fresh = saved_report()
+    assert fresh["assessment"] == "mixed"
+    locators = fresh["reviewed_evidence"]
+    assert "do not establish independent confirmation" in locators["scope"]
+    assert not locators["snapshot_truncated"]
+    groups = locators["groups"]
+    assert set(groups) == {"supports", "contradicts"}
+    assert groups["supports"]["count"] == 4 and len(groups["supports"]["items"]) == 3
+    assert groups["contradicts"]["count"] == 1 and len(groups["contradicts"]["items"]) == 1
+    for group in groups.values():
+        for row in group["items"]:
+            url, quote, saved = source_rows[row["title"]]
+            assert row == {"title": row["title"], "url": url, "start_offset": 0,
+                           "end_offset": len(quote), "digest": saved["digest"]}
+    pdf = api.get(path + "/draft-packet.pdf").raise_for_status().content
+    exported = " ".join(subprocess.check_output(["pdftotext", "-", "-"], input=pdf).decode().split())
+    assert "Supporting evidence: 4 reviewed links (showing 3)" in exported
+    assert "Opposing evidence: 1 reviewed links (showing 1)" in exported
+    assert "Private reviewer rationale" not in exported and "Private software fixture quotation" not in exported
+    assert api.get(path + "/draft-packet", headers={"Authorization": "Bearer " + KEYS["bob"]}).status_code == 404
