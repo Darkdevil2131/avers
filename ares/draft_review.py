@@ -4,6 +4,8 @@ import re
 from .study_identifiers import study_identifier
 from .text_spans import sentence_spans
 
+_WASP_TARGET = re.compile(r"\bwasp ([0-9]{1,6}) ?([b-z])\b")
+
 DRAFT_RATIONALE = "Author draft excerpt; records the claim under review, not independent evidence."
 MAX_EXCERPTS = 100
 MAX_EXCERPT_LENGTH = 600
@@ -62,7 +64,7 @@ def recover_excerpt(text, locations, page, start, end):
 
 
 def screen_draft_citation(citation, fingerprint):
-    """Audit literal context in the passage; only the explicit subject is a gate."""
+    """Audit context in the passage; only the explicit subject is a gate."""
     def normalized(value):
         return " " + " ".join(re.findall(r"[^\W_]+", value.casefold())) + " "
 
@@ -70,6 +72,17 @@ def screen_draft_citation(citation, fingerprint):
     fields = ("subject", "measurement", "study_design", "conditions")
     context = {field: "present" if normalized(fingerprint[field]) in text else "unconfirmed"
                for field in fields if fingerprint.get(field, "").strip()}
+    # Publishers format this catalogue suffix either attached or separated.
+    # Compare the complete number and letter in one field, never fuzzy-match
+    # a host-star mention, a sibling planet or words across title and passage.
+    subject = _WASP_TARGET.fullmatch(normalized(fingerprint.get("subject", "")).strip())
+    if subject:
+        target = subject.groups()
+        context["subject"] = "present" if any(
+            found.groups() == target
+            for field in ("title", "quote")
+            for found in _WASP_TARGET.finditer(normalized(citation[field]))
+        ) else "unconfirmed"
     return context
 
 
