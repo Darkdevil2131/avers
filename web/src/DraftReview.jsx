@@ -199,6 +199,14 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
                   .map(([field,state])=>field.replaceAll('_',' ')+' '+state).join(' · ')}</p>}</li>;
             })}
           </ul>}
+          {item.report.shared_observation_pointers?.length > 0 && <ul aria-label="Shared publisher data pointers">
+            {item.report.shared_observation_pointers.map(shared => <li key={shared.programme+':'+shared.observation}>
+              <strong>Shared publisher pointer</strong>
+              {' · '+shared.citations.map(label=>'['+label+']').join(' ')}
+              {' · JWST programme '+shared.programme+', observation '+shared.observation}
+              <p>{shared.note}</p>
+            </li>)}
+          </ul>}
           {item.report.evidence_next_steps?.length > 0 && <ul aria-label="Next steps">
             {item.report.evidence_next_steps.map((step, index) => <li key={index}>
               <p>{step.observed} {step.citations.map(label => '['+label+']').join(' ')}</p>

@@ -17,6 +17,7 @@ from .database import AccessDenied, StorageBudget, StorageUnavailable, Database,
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
 from .draft_review import DRAFT_RATIONALE, draft_excerpts, draft_review_coverage, recover_excerpt, suggest_claims
 from .draft_packet import packet_markdown
+from .observation_provenance import compare_observation_pointers
 from .draft_revision import reusable_quote, revision_candidates, revision_markdown
 from .providers import EuropePMC
 from .pdf_documents import DocumentError, DocumentUnavailable, parse_pdf
@@ -661,6 +662,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                                     "review_links_changed")}
                 space_decisions = report.get("critique", {}).get("space_observation_review", [])
                 entry["report"]["space_observation_review"] = space_decisions
+                entry["report"]["shared_observation_pointers"] = compare_observation_pointers(report["citations"])
                 entry["report"]["citations"] = [
                     {
                         **{key: c[key] for key in ("label", "title", "url", "digest", "start_offset", "end_offset",

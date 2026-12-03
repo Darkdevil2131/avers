@@ -61,6 +61,8 @@ it('updates queued drafts automatically and shows cited evidence and next steps'
          quote:'The recorded source passage.',license_status:'https://creativecommons.org/licenses/by/4.0/'},
         {label:'S2',title:'Unlinked record',url:'file:///example',start_offset:50,end_offset:72},
       ],
+      shared_observation_pointers:[{programme:'1366',observation:'4',citations:['S1','S2'],
+        note:'Exposure and instrument may differ.'}],
       evidence_next_steps:[{observed:'Population differs.',citations:['S1'],action:'Check the target population.'}],
     }}]});
   render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
@@ -73,6 +75,8 @@ it('updates queued drafts automatically and shows cited evidence and next steps'
     expect(api.mock.calls[2][0]).toBe(path);
     expect(screen.getByRole('status').textContent).toBe('1 of 1 reviews complete.');
     expect(screen.getByRole('link',{name:'Source record'}).getAttribute('href')).toBe('https://example.org/paper');
+    expect(screen.getByRole('list',{name:'Shared publisher data pointers'}).textContent).toContain('[S1] [S2]');
+    expect(screen.getByText('Exposure and instrument may differ.')).toBeTruthy();
     expect(screen.queryByRole('link',{name:'Unlinked record'})).toBeNull();
     expect(screen.getByText('The recorded source passage.')).toBeTruthy();
     expect(screen.getByText('Next: Check the target population.')).toBeTruthy();
