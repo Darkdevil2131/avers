@@ -9,6 +9,7 @@ from .database import now
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from .collection import EvidenceCollector, evidence_signals, follow_up
 from .retrieval import hybrid_search
+from .research_gaps import evidence_next_steps
 from .agents import (
     critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
 )
@@ -374,6 +375,7 @@ class ResearchEngine:
                     "run_id": run_id, "question": run["question"], "retrieval":retrieval, "collection": collection,
                     "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,
                     "assessment": assessment, "calibrated": False,
+                    "evidence_next_steps": evidence_next_steps(comparison, criticism, collection, reviewed_claim),
                     "summary": summary,
                     "summary_status": ("reported measurements" if count and comparison["required_conditions"]
                                        else "quoted candidate observations" if count else "evidence coverage"),

@@ -10,6 +10,16 @@ def export_markdown(saved, payload, changed, review_links_changed=False):
     if review_links_changed:
         lines += ['> WARNING: Reviewed evidence was added after this assessment. Run research again to include it.', '']
     lines += [saved, '']
+    steps = payload.get('evidence_next_steps', [])
+    if steps:
+        lines += ['## Evidence gaps and next actions', '']
+        for step in steps:
+            references = ' '.join(f'[{label}]' for label in step['citations'])
+            lines += [f"- {step['observed']}" + (f' {references}' if references else ''),
+                      f"  Next: {step['action']}"]
+            if step.get('target'):
+                lines += [f"  Look for: {step['target']}."]
+        lines += ['']
     feedback = (payload.get('retrieval') or {}).get('applied_feedback', [])
     if feedback:
         lines += ['## Relevance feedback applied during retrieval', '']

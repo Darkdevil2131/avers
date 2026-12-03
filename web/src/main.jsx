@@ -311,6 +311,14 @@ export function App() {
                   <details><summary>Search strategy and queries</summary>{report.collection.queries.map((item,i)=><div key={i}><p>{item.strategy}: {item.query}</p>{item.reason && <p>{item.reason}</p>}{item.provider && <p>Metadata provider: {item.provider}</p>}{item.fallback_used && <p>Europe PMC was unavailable or returned an invalid response; the fallback was used.</p>}</div>)}</details>
                 </section>}
                 {report.findings?.length > 0 && <section><h3>Extracted candidate findings</h3><p>Exact source statements. Scientific meaning and study context still require review.</p>{report.findings.map((f,i)=><article className="citation" key={i}><span>{f.citation} · {f.method}</span><blockquote>{f.statement}</blockquote><p>Measurements found: {f.measurements.join(', ')||'none'}</p><ReportedExposure values={f.reported_exposure}/></article>)}</section>}
+                {report.evidence_next_steps?.length > 0 && <section aria-label="Evidence gaps and next actions">
+                  <h3>Evidence gaps and next actions</h3>
+                  <ol>{report.evidence_next_steps.map((step,i)=><li key={step.code+i}>
+                    <strong>{step.observed}</strong>
+                    {step.citations.map(label=><span key={label}> <a href={'#passage-'+label}>[{label}]</a></span>)}
+                    <p>{step.action}</p>{step.target && <p>Look for: {step.target}.</p>}
+                  </li>)}</ol>
+                </section>}
                 {report.critique && <details><summary>Evidence critic decision</summary><p>{report.critique.reason}</p>{report.critique.missing_checks.map(x=><p key={x}>{x}</p>)}{report.critique.potential_disagreements.map((pair,i)=><DisagreementReview key={i} pair={pair}/>)}{report.critique.comparison_notes?.map((note,i)=><p key={'context'+i}>[{note.left}] / [{note.right}] · {note.reason.replaceAll('_',' ')}</p>)}{report.critique.rejected_proposals?.map((r,i)=><p key={'rejected'+i}>Rejected model proposal: {r.check.reasons.join('; ')}</p>)}</details>}
                 {report.hypotheses?.map((h,i)=><article className="citation" key={'h'+i}><h3>Follow-up proposal · requires review</h3><p>{h.statement}</p>{h.evidence_id && <small>Model-selected sentence {h.evidence_id} · characters {h.start_offset}–{h.end_offset}</small>}{!h.evidence_refs?.length && <blockquote>{h.basis_quote}</blockquote>}<p>{h.mechanism}</p><p>Falsification: {h.falsification}</p><ExperimentPlan plan={h.experiment_plan} evidence={h.evidence_refs}/><PriorArt screen={h.prior_art}/>{h.kind !== 'exposure_comparison_candidate' && <ProposalReview check={h.consistency_check}/>}<p>No experiment has been executed. Novelty has not been established.</p></article>)}
                 {report.citations.map(citation => <article className="citation" key={citation.label} id={'passage-' + citation.label} tabIndex={-1}>
