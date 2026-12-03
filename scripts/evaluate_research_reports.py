@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from ares.agents import extract
 from ares.api import create_app
 from compare_sentence_selection import DIGEST, load_corpus, previous_claims
+from research_report_diagnostics import diagnose_evidence
 
 
 def evaluate(folder, split, *, exclude_previous_cohorts=False):
@@ -48,6 +49,7 @@ def evaluate(folder, split, *, exclude_previous_cohorts=False):
     outcomes = []
     totals = Counter()
     baseline = Counter()
+    diagnostic_stages = Counter()
     with TestClient(app, headers={'Authorization': 'Bearer ' + token}) as api:
         project = api.post('/projects', json={'name': 'SciFact evaluation'}).raise_for_status().json()['id']
         with app.state.storage.connect() as db:
@@ -81,6 +83,8 @@ def evaluate(folder, split, *, exclude_previous_cohorts=False):
                      'retrieved_documents': list(dict.fromkeys(cited.values())), 'selected_matches': hits,
                      'prior_matches': before, 'complete_rationale_sentence_retrieved': has_rationale,
                      'assessment': report['assessment']}
+            entry['evidence_audit'] = diagnose_evidence(claim, corpus, report)
+            diagnostic_stages[entry['evidence_audit']['stage']] += 1
             outcomes.append(entry)
             if gold:
                 baseline['first_selection_matches'] += bool(before and before[0])
@@ -99,7 +103,8 @@ def evaluate(folder, split, *, exclude_previous_cohorts=False):
                 totals['unannotated_controls'] += 1
                 totals['controls_inconclusive'] += report['assessment'] == 'inconclusive'
             totals['inconclusive_reports'] += report['assessment'] == 'inconclusive'
-    return {'dataset_sha256': DIGEST, 'public_split': split, 'baseline_v3': dict(baseline), 'documents': len(chosen), 'totals': dict(totals), 'cases': outcomes,
+    return {'dataset_sha256': DIGEST, 'public_split': split, 'baseline_v3': dict(baseline), 'documents': len(chosen), 'totals': dict(totals),
+            'strict_evidence_stages': dict(diagnostic_stages), 'cases': outcomes,
             'scope': 'Public SciFact annotated claims outside historical benchmark IDs, with all annotated papers included in one shared 1000-abstract corpus. Report creation, queued worker, lexical retrieval and evidence selection via disposable SQLite. No article IDs or labels are passed in the submitted questions.',
             'limits': 'Restricted corpus, no live discovery or local model inference. Unannotated controls have no supplied rationale. An inconclusive assessment alone does not demonstrate calibrated abstention.'}
 
@@ -118,4 +123,5 @@ if __name__ == '__main__':
     with args.output.open('x') as output:
         json.dump(result, output, indent=2)
         output.write('\n')
-    print(json.dumps({'baseline_v3': result['baseline_v3'], 'reports': result['totals']}, indent=2))
+    print(json.dumps({'baseline_v3': result['baseline_v3'], 'reports': result['totals'],
+                      'strict_evidence_stages': result['strict_evidence_stages']}, indent=2))

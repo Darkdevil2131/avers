@@ -1,0 +1,540 @@
+{
+  "baseline_commit": "4e9e2f2a632c8753e02eaa205deb6198477565e3",
+  "dataset_sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+  "public_split": "train",
+  "scope": "Public study-disjoint development cohort reused for diagnostics, not a frozen expert-reviewed acceptance set.",
+  "documents": 1000,
+  "strict_evidence_stages": {
+    "passage_miss": 7,
+    "first_match": 26,
+    "later_match": 5,
+    "selector_miss": 10,
+    "source_miss": 2,
+    "unannotated": 8
+  },
+  "legacy_any_selection_matches": 32,
+  "cases": [
+    {
+      "claim_id": 1249,
+      "stage": "passage_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 736,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1065,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 553,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1324,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1284,
+      "stage": "passage_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1361,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 951,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 669,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 952,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1268,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1114,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 22,
+      "stage": "passage_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1006,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 653,
+      "stage": "later_match",
+      "complete_rationale_matches": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 1003,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 265,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 927,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1042,
+      "stage": "passage_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 88,
+      "stage": "later_match",
+      "complete_rationale_matches": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 86,
+      "stage": "later_match",
+      "complete_rationale_matches": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 149,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 885,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1054,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 34,
+      "stage": "passage_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 942,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 227,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1323,
+      "stage": "later_match",
+      "complete_rationale_matches": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "claim_id": 283,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 93,
+      "stage": "later_match",
+      "complete_rationale_matches": [
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "claim_id": 953,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 668,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 964,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 764,
+      "stage": "source_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 12,
+      "stage": "passage_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 394,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 579,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1182,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 792,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1148,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1351,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 667,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 369,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1327,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1072,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1312,
+      "stage": "selector_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 370,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 506,
+      "stage": "source_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 1205,
+      "stage": "passage_miss",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 482,
+      "stage": "first_match",
+      "complete_rationale_matches": [
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 18,
+      "stage": "unannotated",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 19,
+      "stage": "unannotated",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 20,
+      "stage": "unannotated",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 21,
+      "stage": "unannotated",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 24,
+      "stage": "unannotated",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 25,
+      "stage": "unannotated",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 26,
+      "stage": "unannotated",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "claim_id": 27,
+      "stage": "unannotated",
+      "complete_rationale_matches": [
+        false,
+        false,
+        false
+      ]
+    }
+  ]
+}
