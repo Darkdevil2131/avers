@@ -9,6 +9,8 @@ from .database import now
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from .collection import EvidenceCollector, evidence_signals, follow_up
 from .retrieval import hybrid_search
+from .draft_review import draft_digest
+from .research_gaps import evidence_next_steps
 from .agents import (
     critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
 )
@@ -123,7 +125,9 @@ class ResearchEngine:
             if claimed is None:
                 return False
             run = dict(db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone())
-            selected_claim = run_claim(db, run["project_id"], run_id) if self.claim_review_policy != "off" else None
+            run_selected_claim = run_claim(db, run["project_id"], run_id)
+            selected_claim = run_selected_claim if self.claim_review_policy != "off" else None
+            excluded_draft = draft_digest(db, run["project_id"], run_selected_claim["id"]) if run_selected_claim else None
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
             evidence_only = db.execute("SELECT 1 FROM evidence_only_runs WHERE run_id=?", (run_id,)).fetchone() is not None
             research_plan = plan(run["question"])
@@ -163,7 +167,10 @@ class ResearchEngine:
                 with dbs.connect() as db:
                     db.execute("BEGIN IMMEDIATE")
                     passages,retrieval = hybrid_search(dbs, db, run["project_id"], run["question"], diversify=True,
-                                                       backfill_sparse=self.passage_backfill)
+                                                       backfill_sparse=self.passage_backfill,
+                                                       **({"exclude_digest": excluded_draft} if excluded_draft else {}))
+                    if excluded_draft:
+                        retrieval["draft_snapshot_excluded"] = True
                     citations = []
                     pdf_documents = {}
                     for passage in passages:
@@ -374,6 +381,7 @@ class ResearchEngine:
                     "run_id": run_id, "question": run["question"], "retrieval":retrieval, "collection": collection,
                     "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,
                     "assessment": assessment, "calibrated": False,
+                    "evidence_next_steps": evidence_next_steps(comparison, criticism, collection, reviewed_claim),
                     "summary": summary,
                     "summary_status": ("reported measurements" if count and comparison["required_conditions"]
                                        else "quoted candidate observations" if count else "evidence coverage"),

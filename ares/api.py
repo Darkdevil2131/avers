@@ -14,7 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from .database import AccessDenied, StorageBudget, StorageUnavailable, Database, now
-from .evidence import ClaimInput, EvidenceInput, HypothesisInput, assess
+from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
+from .draft_review import DRAFT_RATIONALE, draft_excerpts
 from .providers import EuropePMC
 from .pdf_documents import DocumentError, DocumentUnavailable, parse_pdf
 from .pdf_export import FONT_PATH, MAX_REPORT_CHARS, PDF_EXPORT_SLOTS, render_report
@@ -24,6 +25,7 @@ from .retrieval import hybrid_search
 from .security import BodyLimit, IngressLimit, RateLimit
 from .tools import CAPABILITIES, execute
 from .runtime import runtime_status
+from .source_artifacts import artifact_descriptor, verified_artifact
 STORAGE_UNAVAILABLE_MESSAGE = "Research storage is temporarily unavailable. Please retry shortly."
 
 
@@ -41,6 +43,12 @@ class SourceInput(BaseModel):
     license_status: str = Field(min_length=1, max_length=200)
     title: str = Field(default="", max_length=500)
     study_id: str = Field(default="", max_length=500)
+class DraftClaimInput(BaseModel):
+    page: int = Field(ge=1, le=40)
+    start_offset: int = Field(ge=0, le=250000)
+    end_offset: int = Field(gt=0, le=250000)
+    source_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
 class ReviewInput(BaseModel):
     status: Literal["active", "retracted", "excluded"]
     reason: str = Field(min_length=8, max_length=2000)
@@ -271,6 +279,21 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 await asyncio.sleep(.5)
             yield 'event: reconnect\ndata: {}\n\n'
         return StreamingResponse(generate(), media_type="text/event-stream")
+    def report_source_rows(db, project_id, citations):
+        seen = set()
+        for citation in citations:
+            source_id = citation["source_id"]
+            if source_id in seen:
+                continue
+            seen.add(source_id)
+            row = db.execute("""
+                SELECT s.license_status, d.metadata, coalesce(x.origin,'user_supplied') AS origin
+                FROM sources s LEFT JOIN documents d ON d.source_id=s.id
+                LEFT JOIN source_details x ON x.source_id=s.id
+                WHERE s.project_id=? AND s.id=?
+                """, (project_id, source_id)).fetchone()
+            yield citation, row
+
     @app.get("/projects/{project_id}/runs/{run_id}/report")
     def report(project_id: str, run_id: str, user=Depends(authenticate)):
         with storage.connect() as db:
@@ -279,7 +302,46 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             result = storage.report(db, project_id, run_id)
             if result is None:
                 raise HTTPException(409, "Report is not ready")
+            source_manifest = []
+            for citation, row in report_source_rows(db, project_id, result["citations"]):
+                original = None
+                if row and row["metadata"]:
+                    original = artifact_descriptor(row["origin"], row["license_status"], json.loads(row["metadata"]))
+                source_manifest.append({
+                    "source_id": citation["source_id"], "title": citation["title"], "url": citation["url"],
+                    "license_as_recorded": citation["license_status"], "origin": citation["origin"],
+                    "text_sha256": citation["digest"], "original": original,
+                    "review_changed": citation["source_id"] in result["outdated_sources"],
+                    "citations": [c["label"] for c in result["citations"] if c["source_id"] == citation["source_id"]],
+                })
+            result["source_manifest"] = source_manifest
             return result
+    @app.get("/projects/{project_id}/runs/{run_id}/sources/{source_id}/original")
+    def download_cited_original(project_id: str, run_id: str, source_id: str, user=Depends(limited)):
+        with storage.connect() as db:
+            storage.authorize(db, project_id, user)
+            require_run(db, project_id, run_id)
+            saved = db.execute("SELECT payload FROM reports WHERE run_id=?", (run_id,)).fetchone()
+            if saved is None:
+                raise HTTPException(409, "Report is not ready")
+            citations = [c for c in json.loads(saved["payload"])["citations"] if c["source_id"] == source_id]
+            entry = next(report_source_rows(db, project_id, citations), None)
+            if entry is None or not entry[1] or not entry[1]["metadata"]:
+                raise HTTPException(404, "Cited original is not available")
+            row = entry[1]
+            document = json.loads(row["metadata"])
+            descriptor = artifact_descriptor(row["origin"], row["license_status"], document)
+            if not descriptor:
+                raise HTTPException(404, "No downloadable original with checked archive metadata")
+            try:
+                content = verified_artifact(descriptor, document)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from exc
+        return Response(content, media_type="application/octet-stream", headers={
+            "Content-Disposition": f'attachment; filename="ares-source.{descriptor["format"]}"',
+            "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+        })
+
     @app.get("/projects/{project_id}/runs/{run_id}/report.md")
     def download_report(project_id: str, run_id: str, user=Depends(authenticate)):
         result = report(project_id, run_id, user)
@@ -410,6 +472,56 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             return [dict(row) for row in db.execute(
                 "SELECT * FROM audit_events WHERE project_id=? ORDER BY id DESC LIMIT 100", (project_id,)
             )]
+    def pdf_draft_row(db, project_id, source_id):
+        row = db.execute("""
+            SELECT s.text, s.digest, d.metadata FROM sources s
+            JOIN source_details x ON x.source_id=s.id
+            JOIN documents d ON d.source_id=s.id
+            WHERE s.project_id=? AND s.id=? AND x.origin='user_pdf'
+              AND coalesce((SELECT status FROM source_reviews WHERE source_id=s.id
+                            ORDER BY id DESC LIMIT 1),'active')='active'
+            """, (project_id, source_id)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Active project PDF draft not found")
+        return row
+
+    @app.get("/projects/{project_id}/sources/{source_id}/draft-excerpts")
+    def list_draft_excerpts(project_id: str, source_id: str, page: int | None = Query(None, ge=1, le=40),
+                            user=Depends(limited)):
+        with storage.connect() as db:
+            storage.authorize(db, project_id, user)
+            row = pdf_draft_row(db, project_id, source_id)
+            locations = json.loads(row["metadata"])["locations"]
+            excerpts, truncated = draft_excerpts(row["text"], locations, page)
+        return {"source_digest": row["digest"], "candidates": excerpts, "truncated": truncated,
+                "pages": sorted({item["page"] for item in locations}),
+                "scope": "Extracted draft passages for selection, not verified claims or evidence."}
+
+    @app.post("/projects/{project_id}/sources/{source_id}/draft-claims", status_code=201)
+    def record_draft_claim(project_id: str, source_id: str, body: DraftClaimInput, user=Depends(limited)):
+        with storage.connect() as db:
+            storage.authorize(db, project_id, user, write=True)
+            row = pdf_draft_row(db, project_id, source_id)
+            if row["digest"] != body.source_digest:
+                raise HTTPException(409, "Draft snapshot changed; reload the excerpts")
+            candidates, _ = draft_excerpts(row["text"], json.loads(row["metadata"])["locations"], body.page)
+            excerpt = next((c for c in candidates if (c["start_offset"], c["end_offset"])
+                            == (body.start_offset, body.end_offset)), None)
+            if excerpt is None:
+                raise HTTPException(422, "Select an exact draft excerpt")
+            claim_id, evidence_id = str(uuid4()), str(uuid4())
+            fingerprint, timestamp = Fingerprint().model_dump_json(), now()
+            db.execute("INSERT INTO claims VALUES(?,?,?,?,?,?)",
+                       (claim_id, project_id, excerpt["quote"], fingerprint, user, timestamp))
+            db.execute("INSERT INTO evidence_links VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                       (evidence_id, claim_id, source_id, body.start_offset, body.end_offset,
+                        excerpt["quote"], "neutral", fingerprint, DRAFT_RATIONALE, user, timestamp))
+            storage.audit(db, project_id, user, "draft_claim_recorded", {
+                "claim_id": claim_id, "source_id": source_id, "source_digest": row["digest"],
+                "page": body.page, "start_offset": body.start_offset, "end_offset": body.end_offset,
+            })
+        return {"id": claim_id, "statement": excerpt["quote"], "assessment": "unverified"}
+
     @app.post("/projects/{project_id}/claims", status_code=201)
     def claim(project_id: str, body: ClaimInput, user=Depends(limited)):
         identifier = str(uuid4())

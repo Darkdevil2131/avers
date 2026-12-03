@@ -4,6 +4,7 @@ import ReviewedClaim from './ReviewedClaim';
 import { createRoot } from 'react-dom/client';
 import Scene from './Scene';
 import {researchActivity} from './researchActivity';
+import DraftReview from "./DraftReview.jsx";
 import Evidence from './Evidence';
 import Memory from './Memory';
 import ProposalReview, {ExperimentPlan, PriorArt} from './ProposalReview';
@@ -166,10 +167,10 @@ export function App() {
     const query = new URLSearchParams({title: data.get('title'), license_status: data.get('license_status'), study_id: data.get('study_id')});
     setBusy(true); setError('');
     try {
-      await api('/projects/' + project.id + '/sources/pdf?' + query, {
+      const draft = await api('/projects/' + project.id + '/sources/pdf?' + query, {
         method: 'POST', body: data.get('file'), headers: {'Content-Type': 'application/pdf'},
       });
-      setModal(null);
+      setModal({type:'draft',source:{...draft,title:query.get('title')||'Uploaded research PDF'}});
       await refresh(project.id);
     } catch (exc) { setError(exc.message); } finally { setBusy(false); }
   }
@@ -311,8 +312,29 @@ export function App() {
                   <details><summary>Search strategy and queries</summary>{report.collection.queries.map((item,i)=><div key={i}><p>{item.strategy}: {item.query}</p>{item.reason && <p>{item.reason}</p>}{item.provider && <p>Metadata provider: {item.provider}</p>}{item.fallback_used && <p>Europe PMC was unavailable or returned an invalid response; the fallback was used.</p>}</div>)}</details>
                 </section>}
                 {report.findings?.length > 0 && <section><h3>Extracted candidate findings</h3><p>Exact source statements. Scientific meaning and study context still require review.</p>{report.findings.map((f,i)=><article className="citation" key={i}><span>{f.citation} · {f.method}</span><blockquote>{f.statement}</blockquote><p>Measurements found: {f.measurements.join(', ')||'none'}</p><ReportedExposure values={f.reported_exposure}/></article>)}</section>}
+                {report.evidence_next_steps?.length > 0 && <section aria-label="Evidence gaps and next actions">
+                  <h3>Evidence gaps and next actions</h3>
+                  <ol>{report.evidence_next_steps.map((step,i)=><li key={step.code+i}>
+                    <strong>{step.observed}</strong>
+                    {step.citations.map(label=><span key={label}> <a href={'#passage-'+label}>[{label}]</a></span>)}
+                    <p>{step.action}</p>{step.target && <p>Look for: {step.target}.</p>}
+                  </li>)}</ol>
+                </section>}
                 {report.critique && <details><summary>Evidence critic decision</summary><p>{report.critique.reason}</p>{report.critique.missing_checks.map(x=><p key={x}>{x}</p>)}{report.critique.potential_disagreements.map((pair,i)=><DisagreementReview key={i} pair={pair}/>)}{report.critique.comparison_notes?.map((note,i)=><p key={'context'+i}>[{note.left}] / [{note.right}] · {note.reason.replaceAll('_',' ')}</p>)}{report.critique.rejected_proposals?.map((r,i)=><p key={'rejected'+i}>Rejected model proposal: {r.check.reasons.join('; ')}</p>)}</details>}
                 {report.hypotheses?.map((h,i)=><article className="citation" key={'h'+i}><h3>Follow-up proposal · requires review</h3><p>{h.statement}</p>{h.evidence_id && <small>Model-selected sentence {h.evidence_id} · characters {h.start_offset}–{h.end_offset}</small>}{!h.evidence_refs?.length && <blockquote>{h.basis_quote}</blockquote>}<p>{h.mechanism}</p><p>Falsification: {h.falsification}</p><ExperimentPlan plan={h.experiment_plan} evidence={h.evidence_refs}/><PriorArt screen={h.prior_art}/>{h.kind !== 'exposure_comparison_candidate' && <ProposalReview check={h.consistency_check}/>}<p>No experiment has been executed. Novelty has not been established.</p></article>)}
+                {report.source_manifest?.length > 0 && <section aria-label="Original evidence sources">
+                  <h3>Original evidence sources</h3>
+                  <p>Open the source record or download the archived original when available. A source file does not establish a scientific verdict.</p>
+                  {report.source_manifest.map(item=><article className="citation" key={item.source_id}>
+                    <h4>{item.title}</h4>
+                    {safeLink(item.url) && <p><a href={safeLink(item.url)} target="_blank" rel="noreferrer">Open source record</a></p>}
+                    <p>License as recorded: {item.license_as_recorded}</p>
+                    <p>Passages: {item.citations.map(label=><span key={label}> <a href={'#passage-'+label}>[{label}]</a></span>)}</p>
+                    {item.review_changed && <p className="warning">Source review changed since this report. Check its status before relying on it.</p>}
+                    {item.original ? <><button className="quiet" onClick={()=>downloadFile('/runs/'+run.id+'/sources/'+encodeURIComponent(item.source_id)+'/original','ares-source.'+item.original.format)}>Download archived {item.original.format.toUpperCase()}</button>
+                      <details><summary>Archive integrity</summary><code>SHA-256 {item.original.sha256}</code></details></> : <p>No archived original download verified.</p>}
+                  </article>)}
+                </section>}
                 {report.citations.map(citation => <article className="citation" key={citation.label} id={'passage-' + citation.label} tabIndex={-1}>
                   <div className="citation-heading"><span className="citation-label">{citation.label}</span><span>{citation.origin.endsWith('_metadata') ? 'Bibliographic metadata' : citation.origin.endsWith('_fulltext') ? 'Licensed full-text passage' : citation.origin === 'crossref_abstract' ? 'Licensed publisher abstract via Crossref' : 'Source passage'}</span></div>
                   <h4>{citation.title}</h4>{citation.pdf_pages?.length > 0 && <p>PDF pages {citation.pdf_pages.map(item => item.page + (item.method === 'ocr' ? ' (OCR)' : '')).join(', ')}</p>}<blockquote>{citation.quote}</blockquote>
@@ -337,7 +359,7 @@ export function App() {
           </div>
         </> : tab === 'memory' && project ? <Memory key={project.id} api={api} project={project}/> : tab === 'evidence' && project ? <Evidence key={project.id} api={api} project={project} sources={sources} onResearchClaim={claim=>{setSelectedClaim(claim);setQuestion(claim.statement);setTab('research')}}/> : <section className="source-list">
           {!sources.length && <div className="empty-report"><h3>No sources yet</h3><p>Add text you have permission to use, with its source URL and license information.</p></div>}
-          {sources.map(source => <article key={source.id}><div><span className="source-icon">▤</span></div><div className="source-content"><h3>{source.title}</h3><a href={safeLink(source.url)} target="_blank" rel="noreferrer">{source.url}</a><p>{source.text.slice(0, 220)}{source.text.length > 220 ? '…' : ''}</p><span className={'source-status ' + source.status}>{source.status}</span><span className="source-kind">{source.origin.replaceAll('_', ' ')}</span>{source.origin === 'user_pdf' && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/original.pdf', 'ares-source.pdf')}>Download original PDF</button>}{['user_pdf', 'europepmc_fulltext', 'ncbi_bioc_fulltext', 'ncbi_oai_fulltext', 'crossref_abstract'].includes(source.origin) && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/document', 'ares-source-document.json')}>Download structured source</button>}</div><button className="quiet" disabled={project?.role === 'viewer'} onClick={() => setModal({ type: 'review', source })}>Review</button></article>)}
+          {sources.map(source => <article key={source.id}><div><span className="source-icon">▤</span></div><div className="source-content"><h3>{source.title}</h3><a href={safeLink(source.url)} target="_blank" rel="noreferrer">{source.url}</a><p>{source.text.slice(0, 220)}{source.text.length > 220 ? '…' : ''}</p><span className={'source-status ' + source.status}>{source.status}</span><span className="source-kind">{source.origin.replaceAll('_', ' ')}</span>{source.origin === 'user_pdf' && source.status === 'active' && <button className="quiet" onClick={() => setModal({ type:'draft', source })}>Review draft claims</button>}{source.origin === 'user_pdf' && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/original.pdf', 'ares-source.pdf')}>Download original PDF</button>}{['user_pdf', 'europepmc_fulltext', 'ncbi_bioc_fulltext', 'ncbi_oai_fulltext', 'crossref_abstract'].includes(source.origin) && <button className="quiet" onClick={() => downloadFile('/sources/' + source.id + '/document', 'ares-source-document.json')}>Download structured source</button>}</div><button className="quiet" disabled={project?.role === 'viewer'} onClick={() => setModal({ type: 'review', source })}>Review</button></article>)}
         </section>}
         <footer>ARES <span>Evidence stays traceable. Conclusions stay open to review.</span></footer>
         <BuildInfo backend={user?.build_revision}/>
@@ -350,6 +372,8 @@ export function App() {
       {modal.type === 'pdf' && <form onSubmit={uploadPdf}><h2>Upload research PDF</h2><p>Up to 2 MB and 40 pages. English OCR runs on up to eight pages without a text layer.</p><label>PDF file<input name="file" type="file" accept=".pdf,application/pdf" required/></label><label>Title<input name="title" maxLength={500}/></label><label>Study identifier<input name="study_id" maxLength={500} placeholder="DOI or study ID, if known"/></label><label>License or permission<input name="license_status" required maxLength={200}/></label><button className="primary" disabled={busy}>Upload PDF</button></form>}
       {modal.type === 'source' && <form onSubmit={addSource}><h2>Add a source</h2><button type="button" className="secondary" onClick={() => setModal({type:'pdf'})}>Upload a PDF</button><p>Paste text you have permission to store. The original text is preserved for exact citations.</p><label>Title<input name="title" maxLength={500} placeholder="Study title"/></label><label>Source URL or reference<input name="url" required maxLength={2000} placeholder="https://…"/></label><label>License or permission<input name="license_status" required maxLength={200} placeholder="CC BY 4.0, or your permission to use this text"/></label><label>Study identifier<input name="study_id" maxLength={500} placeholder="DOI or trial ID, if known"/></label><label>Source text<textarea name="text" required maxLength={100000} rows={7}/></label><button className="primary" disabled={busy}>Save source</button></form>}
       {modal.type === 'review' && <form onSubmit={review}><h2>Review source</h2><p>{modal.source.title}</p><label>Status<select name="status" defaultValue={modal.source.status}><option>active</option><option>retracted</option><option>excluded</option></select></label><label>Reason and supporting reference<textarea name="reason" required minLength={8} maxLength={2000} rows={4}/></label><button className="primary" disabled={busy}>Record review</button></form>}
+      {modal.type === 'draft' && <DraftReview key={project.id+modal.source.id} api={api} project={project} source={modal.source}
+        onClaim={claim=>{setSelectedClaim(claim);setQuestion(claim.statement);setTab('research');setModal(null)}}/>}
       {modal.type === 'tool' && <Calculations key={project.id} api={api} project={project}/>}
     </div></div>}
   </div>;

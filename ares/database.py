@@ -116,7 +116,7 @@ class Database:
         self.index_source(db, source)
         self.audit(db, project_id, actor, "source_ingested", {"source_id": source["id"], "digest": digest})
         return source
-    def search(self, db, project_id, question, limit=8, *, per_snapshot=None):
+    def search(self, db, project_id, question, limit=8, *, per_snapshot=None, exclude_digest=None):
         terms = list(dict.fromkeys(
             t.lower() for t in re.findall(r"\w+", question, flags=re.UNICODE)
             if len(t) > 2 and t.lower() not in STOPWORDS
@@ -137,7 +137,10 @@ class Database:
             WHERE passage_search MATCH ? AND p.project_id=?
               AND coalesce((SELECT status FROM source_reviews WHERE source_id=s.id ORDER BY id DESC LIMIT 1),'active')='active'
         """
-        parameters = (query, project_id, per_snapshot, limit) if per_snapshot else (query, project_id, limit)
+        if exclude_digest:
+            matches += " AND s.digest<>? "
+        parameters = (query, project_id) + ((exclude_digest,) if exclude_digest else ())
+        parameters += (per_snapshot, limit) if per_snapshot else (limit,)
         rows = db.execute(ranked_passages_sql(matches, per_snapshot), parameters).fetchall()
         return [dict(row) for row in rows]
     def run(self, db, project_id, run_id):

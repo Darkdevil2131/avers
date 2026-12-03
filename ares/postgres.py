@@ -62,7 +62,7 @@ class PostgresDatabase(SQLiteDatabase):
         for start in range(0,len(text),900):
             end=min(start+1000,len(text))
             db.execute('INSERT OR IGNORE INTO passages VALUES(?,?,?,?,?,?)',(f"{source['id']}:{start}",source['id'],source['project_id'],start,end,text[start:end]))
-    def search(self,db,project_id,question,limit=8, *, per_snapshot=None):
+    def search(self,db,project_id,question,limit=8, *, per_snapshot=None, exclude_digest=None):
         from .database import STOPWORDS
         terms=list(dict.fromkeys(t.lower() for t in re.findall(r'\w+',question) if len(t)>2 and t.lower() not in STOPWORDS))[:30]
         if not terms:return []
@@ -75,5 +75,8 @@ class PostgresDatabase(SQLiteDatabase):
             WHERE p.project_id=? AND to_tsvector('english',p.text) @@ to_tsquery('english',?)
             AND coalesce((SELECT status FROM source_reviews WHERE source_id=s.id ORDER BY id DESC LIMIT 1),'active')='active'
         '''
-        parameters = (query, project_id, query, per_snapshot, limit) if per_snapshot else (query, project_id, query, limit)
+        if exclude_digest:
+            matches += " AND s.digest<>? "
+        parameters = (query, project_id, query) + ((exclude_digest,) if exclude_digest else ())
+        parameters += (per_snapshot, limit) if per_snapshot else (limit,)
         return [dict(r) for r in db.execute(ranked_passages_sql(matches, per_snapshot), parameters)]

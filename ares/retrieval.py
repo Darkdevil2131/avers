@@ -91,12 +91,13 @@ def matching_feedback(db, project_id, question):
     return matched
 
 
-def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False):
-    lexical=storage.search(db,project_id,question,limit=40,per_snapshot=3 if diversify else None)
+def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False, exclude_digest=None):
+    scope = {"exclude_digest": exclude_digest} if exclude_digest else {}
+    lexical=storage.search(db,project_id,question,limit=40,per_snapshot=3 if diversify else None, **scope)
     backfill = {}
     if backfill_sparse and diversify and 0 < len(lexical) < limit:
         initial_count = len(lexical)
-        lexical = storage.search(db,project_id,question,limit=40,per_snapshot=min(limit,40))
+        lexical = storage.search(db,project_id,question,limit=40,per_snapshot=min(limit,40), **scope)
         backfill = {'sparse_backfill': {'initial_candidates':initial_count,
                     'expanded_candidates':len(lexical),'per_snapshot_limit':min(limit,40)}}
     reviews = matching_feedback(db, project_id, question)
@@ -125,7 +126,7 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, b
       coalesce((SELECT max(id) FROM source_reviews WHERE source_id=s.id),0) AS review_version
       FROM passages p JOIN sources s ON s.id=p.source_id LEFT JOIN source_details d ON d.source_id=s.id
       WHERE p.project_id=? AND coalesce((SELECT status FROM source_reviews WHERE source_id=s.id ORDER BY id DESC LIMIT 1),'active')='active'
-      ORDER BY p.id LIMIT 10001''',(project_id,))]
+      AND s.digest<>? ORDER BY p.id LIMIT 10001''',(project_id, exclude_digest or ''))]
     if not rows:return [],{'mode':'hybrid','indexed_passages':0,'dense_available':False}
     if len(rows)>MAX_PASSAGES:
         return lexical_result('Dense corpus limit exceeded (10000 passages)')
@@ -199,8 +200,8 @@ def expand_passages(db,passages):
         result.append(dict(passage,retrieved_start_offset=passage['start_offset'],retrieved_end_offset=passage['end_offset'],start_offset=start,end_offset=end,text=text[start:end]))
     return result
 
-def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False):
-    passages,details=_hybrid_search(storage,db,project_id,question,limit,diversify=diversify,backfill_sparse=backfill_sparse)
+def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False, exclude_digest=None):
+    passages,details=_hybrid_search(storage,db,project_id,question,limit,diversify=diversify,backfill_sparse=backfill_sparse,exclude_digest=exclude_digest)
     if diversify:
         details['selection_policy'] = 'study-diverse-v1'
     return expand_passages(db,passages),dict(details,passage_boundaries='bounded-sentence-expansion-v1')
