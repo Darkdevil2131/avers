@@ -1,21 +1,44 @@
 import asyncio
+import re
 import time
 from collections import deque
 from threading import Lock
+from starlette.exceptions import HTTPException
+from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse
-from .pdf_documents import PDF_BYTES
+from .pdf_documents import PDF_BYTES, PDF_MAX_MB
+
+
+def is_pdf_upload(scope):
+    return (scope.get("method") == "POST"
+            and re.fullmatch(r"/projects/[^/]+/sources/pdf", scope.get("path", "")) is not None)
+
+async def read_pdf_body(request, timeout=15):
+    """Read only after the upload route has checked identity and project role."""
+    body = bytearray()
+    stream = request.stream()
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            chunk = await asyncio.wait_for(anext(stream), max(0, deadline - time.monotonic()))
+            if len(body) + len(chunk) > PDF_BYTES:
+                raise HTTPException(413, f"PDF exceeds {PDF_MAX_MB} MB")
+            body.extend(chunk)
+    except StopAsyncIteration:
+        return bytes(body)
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(408, "Request body timed out") from exc
+    except ClientDisconnect as exc:
+        raise HTTPException(400, "Upload disconnected") from exc
+
+
 class BodyLimit:
     def __init__(self, app, limit=512_000, timeout=15):
         self.app, self.limit, self.timeout = app, limit, timeout
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        if scope["type"] != "http" or is_pdf_upload(scope):
             return await self.app(scope, receive, send)
-        parts = []
-        path = scope.get("path", "")
-        is_pdf_upload = (scope.get("method") == "POST" and path.startswith("/projects/")
-                         and path.endswith("/sources/pdf"))
-        limit = PDF_BYTES if is_pdf_upload else self.limit
-        total = 0
+        body = bytearray()
         deadline = time.monotonic() + self.timeout
         while True:
             try:
@@ -25,11 +48,9 @@ class BodyLimit:
             if message["type"] == "http.disconnect":
                 return
             data = message.get("body", b"")
-            total += len(data)
-            if total > limit:
-                detail = "PDF exceeds 2 MB" if is_pdf_upload else "Request exceeds 512 KB"
-                return await JSONResponse({"detail": detail}, status_code=413)(scope, receive, send)
-            parts.append(data)
+            if len(body) + len(data) > self.limit:
+                return await JSONResponse({"detail": "Request exceeds 512 KB"}, status_code=413)(scope, receive, send)
+            body.extend(data)
             if not message.get("more_body", False):
                 break
         consumed = False
@@ -37,7 +58,9 @@ class BodyLimit:
             nonlocal consumed
             if not consumed:
                 consumed = True
-                return {"type": "http.request", "body": b"".join(parts), "more_body": False}
+                payload = bytes(body)
+                body.clear()
+                return {"type": "http.request", "body": payload, "more_body": False}
             return await receive()
         await self.app(scope, buffered, send)
 class RateLimit:
@@ -72,11 +95,13 @@ class IngressLimit:
     Identity comes only from the ASGI peer; forwarded headers are not parsed here.
     A trusted proxy must enforce its own distributed limits in production.
     """
-    def __init__(self, app, count=6000, seconds=60, concurrent=64):
+    def __init__(self, app, count=6000, seconds=60, concurrent=64, pdf_concurrent=2):
         self.app = app
         self.limiter = RateLimit(count=count, seconds=seconds, max_identities=128)
         self.concurrent = concurrent
         self.active = 0
+        self.pdf_concurrent = pdf_concurrent
+        self.pdf_active = 0
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -86,11 +111,14 @@ class IngressLimit:
             return await JSONResponse({"detail": "Ingress request budget reached"}, status_code=429,
                                       headers={"Retry-After": str(self.limiter.seconds)})(scope, receive, send)
         # No await between testing and incrementing; ASGI calls share this event loop.
-        if self.active >= self.concurrent:
+        pdf = is_pdf_upload(scope)
+        if self.active >= self.concurrent or (pdf and self.pdf_active >= self.pdf_concurrent):
             return await JSONResponse({"detail": "Server is busy"}, status_code=503,
                                       headers={"Retry-After": "1"})(scope, receive, send)
         self.active += 1
+        self.pdf_active += int(pdf)
         try:
             await self.app(scope, receive, send)
         finally:
             self.active -= 1
+            self.pdf_active -= int(pdf)

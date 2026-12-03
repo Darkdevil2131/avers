@@ -11,7 +11,8 @@ import threading
 import time
 from pathlib import Path
 
-PDF_BYTES = 2_000_000
+PDF_MAX_MB = 10
+PDF_BYTES = PDF_MAX_MB * 1_000_000
 MAX_PAGES = 40
 MAX_TEXT = 250_000
 MAX_OCR_PAGES = 8
@@ -108,7 +109,7 @@ def _command(directory, deadline, program, *args):
 
 def parse_pdf(raw, license_status, title='', study_id=''):
     if not raw.startswith(b'%PDF-') or len(raw) > PDF_BYTES:
-        raise DocumentError('Choose a PDF no larger than 2 MB.')
+        raise DocumentError(f'Choose a PDF no larger than {PDF_MAX_MB} MB.')
     if not PARSER_SLOTS.acquire(blocking=False):
         raise DocumentUnavailable('PDF processing is busy. Try again shortly.')
     try:

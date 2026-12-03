@@ -164,11 +164,13 @@ export function App() {
   async function uploadPdf(event) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const file = data.get('file');
+    if (file.size > 10_000_000) { setError('PDF exceeds 10 MB. Split the file and try again.'); return; }
     const query = new URLSearchParams({title: data.get('title'), license_status: data.get('license_status'), study_id: data.get('study_id')});
     setBusy(true); setError('');
     try {
       const draft = await api('/projects/' + project.id + '/sources/pdf?' + query, {
-        method: 'POST', body: data.get('file'), headers: {'Content-Type': 'application/pdf'},
+        method: 'POST', body: file, headers: {'Content-Type': 'application/pdf'},
       });
       setModal({type:'draft',source:{...draft,title:query.get('title')||'Uploaded research PDF'}});
       await refresh(project.id);
@@ -369,7 +371,7 @@ export function App() {
     {user && modal && <div className="overlay" onClick={event => { if (event.target === event.currentTarget) setModal(null); }}><div className="modal" role="dialog" aria-modal="true" aria-label={modal.type}><button className="close" aria-label="Close dialog" onClick={() => setModal(null)}>×</button>
       {error && <p role="alert" className="error">{error}</p>}
       {modal.type === 'projects' && <><h2>Projects</h2><div className="project-options">{projects.map(item => <button key={item.id} onClick={() => { setProject(item); setModal(null); }}>{item.name}<small>{item.role}</small></button>)}</div><form onSubmit={createProject}><label htmlFor="project-name">New project</label><input id="project-name" name="name" placeholder="Materials research" required maxLength={200}/><button className="primary" disabled={busy}>Create project</button></form></>}
-      {modal.type === 'pdf' && <form onSubmit={uploadPdf}><h2>Upload research PDF</h2><p>Up to 2 MB and 40 pages. English OCR runs on up to eight pages without a text layer.</p><label>PDF file<input name="file" type="file" accept=".pdf,application/pdf" required/></label><label>Title<input name="title" maxLength={500}/></label><label>Study identifier<input name="study_id" maxLength={500} placeholder="DOI or study ID, if known"/></label><label>License or permission<input name="license_status" required maxLength={200}/></label><button className="primary" disabled={busy}>Upload PDF</button></form>}
+      {modal.type === 'pdf' && <form onSubmit={uploadPdf}><h2>Upload research PDF</h2><p>Up to 10 MB and 40 pages. English OCR runs on up to eight pages without a text layer.</p><label>PDF file<input name="file" type="file" accept=".pdf,application/pdf" required/></label><label>Title<input name="title" maxLength={500}/></label><label>Study identifier<input name="study_id" maxLength={500} placeholder="DOI or study ID, if known"/></label><label>License or permission<input name="license_status" required maxLength={200}/></label><button className="primary" disabled={busy}>Upload PDF</button></form>}
       {modal.type === 'source' && <form onSubmit={addSource}><h2>Add a source</h2><button type="button" className="secondary" onClick={() => setModal({type:'pdf'})}>Upload a PDF</button><p>Paste text you have permission to store. The original text is preserved for exact citations.</p><label>Title<input name="title" maxLength={500} placeholder="Study title"/></label><label>Source URL or reference<input name="url" required maxLength={2000} placeholder="https://…"/></label><label>License or permission<input name="license_status" required maxLength={200} placeholder="CC BY 4.0, or your permission to use this text"/></label><label>Study identifier<input name="study_id" maxLength={500} placeholder="DOI or trial ID, if known"/></label><label>Source text<textarea name="text" required maxLength={100000} rows={7}/></label><button className="primary" disabled={busy}>Save source</button></form>}
       {modal.type === 'review' && <form onSubmit={review}><h2>Review source</h2><p>{modal.source.title}</p><label>Status<select name="status" defaultValue={modal.source.status}><option>active</option><option>retracted</option><option>excluded</option></select></label><label>Reason and supporting reference<textarea name="reason" required minLength={8} maxLength={2000} rows={4}/></label><button className="primary" disabled={busy}>Record review</button></form>}
       {modal.type === 'draft' && <DraftReview key={project.id+modal.source.id} api={api} project={project} source={modal.source} onDownload={downloadFile}

@@ -131,3 +131,36 @@ def test_health_database_failure_is_unavailable_without_details(tmp_path, monkey
     assert response.status_code == 503
     assert response.json() == {'status': 'unavailable'}
     assert 'secret-password' not in response.text
+
+
+def test_pdf_upload_capacity_is_separate_and_released_on_cancellation():
+    async def scenario():
+        entered = asyncio.Event()
+        responses = []
+        reached = []
+        async def app(scope, receive, send):
+            reached.append(scope['path'])
+            if scope['path'].endswith('/sources/pdf'):
+                entered.set()
+                await asyncio.Event().wait()
+        async def receive():
+            raise AssertionError('The ingress middleware must not read bodies')
+        async def send(message):
+            responses.append(message)
+        middleware = IngressLimit(app, concurrent=3, pdf_concurrent=1)
+        scope = {'type': 'http', 'method': 'POST', 'path': '/projects/p/sources/pdf'}
+        first = asyncio.create_task(middleware(scope, receive, send))
+        await entered.wait()
+        try:
+            await middleware(scope, receive, send)
+            assert responses[0]['status'] == 503
+            await middleware({**scope, 'path': '/projects/p/runs'}, receive, send)
+            assert reached == ['/projects/p/sources/pdf', '/projects/p/runs']
+        finally:
+            first.cancel()
+            try:
+                await first
+            except asyncio.CancelledError:
+                pass
+        assert middleware.active == middleware.pdf_active == 0
+    asyncio.run(scenario())
