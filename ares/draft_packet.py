@@ -46,7 +46,8 @@ def packet_markdown(items, truncated=False, coverage=None):
                       f"Extracted characters {citation['start_offset']}–{citation['end_offset']}; "
                       f"source text SHA-256 {citation['digest']}."]
             for entry in citation.get("data_locations", []):
-                key = (citation["source_id"], entry["url"], entry.get("programme"), entry.get("observation"))
+                key = (entry.get("archived_article_sha256") or citation["url"], entry["url"],
+                       entry.get("programme"), entry.get("observation"), entry.get("section_id"), entry["paragraph"])
                 if key in shown_data_pointers:
                     continue
                 shown_data_pointers.add(key)
@@ -54,6 +55,10 @@ def packet_markdown(items, truncated=False, coverage=None):
                 where += (f"; observation {entry['observation']}" if entry.get("observation") else "")
                 lines += [f"Publisher data pointer: {entry['archive']} · {entry['url']}{where}",
                           f"Data availability paragraph {entry['paragraph']}. Dataset not downloaded; reuse not verified."]
+        for shared in report.get("shared_observation_pointers", []):
+            refs = " ".join(f"[{label}]" for label in shared["citations"])
+            lines += [f"Shared publisher pointer: {refs} · JWST programme {shared['programme']}, "
+                      f"observation {shared['observation']}.", shared["note"]]
         for step in report["evidence_next_steps"]:
             refs = " ".join(f"[{label}]" for label in step["citations"])
             lines += [f"- {step['observed']} {refs}", "  Next: " + step["action"]]
