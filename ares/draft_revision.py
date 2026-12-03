@@ -32,6 +32,8 @@ def revision_candidates(report, draft_digest, draft_study_id=""):
         c = citations.get(finding['citation'])
         if not c or c.get('digest') == draft_digest or not reusable_quote(c):
             continue
+        if "different" in c.get("space_observation", {}).values():
+            continue
         if draft_study_id and study_identifier(draft_study_id) in {evidence_identity(c), study_identifier(c['url'])}:
             continue
         start, end = finding['start_offset'], finding['end_offset']

@@ -154,3 +154,59 @@ def test_screen_draft_citation_exposes_missing_context_without_inferring_disagre
     }
     assert screen_draft_citation({**citation, 'title': 'Observation of WASP–107b2'}, fingerprint)[
         'subject'] == 'unconfirmed'
+
+
+def test_recovered_text_keeps_exact_span_through_queue_and_review(tmp_path):
+    api = client(tmp_path, auto=False)
+    root = '/projects/' + project(api)
+    raw, source, snapshot, _ = upload_and_queue(api, root)
+    page = snapshot['page_snapshot']
+    quote = page['text'][4:24]
+    selection = {'page': 1, 'start_offset': page['start'] + 4, 'end_offset': page['start'] + 24,
+                 'source_digest': snapshot['source_digest'], 'statement': EDITED}
+    body = {'excerpts': [selection]}
+    assert api.post(source + '/draft-batch', json=body).status_code == 422
+    selection['recovered'] = True
+    outsider = TestClient(api.app, headers={'Authorization': 'Bearer ' + KEYS['bob']})
+    assert outsider.post(source + '/draft-batch', json=body).status_code == 404
+    assert api.post(source + '/draft-batch', json={'excerpts': [{**selection, 'page': 2}]}).status_code == 422
+    assert api.post(source + '/draft-batch', json={
+        'excerpts': [{**selection, 'source_digest': 'a' * 64}],
+    }).status_code == 409
+    entry = api.post(source + '/draft-batch', json=body).raise_for_status().json()['runs'][0]
+    packet = api.get(source + '/draft-packet').raise_for_status().json()
+    item = next(item for item in packet['items'] if item['claim_id'] == entry['claim_id'])
+    assert item['draft_quote'] == quote and item['statement'] == EDITED
+    assert packet['coverage']['pages'][0]['selected_outside_offered'] == 1
+    assert api.get(source + '/original.pdf').raise_for_status().content == raw
+
+
+def test_space_worker_saves_contextual_observation_and_critic_in_both_orchestrators(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARES_LEXICAL_ONLY', '1')
+    observation = 'MIRI detected SO2 in a transmission spectrum of WASP-39b during a primary transit.'
+    context = {'subject': 'WASP-39b', 'variable': 'sulfur dioxide', 'measurement': 'MIRI',
+               'study_design': 'transmission spectroscopy', 'conditions': 'primary transit'}
+    for orchestration in ('legacy', 'langgraph'):
+        monkeypatch.setenv('ARES_ORCHESTRATION', orchestration)
+        api = client(tmp_path / orchestration, auto=False)
+        pid = project(api)
+        root = '/projects/' + pid
+        _, source, snapshot, _ = upload_and_queue(api, root)
+        candidate = snapshot['candidates'][0]
+        run = api.post(source + '/draft-batch', json={'excerpts': [{
+            'page': 1, 'start_offset': candidate['start_offset'], 'end_offset': candidate['end_offset'],
+            'source_digest': snapshot['source_digest'], 'statement': observation, 'fingerprint': context,
+        }]}).raise_for_status().json()['runs'][0]
+        with api.app.state.storage.connect() as db:
+            api.app.state.storage.add_source(db, pid, {
+                'title': 'WASP-39b synthetic observation', 'text': observation,
+                'url': 'https://europepmc.org/articles/PMC123456', 'license_status': LICENSE,
+                'origin': 'europepmc_fulltext', 'study_id': '10.1234/synthetic-observation',
+            }, 'alice')
+        while api.app.state.engine.run_once():
+            pass
+        report = api.get(f"{root}/runs/{run['run_id']}/report").raise_for_status().json()
+        assert report['findings'][0]['method'] == 'space-observation-context-v1'
+        assert report['findings'][0]['statement'] == observation
+        assert report['critique']['space_observation_review'][0]['decision'] == 'insufficient_evidence'
+        assert report['assessment'] == 'inconclusive'

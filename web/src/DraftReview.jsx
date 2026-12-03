@@ -16,15 +16,18 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
   const [page,setPage]=useState(''),[draft,setDraft]=useState(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [selected,setSelected]=useState([]),[external,setExternal]=useState(false),[packet,setPacket]=useState(null);
+  const [recovered,setRecovered]=useState([]);
   const [triage,setTriage]=useState({});
-  const editsFor = candidate => triage[candidate.start_offset] || {};
+  const spanKey = candidate => candidate.start_offset + ":" + candidate.end_offset;
+  const editsFor = candidate => triage[spanKey(candidate)] || {};
   const updateTriage = (candidate, update) => setTriage(old => ({
-    ...old, [candidate.start_offset]: {...old[candidate.start_offset], ...update},
+    ...old, [spanKey(candidate)]: {...old[spanKey(candidate)], ...update},
   }));
   const selectionBody = candidate => {
     const {statement, fingerprint} = editsFor(candidate);
     return {page:candidate.page,start_offset:candidate.start_offset,end_offset:candidate.end_offset,
-      source_digest:draft.source_digest,statement,fingerprint};
+      source_digest:draft.source_digest,statement,fingerprint,
+      ...(candidate.recovered ? {recovered:true} : {})};
   };
   const validClaim = candidate => (editsFor(candidate).statement ?? candidate.quote).trim().length >= 8;
   const apiRef = useRef(api);
@@ -50,6 +53,27 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
       setError(e.message);
     } finally {
       setBusy(false);
+    }
+  }
+  const pageText = useRef(null);
+  const visibleCandidates = draft ? [
+    ...recovered.filter(item => !page || String(item.page) === page),
+    ...draft.candidates.filter(item => !recovered.some(entry => spanKey(entry) === spanKey(item))),
+  ] : [];
+  function recoverSelection() {
+    const input = pageText.current;
+    const snapshot = draft.page_snapshot;
+    const quote = snapshot.text.slice(input.selectionStart, input.selectionEnd);
+    const start = snapshot.start + Array.from(snapshot.text.slice(0, input.selectionStart)).length;
+    const end = start + Array.from(quote).length;
+    if (Array.from(quote.trim()).length < 8 || end - start > 600) {
+      setError('Select between 8 and 600 characters on this page.');
+      return;
+    }
+    setError('');
+    if (!recovered.some(item => item.start_offset === start && item.end_offset === end)) {
+      setRecovered(old => [...old, {quote, page:snapshot.page, method:snapshot.method,
+        start_offset:start, end_offset:end, suggested_claim:true, recovered:true}]);
     }
   }
   const pending = packet?.items.some(item => ACTIVE.has(item.status));
@@ -91,10 +115,10 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     } catch(e){setError(e.message)}
     finally{setBusy(false)}
   }
-  const selectedExcerpt = c => selected.some(s=>s.start_offset===c.start_offset);
+  const selectedExcerpt = c => selected.some(s=>spanKey(s)===spanKey(c));
   function toggle(c) {
-    setSelected(old=>old.some(s=>s.start_offset===c.start_offset)
-      ? old.filter(s=>s.start_offset!==c.start_offset)
+    setSelected(old=>old.some(s=>spanKey(s)===spanKey(c))
+      ? old.filter(s=>spanKey(s)!==spanKey(c))
       : old.length<8?[...old,c]:old);
   }
   async function viewPacket() {
@@ -137,6 +161,8 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
           <strong>Page {row.page}: </strong>
           {row.extraction === null ? 'No extracted text. Inspect the original.' :
             `${row.offered} offered${row.offer_capped ? ' (passage limit reached)' : ''}; ${row.selected} selected; ${row.completed} completed; ${row.current} without known stale evidence.`}
+          {row.selected_outside_offered > 0 &&
+            <p>{row.selected_outside_offered} selected outside offered passages; {row.completed_outside_offered} completed.</p>}
           {row.extraction !== null && row.offered > row.selected &&
             <button type="button" onClick={()=>setPage(String(row.page))} disabled={busy}>
               Show page {row.page} excerpts
@@ -153,12 +179,17 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
           {item.report.citations?.length > 0 && <ul aria-label="Citations">
             {item.report.citations.map(c => {
               const url = citationUrl(c.url);
+              const decision = item.report.space_observation_review?.find(check => check.citation === c.label);
               return <li key={c.label}>[{c.label}] {url ?
                 <a href={url} target="_blank" rel="noreferrer">{c.title}</a> : c.title}
                 {' · Characters '+c.start_offset+'–'+c.end_offset}
                 {c.license_status && <p>{c.license_status}</p>}
                 {c.quote && <blockquote>{c.quote}</blockquote>}
-                {c.draft_context && <p>Literal context check · {Object.entries(c.draft_context)
+                {c.space_observation && <p>Observation context · {Object.entries(c.space_observation)
+                  .map(([field,state])=>field+' '+state).join(' · ')}</p>}
+                {decision && <p>Critic · {decision.reason}
+                  {decision.reused_study && ' Other passages reuse the same study.'}</p>}
+                {c.draft_context && !c.space_observation && <p>Literal context check · {Object.entries(c.draft_context)
                   .map(([field,state])=>field.replaceAll('_',' ')+' '+state).join(' · ')}</p>}</li>;
             })}
           </ul>}
@@ -203,20 +234,26 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     {draft.truncated&&<p>Showing the first 100 excerpts. Choose a page to narrow the view.</p>}
     {draft.blank_pages?.length > 0 && <p>No readable text on pages {draft.blank_pages.join(', ')}. Inspect the original.</p>}
     <p>Suggestions flag observation wording. Inspect unflagged passages, figures and tables in the original.</p>
-    {!draft.candidates.length&&<p>No selectable excerpts on this view.</p>}
+    {draft.page_snapshot && project.role !== 'viewer' && <details>
+      <summary>Recover a claim from page text</summary>
+      <p>Highlight the original words, then add the passage for review. OCR text needs checking against the upload.</p>
+      <label>Original extracted page text<textarea readOnly ref={pageText} value={draft.page_snapshot.text} rows={8}/></label>
+      <button type="button" onClick={recoverSelection} disabled={busy}>Add highlighted passage</button>
+    </details>}
+    {!visibleCandidates.length&&<p>No selectable excerpts on this view.</p>}
     {project.role!=='viewer'&&<div>
       <p>{selected.length} of 8 excerpts selected for this batch.</p>
       <label><input type="checkbox" checked={external} disabled={busy}
         onChange={e=>setExternal(e.target.checked)}/> Search public literature sources using the selected claim text</label>
       <button type="button" className="primary" disabled={busy||!selected.length||selected.some(c=>!validClaim(c))} onClick={queueBatch}>Queue selected claims</button>
     </div>}
-    <ol>{draft.candidates.map(c=><li key={c.start_offset} className="citation">
+    <ol>{visibleCandidates.map(c=><li key={spanKey(c)} className="citation">
       <p>Page {c.page}{c.method==='ocr'?' · OCR, confirm against original':''}</p>
       <blockquote>{c.quote}</blockquote>
-      {c.suggested_claim && <p>Suggested claim · Characters {c.start_offset}–{c.end_offset}</p>}
+      {c.suggested_claim && <p>{c.recovered ? 'Recovered claim' : 'Suggested claim'} · Characters {c.start_offset}–{c.end_offset}</p>}
       {project.role !== 'viewer' && c.suggested_claim && <button type="button" disabled={busy}
         onClick={()=>{
-          if (!editsFor(c).skipped) setSelected(old=>old.filter(item=>item.start_offset!==c.start_offset));
+          if (!editsFor(c).skipped) setSelected(old=>old.filter(item=>spanKey(item)!==spanKey(c)));
           updateTriage(c, {skipped: !editsFor(c).skipped});
         }}>{editsFor(c).skipped ? 'Restore suggestion' : 'Skip suggestion'}</button>}
       {project.role !== 'viewer' && c.suggested_claim && !editsFor(c).skipped && <details>
