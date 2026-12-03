@@ -82,6 +82,14 @@ def follow_up(question, signals):
     return None
 
 
+def draft_counterevidence(question):
+    tokens = question_keywords(question)
+    if tokens:
+        base = ' AND '.join(f'"{word}"' for word in tokens)
+        return ('counterevidence', base + ' AND (replication OR disagreement OR "non-detection" OR comparison)',
+                'The draft has candidate evidence. Check for opposing or independent observations.')
+
+
 class EvidenceCollector:
     """At most two searches and four full-text attempts across both rounds."""
 
@@ -109,7 +117,7 @@ class EvidenceCollector:
             return list(found), provenance
         return list(self.provider.search(query)), {}
 
-    def collect(self, strategy, query, reason, fetch_limit, *, discovery=None):
+    def collect(self, strategy, query, reason, fetch_limit, *, discovery=None, retain_next_root=False):
         if self.stopped():
             self.audit['bounded'] = True
             return
@@ -153,9 +161,14 @@ class EvidenceCollector:
             self.audit['bounded'] = True
         if not callable(getattr(self.provider, 'fulltext', None)):
             return
-        frontier = [(pmcid, 0) for pmcid in roots[:2]] + self.references
+        # Reserve one slot for an open result discovered but not attempted in the first round.
+        deferred = [entry for entry in self.references if entry[1] == 0]
+        references = [entry for entry in self.references if entry[1] != 0]
+        frontier = deferred + [(pmcid, 0) for pmcid in roots[:2]] + references
         self.references = []
         self.fetch(frontier, fetch_limit)
+        if retain_next_root and len(roots) > 2:
+            self.references.insert(0, (roots[2], 0))
 
     def fetch(self, frontier, limit):
         width = 2 if getattr(self.provider, 'concurrent_fulltext', False) is True else 1

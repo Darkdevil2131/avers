@@ -6,7 +6,7 @@ import os
 import re
 import secrets
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import uuid4
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from .database import AccessDenied, StorageBudget, StorageUnavailable, Database, now
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
-from .draft_review import DRAFT_RATIONALE, draft_excerpts, draft_review_coverage
+from .draft_review import DRAFT_RATIONALE, draft_excerpts, draft_review_coverage, suggest_claims
 from .draft_packet import packet_markdown
 from .draft_revision import reusable_quote, revision_candidates, revision_markdown
 from .providers import EuropePMC
@@ -51,6 +51,7 @@ class DraftClaimInput(BaseModel):
     end_offset: int = Field(gt=0, le=250000)
     source_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     fingerprint: Fingerprint | None = None
+    statement: str | None = Field(default=None, min_length=8, max_length=600)
 
 class DraftBatchInput(BaseModel):
     excerpts: list[DraftClaimInput] = Field(min_length=1, max_length=8)
@@ -63,6 +64,8 @@ class DraftRevisionEdit(BaseModel):
 class DraftRevisionInput(BaseModel):
     source_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
     changes: list[DraftRevisionEdit] = Field(min_length=1, max_length=8)
+    follow_ups: dict[str, Annotated[str, Field(min_length=8, max_length=600)]] = Field(
+        default_factory=dict, max_length=40)
 
 class ReviewInput(BaseModel):
     status: Literal["active", "retracted", "excluded"]
@@ -520,9 +523,11 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
         with storage.connect() as db:
             storage.authorize(db, project_id, user)
             row = pdf_draft_row(db, project_id, source_id)
-            locations = json.loads(row["metadata"])["locations"]
+            metadata = json.loads(row["metadata"])
+            locations = metadata["locations"]
             excerpts, truncated = draft_excerpts(row["text"], locations, page)
-        return {"source_digest": row["digest"], "candidates": excerpts, "truncated": truncated,
+        return {"source_digest": row["digest"], "candidates": suggest_claims(excerpts), "truncated": truncated,
+                "blank_pages": metadata["blank_pages"],
                 "pages": sorted({item["page"] for item in locations}),
                 "scope": "Extracted draft passages for selection, not verified claims or evidence."}
 
@@ -534,14 +539,17 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                         == (body.start_offset, body.end_offset)), None)
         if excerpt is None:
             raise HTTPException(422, "Select an exact draft excerpt")
+        if body.statement is not None and len(body.statement.strip()) < 8:
+            raise HTTPException(422, "Enter a claim with at least eight characters")
         return excerpt
 
     def persist_draft_claim(db, project_id, source_id, selection, excerpt, user):
         claim_id, evidence_id = str(uuid4()), str(uuid4())
         fingerprint = (selection.fingerprint or Fingerprint()).model_dump_json()
         timestamp = now()
+        statement = selection.statement.strip() if selection.statement is not None else excerpt["quote"]
         db.execute("INSERT INTO claims VALUES(?,?,?,?,?,?)",
-                   (claim_id, project_id, excerpt["quote"], fingerprint, user, timestamp))
+                   (claim_id, project_id, statement, fingerprint, user, timestamp))
         db.execute("INSERT INTO evidence_links VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                    (evidence_id, claim_id, source_id, selection.start_offset, selection.end_offset,
                     excerpt["quote"], "neutral", fingerprint, DRAFT_RATIONALE, user, timestamp))
@@ -549,7 +557,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             "claim_id": claim_id, "source_id": source_id, "source_digest": selection.source_digest,
             "page": selection.page, "start_offset": selection.start_offset, "end_offset": selection.end_offset,
         })
-        return {"id": claim_id, "statement": excerpt["quote"], "assessment": "unverified"}
+        return {"id": claim_id, "statement": statement, "assessment": "unverified"}
 
     @app.post("/projects/{project_id}/sources/{source_id}/draft-claims", status_code=201)
     def record_draft_claim(project_id: str, source_id: str, body: DraftClaimInput, user=Depends(limited)):
@@ -576,6 +584,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 identity = f"{source_id}:{row['digest']}:{selection.start_offset}:{selection.end_offset}:{int(body.external)}"
                 if selection.fingerprint and selection.fingerprint != Fingerprint():
                     identity += ":" + selection.fingerprint.model_dump_json()
+                if selection.statement is not None and selection.statement.strip() != excerpt["quote"]:
+                    identity += ":statement:" + selection.statement.strip()
                 key = "draft-batch:" + hashlib.sha256(identity.encode()).hexdigest()
                 existing = db.execute("""
                     SELECT s.run_id,s.status,c.claim_id FROM run_state s JOIN run_claims c
@@ -618,7 +628,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
         metadata = json.loads(source["metadata"])
         locations = metadata["locations"]
         rows = db.execute("""
-            SELECT c.id,c.statement,e.start_offset,e.end_offset,
+            SELECT c.id,c.statement,e.quote AS draft_quote,e.start_offset,e.end_offset,
               (SELECT rc.run_id FROM run_claims rc JOIN runs r ON r.id=rc.run_id
                WHERE rc.project_id=c.project_id AND rc.claim_id=c.id
                ORDER BY r.created_at DESC,r.id DESC LIMIT 1) AS run_id
@@ -632,7 +642,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             report = storage.report(db, project_id, row["run_id"]) if state and state["status"] == "completed" else None
             start, end = row["start_offset"], row["end_offset"]
             page = next((p["page"] for p in locations if p["start"] <= start < end <= p["end"]), None)
-            entry = {"claim_id": row["id"], "statement": row["statement"], "run_id": row["run_id"],
+            entry = {"claim_id": row["id"], "statement": row["statement"], "draft_quote": row["draft_quote"], "run_id": row["run_id"],
                      "status": state["status"] if state else "not_started",
                      "location": {"page":page, "start_offset":start, "end_offset":end}}
             if report:
@@ -643,7 +653,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 entry["report"]["citations"] = [
                     {
                         **{key: c[key] for key in ("label", "title", "url", "digest", "start_offset", "end_offset",
-                                                  "license_status", "retrieved_at") if key in c},
+                                                  "license_status", "retrieved_at", "draft_context") if key in c},
                         **({"quote": c["quote"]} if reusable_quote(c) else {}),
                     }
                     for c in report["citations"]
@@ -691,11 +701,21 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 if candidate is None:
                     raise HTTPException(409, "Evidence is no longer eligible. Refresh or rerun the review.")
                 selected.append({**item, "candidate": candidate})
+            edit_ids = {item["claim_id"] for item in selected}
+            follow_ups = {}
+            for claim_id, action in body.follow_ups.items():
+                item = items.get(claim_id)
+                if (item is None or claim_id in edit_ids or len(action.strip()) < 8
+                        or item.get("report", {}).get("assessment") != "inconclusive"):
+                    raise HTTPException(422, "Follow-up must refer to an unresolved claim without an approved change.")
+                follow_ups[claim_id] = action.strip()
+            revision_items = [{**item, "researcher_follow_up": follow_ups[item["claim_id"]]}
+                              if item["claim_id"] in follow_ups else item for item in packet["items"]]
             metadata = json.loads(source["metadata"])
             try:
                 markdown = revision_markdown(source["text"], source["digest"], metadata["locations"],
                                              metadata["page_count"], selected,
-                                             review_items=packet["items"], truncated=packet["truncated"])
+                                             review_items=revision_items, truncated=packet["truncated"])
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
         if len(markdown) > MAX_REPORT_CHARS:

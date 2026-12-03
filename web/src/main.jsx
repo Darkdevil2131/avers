@@ -31,6 +31,7 @@ const STAGES = {
   workflow_synthesize_report: 'Report synthesis finished',
   research_branches_joined: 'Project and literature searches joined',
   passages_loaded: 'Project evidence loaded',
+  draft_context_screened: 'Draft subject and passage context checked',
   retrieval_started: 'Searching project evidence', retrieve: 'Project passages retrieved', audit: 'Citation spans checked',
   report: 'Report saved', failed: 'Research failed', cancelled: 'Research cancelled',
 };

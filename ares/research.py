@@ -7,9 +7,9 @@ from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
-from .collection import EvidenceCollector, evidence_signals, follow_up
+from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
 from .retrieval import hybrid_search
-from .draft_review import draft_digest
+from .draft_review import draft_provenance, matches_draft, screen_draft_citation
 from .research_gaps import evidence_next_steps
 from .agents import (
     critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
@@ -127,7 +127,9 @@ class ResearchEngine:
             run = dict(db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone())
             run_selected_claim = run_claim(db, run["project_id"], run_id)
             selected_claim = run_selected_claim if self.claim_review_policy != "off" else None
-            excluded_draft = draft_digest(db, run["project_id"], run_selected_claim["id"]) if run_selected_claim else None
+            draft = draft_provenance(db, run["project_id"], run_selected_claim["id"]) if run_selected_claim else None
+            excluded_draft = draft["digest"] if draft else None
+            draft_context = json.loads(run_selected_claim["fingerprint"]) if draft else {}
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
             evidence_only = db.execute("SELECT 1 FROM evidence_only_runs WHERE run_id=?", (run_id,)).fetchone() is not None
             research_plan = plan(run["question"])
@@ -182,6 +184,7 @@ class ResearchEngine:
                         retrieval["draft_snapshot_excluded"] = True
                     citations = []
                     pdf_documents = {}
+                    exclusions = {"same_draft": 0, "subject_unconfirmed": 0}
                     for passage in passages:
                         original = db.execute("SELECT text FROM sources WHERE id=?", (passage["source_id"],)).fetchone()[0]
                         if original[passage["start_offset"]:passage["end_offset"]] != passage["text"]:
@@ -190,6 +193,15 @@ class ResearchEngine:
                             **{k: v for k, v in passage.items() if k != "rank"},
                             "label": f"S{len(citations) + 1}", "quote": passage["text"],
                         }
+                        if draft and matches_draft(draft, citation):
+                            exclusions["same_draft"] += 1
+                            continue
+                        if draft_context.get("subject", "").strip():
+                            context = screen_draft_citation(citation, draft_context)
+                            if context["subject"] != "present":
+                                exclusions["subject_unconfirmed"] += 1
+                                continue
+                            citation["draft_context"] = context
                         if passage.get("origin") == "user_pdf":
                             source_id = passage["source_id"]
                             if source_id not in pdf_documents:
@@ -205,6 +217,10 @@ class ResearchEngine:
                             if row:
                                 citation["attribution"] = json.loads(row["metadata"]).get("authors", [])
                         citations.append(citation)
+                if draft:
+                    retrieval["draft_exclusions"] = exclusions
+                    if draft_context.get("subject", "").strip():
+                        event("draft_context_screened", {"retained": len(citations), **exclusions})
                 event("passages_loaded", {"passages": len(citations)})
                 return citations, retrieval
 
@@ -252,7 +268,8 @@ class ResearchEngine:
                         timing["project_evidence"] = (started, perf_counter())
                         collector.collect("primary_evidence", run["question"],
                                           "Collect primary literature for the question.", 2,
-                                          discovery=discovery.result)
+                                          discovery=discovery.result,
+                                          retain_next_root=bool(draft_context.get("subject")))
                         if abstracts is not None:
                             collector.collect_abstracts(abstracts.result)
                     remote_start, remote_end = timing["literature_discovery"]
@@ -276,7 +293,12 @@ class ResearchEngine:
             def adapt(evidence):
                 citations, retrieval, findings, criticism = evidence
                 before = evidence_signals(findings, citations, criticism, run["question"])
-                choice = follow_up(run["question"], before) if callable(getattr(self.provider, "fulltext", None)) else None
+                choice = None
+                if callable(getattr(self.provider, "fulltext", None)):
+                    if draft_context.get("subject") and findings:
+                        choice = draft_counterevidence(run["question"])
+                    if choice is None:
+                        choice = follow_up(run["question"], before)
                 collection["adaptation"] = {"before": before}
                 if choice and not stopped():
                     collector.collect(*choice, fetch_limit=4)

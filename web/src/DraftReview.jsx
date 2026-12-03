@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {fields as contextFields} from './Evidence.jsx';
 
 const ACTIVE = new Set(['queued', 'running']);
 const REFRESH_MS = 5000;
@@ -15,10 +16,22 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
   const [page,setPage]=useState(''),[draft,setDraft]=useState(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [selected,setSelected]=useState([]),[external,setExternal]=useState(false),[packet,setPacket]=useState(null);
+  const [triage,setTriage]=useState({});
+  const editsFor = candidate => triage[candidate.start_offset] || {};
+  const updateTriage = (candidate, update) => setTriage(old => ({
+    ...old, [candidate.start_offset]: {...old[candidate.start_offset], ...update},
+  }));
+  const selectionBody = candidate => {
+    const {statement, fingerprint} = editsFor(candidate);
+    return {page:candidate.page,start_offset:candidate.start_offset,end_offset:candidate.end_offset,
+      source_digest:draft.source_digest,statement,fingerprint};
+  };
+  const validClaim = candidate => (editsFor(candidate).statement ?? candidate.quote).trim().length >= 8;
   const apiRef = useRef(api);
   useEffect(() => { apiRef.current = api; }, [api]);
   const [watchUntil, setWatchUntil] = useState(0);
   const [refreshNotice, setRefreshNotice] = useState('');
+  const [followUps, setFollowUps] = useState({});
   const [edits, setEdits] = useState({});
   const changes = (packet?.items || []).flatMap(item =>
     item.revision_candidates?.some(candidate => candidate.id === edits[item.claim_id])
@@ -27,8 +40,12 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     setBusy(true);
     setError('');
     try {
+      const follow_ups = Object.fromEntries(packet.items
+        .filter(item => item.report?.assessment === 'inconclusive' && !changes.some(edit => edit.claim_id === item.claim_id))
+        .map(item => [item.claim_id, followUps[item.claim_id]?.trim() || ''])
+        .filter(([,value]) => value.length >= 8));
       await onDownload('/sources/'+source.id+'/draft-revision.pdf','ares-proposed-draft.pdf',
-        {source_digest: packet.source_digest, changes});
+        {source_digest: packet.source_digest, changes, ...(Object.keys(follow_ups).length ? {follow_ups} : {})});
     } catch (e) {
       setError(e.message);
     } finally {
@@ -69,10 +86,7 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
   async function select(candidate) {
     setBusy(true);setError('');
     try {
-      const claim=await api(path+'/draft-claims',{method:'POST',body:JSON.stringify({
-        page:candidate.page,start_offset:candidate.start_offset,end_offset:candidate.end_offset,
-        source_digest:draft.source_digest,
-      })});
+      const claim=await api(path+'/draft-claims',{method:'POST',body:JSON.stringify(selectionBody(candidate))});
       onClaim(claim);
     } catch(e){setError(e.message)}
     finally{setBusy(false)}
@@ -97,8 +111,7 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     setBusy(true);setError('');
     try {
       await api(path+'/draft-batch',{method:'POST',body:JSON.stringify({
-        excerpts:selected.map(c=>({page:c.page,start_offset:c.start_offset,end_offset:c.end_offset,
-                                  source_digest:c.source_digest})),external,
+        excerpts:selected.map(selectionBody),external,
       })});
       setSelected([]);
       await viewPacket();
@@ -133,6 +146,7 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
       {!packet.items.length&&<p>No claims have been saved yet.</p>}
       <ol>{packet.items.map(item=><li key={item.claim_id}><strong>{item.status.replaceAll('_',' ')} · Page {item.location.page||'unknown'}</strong>
         <p>{item.statement}</p>
+        {item.draft_quote && item.draft_quote !== item.statement && <blockquote>{item.draft_quote}</blockquote>}
         {item.report&&<><p>Assessment: {item.report.assessment}</p><p>{item.report.summary}</p>
           {(item.report.outdated_sources?.length > 0 || item.report.review_links_changed) ?
             <p>Evidence or review records changed. Rerun this claim before relying on the assessment.</p> : null}
@@ -143,7 +157,9 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
                 <a href={url} target="_blank" rel="noreferrer">{c.title}</a> : c.title}
                 {' · Characters '+c.start_offset+'–'+c.end_offset}
                 {c.license_status && <p>{c.license_status}</p>}
-                {c.quote && <blockquote>{c.quote}</blockquote>}</li>;
+                {c.quote && <blockquote>{c.quote}</blockquote>}
+                {c.draft_context && <p>Literal context check · {Object.entries(c.draft_context)
+                  .map(([field,state])=>field.replaceAll('_',' ')+' '+state).join(' · ')}</p>}</li>;
             })}
           </ul>}
           {item.report.evidence_next_steps?.length > 0 && <ul aria-label="Next steps">
@@ -153,6 +169,12 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
             </li>)}
           </ul>}
         </>}
+        {project.role !== 'viewer' && item.report?.assessment === 'inconclusive'
+          && !changes.some(edit => edit.claim_id === item.claim_id) &&
+          <label>Researcher follow-up for PDF
+            <textarea maxLength={600} value={followUps[item.claim_id] || ''} disabled={busy}
+              onChange={e=>setFollowUps(old=>({...old,[item.claim_id]:e.target.value}))}/>
+          </label>}
         {project.role !== 'viewer' && item.revision_candidates?.length > 0 &&
           <fieldset disabled={busy}>
             <legend>Proposed replacement wording (requires your review)</legend>
@@ -179,20 +201,37 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
       {draft.pages.map(n=><option key={n} value={n}>Page {n}</option>)}
     </select></label>
     {draft.truncated&&<p>Showing the first 100 excerpts. Choose a page to narrow the view.</p>}
+    {draft.blank_pages?.length > 0 && <p>No readable text on pages {draft.blank_pages.join(', ')}. Inspect the original.</p>}
+    <p>Suggestions flag observation wording. Inspect unflagged passages, figures and tables in the original.</p>
     {!draft.candidates.length&&<p>No selectable excerpts on this view.</p>}
     {project.role!=='viewer'&&<div>
       <p>{selected.length} of 8 excerpts selected for this batch.</p>
       <label><input type="checkbox" checked={external} disabled={busy}
         onChange={e=>setExternal(e.target.checked)}/> Search public literature sources using the selected claim text</label>
-      <button type="button" className="primary" disabled={busy||!selected.length} onClick={queueBatch}>Queue selected claims</button>
+      <button type="button" className="primary" disabled={busy||!selected.length||selected.some(c=>!validClaim(c))} onClick={queueBatch}>Queue selected claims</button>
     </div>}
     <ol>{draft.candidates.map(c=><li key={c.start_offset} className="citation">
       <p>Page {c.page}{c.method==='ocr'?' · OCR, confirm against original':''}</p>
       <blockquote>{c.quote}</blockquote>
-      {project.role!=='viewer'&&<label><input type="checkbox" checked={selectedExcerpt(c)}
+      {c.suggested_claim && <p>Suggested claim · Characters {c.start_offset}–{c.end_offset}</p>}
+      {project.role !== 'viewer' && c.suggested_claim && <button type="button" disabled={busy}
+        onClick={()=>{
+          if (!editsFor(c).skipped) setSelected(old=>old.filter(item=>item.start_offset!==c.start_offset));
+          updateTriage(c, {skipped: !editsFor(c).skipped});
+        }}>{editsFor(c).skipped ? 'Restore suggestion' : 'Skip suggestion'}</button>}
+      {project.role !== 'viewer' && c.suggested_claim && !editsFor(c).skipped && <details>
+        <summary>Edit claim or add context</summary>
+        <label>Claim wording<textarea maxLength={600} value={editsFor(c).statement ?? c.quote}
+          onChange={e=>updateTriage(c,{statement:e.target.value})}/></label>
+        {contextFields.map(field=><label key={field}>{field.replaceAll('_',' ')}
+          <input maxLength={100} value={editsFor(c).fingerprint?.[field] ?? ''}
+            onChange={e=>updateTriage(c,{fingerprint:{...editsFor(c).fingerprint,[field]:e.target.value}})}/>
+        </label>)}
+      </details>}
+      {project.role!=='viewer'&&!editsFor(c).skipped&&<label><input type="checkbox" checked={selectedExcerpt(c)}
         disabled={busy||(!selectedExcerpt(c)&&selected.length>=8)}
         onChange={()=>toggle({...c,source_digest:draft.source_digest})}/> Add excerpt to batch</label>}
-      {project.role!=='viewer'&&<button type="button" className="secondary" disabled={busy}
+      {project.role!=='viewer'&&!editsFor(c).skipped&&<button type="button" className="secondary" disabled={busy||!validClaim(c)}
         onClick={()=>select(c)}>Research this excerpt</button>}
     </li>)}</ol></>:!error&&<p>Loading exact draft excerpts…</p>}
   </section>;

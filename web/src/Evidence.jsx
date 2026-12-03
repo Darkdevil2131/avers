@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-const fields = ['subject','variable','units','population_or_material','conditions','study_design','outcome','measurement','timeframe'];
+export const fields = ['subject','variable','units','population_or_material','conditions','study_design','outcome','measurement','timeframe'];
 function Fingerprint(){return <fieldset><legend>Scientific context — leave unknown values blank</legend>{fields.map(name=><label key={name}>{name.replaceAll('_',' ')}<input name={'fp_'+name} maxLength={100}/></label>)}</fieldset>}
 export default function Evidence({api, project, sources, onResearchClaim}) {
   const [claims,setClaims]=useState([]),[hypotheses,setHypotheses]=useState([]),[mode,setMode]=useState('claim'),[error,setError]=useState(''),[busy,setBusy]=useState(false);
