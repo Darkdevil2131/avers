@@ -81,3 +81,21 @@ it('updates queued drafts automatically and shows cited evidence and next steps'
     vi.useRealTimers();
   }
 });
+
+it('requires an explicit evidence selection before exporting a proposed revision',async()=>{
+  const entry={claim_id:'c1',statement:'Draft statement',status:'completed',location:{page:1},
+    revision_candidates:[{id:'v1',quote:'A source observation',title:'Source record'}]};
+  const api=vi.fn()
+    .mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[]})
+    .mockResolvedValueOnce({source_digest:'version',items:[entry]});
+  const download=vi.fn();
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}} onDownload={download}/>);
+  await screen.findByLabelText('PDF page');
+  fireEvent.click(screen.getByRole('button',{name:'View or refresh combined review'}));
+  const choice=await screen.findByRole('radio',{name:/A source observation/});
+  expect(screen.queryByRole('button',{name:/Download proposed revised PDF/})).toBeNull();
+  fireEvent.click(choice);
+  fireEvent.click(screen.getByRole('button',{name:/Download proposed revised PDF/}));
+  expect(download).toHaveBeenCalledWith('/sources/s1/draft-revision.pdf','ares-proposed-draft.pdf',
+    {source_digest:'version',changes:[{claim_id:'c1',candidate_id:'v1'}]});
+});

@@ -19,6 +19,22 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
   useEffect(() => { apiRef.current = api; }, [api]);
   const [watchUntil, setWatchUntil] = useState(0);
   const [refreshNotice, setRefreshNotice] = useState('');
+  const [edits, setEdits] = useState({});
+  const changes = (packet?.items || []).flatMap(item =>
+    item.revision_candidates?.some(candidate => candidate.id === edits[item.claim_id])
+      ? [{claim_id: item.claim_id, candidate_id: edits[item.claim_id]}] : []);
+  async function downloadRevision() {
+    setBusy(true);
+    setError('');
+    try {
+      await onDownload('/sources/'+source.id+'/draft-revision.pdf','ares-proposed-draft.pdf',
+        {source_digest: packet.source_digest, changes});
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const pending = packet?.items.some(item => ACTIVE.has(item.status));
   const path='/projects/'+project.id+'/sources/'+source.id;
   useEffect(()=>{
@@ -121,9 +137,26 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
             </li>)}
           </ul>}
         </>}
+        {project.role !== 'viewer' && item.revision_candidates?.length > 0 &&
+          <fieldset disabled={busy}>
+            <legend>Proposed replacement wording (requires your review)</legend>
+            <label><input type="radio" name={'revision-'+item.claim_id} checked={!edits[item.claim_id]}
+              onChange={() => setEdits(old => ({...old, [item.claim_id]: ''}))}/> Keep original</label>
+            {item.revision_candidates.map(candidate => <label key={candidate.id}>
+              <input type="radio" name={'revision-'+item.claim_id}
+                checked={edits[item.claim_id] === candidate.id}
+                disabled={changes.length >= 8 && !changes.some(edit => edit.claim_id === item.claim_id)}
+                onChange={() => setEdits(old => ({...old, [item.claim_id]: candidate.id}))}/>
+              {candidate.quote} ({candidate.title})
+            </label>)}
+          </fieldset>}
       </li>)}</ol>
       {packet.items.length>0&&onDownload&&<button type="button" className="secondary"
         onClick={()=>onDownload('/sources/'+source.id+'/draft-packet.pdf','ares-draft-review.pdf')}>Download combined review PDF</button>}
+      {project.role !== 'viewer' && onDownload && changes.length > 0 &&
+        <button type="button" className="secondary" disabled={busy} onClick={downloadRevision}>
+          Download proposed revised PDF ({changes.length})
+        </button>}
     </section>}
     {draft?<><label>PDF page<select value={page} onChange={e=>setPage(e.target.value)} disabled={busy}>
       <option value="">All pages</option>
