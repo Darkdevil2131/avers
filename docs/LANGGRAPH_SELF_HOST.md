@@ -4,11 +4,13 @@ Set `ARES_ORCHESTRATION=langgraph` for the existing research worker (including
 Docker Compose). The default remains `legacy` during the comparison; reverting
 the environment variable rolls it back without changing the database.
 
-The graph calls the existing, bounded collection/retrieval, quote checks,
-sentence selection, and Critic, then routes external runs with an owned lease
-to the existing evidence-driven follow-up. The worker still owns persistence,
-tenant access, cancellation, job leases, deadlines, local model inference,
-reports and replay. No second agent server or checkpoint database is needed.
+The evidence graph runs separate gathering, extraction, and critique stages.
+Only an external-enabled run can enter the bounded follow-up stage. Each
+stage checks that the authenticated queue's worker attempt still owns the run;
+the worker fences stage-completion events and final report writes to that attempt.
+The graph runs inside the existing worker, not on a separate public agent server.
+The report and Activity timeline list executed stages. The graph does not
+represent seven specialized agents or prove the quality of any stage.
 The graph explicitly disables remote tracing. No LangGraph deployment,
 LangSmith account, inference API key, or external inference endpoint is used.
 External source discovery remains subject to the existing per-run controls and
