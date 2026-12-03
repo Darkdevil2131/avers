@@ -8,3 +8,5 @@ socksio==1.0.0
 psycopg[binary]==3.3.3
 
 reportlab==4.4.9
+
+langgraph==1.2.25
