@@ -7,6 +7,7 @@ from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
+from . import compression_results
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
 from .retrieval import hybrid_search
 from . import space_review
@@ -249,6 +250,8 @@ class ResearchEngine:
                 ranked = select(citations, run["question"])
                 if space_ranking:
                     return space_review.rank_observation_findings(citations, run["question"], ranked, draft_context)
+                if excluded_draft and compression_results.scope(run["question"]):
+                    return compression_results.rank_findings(citations, run["question"], ranked)
                 return ranked
 
             def review_findings(retrieved, findings):
@@ -509,6 +512,8 @@ class ResearchEngine:
                     report["execution"]["orchestration_stages"] = orchestration_stages
                 if space_ranking:
                     report["execution"]["finding_postprocessor"] = space_review.FINDING_POLICY
+                elif excluded_draft and compression_results.scope(run["question"]):
+                    report["execution"]["finding_postprocessor"] = compression_results.POLICY
                 if self.selector:
                     report['execution']['selector_sha256'] = self.selector[1]()[1]
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):

@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 import threading
 
+from . import compression_results
 from .study_identifiers import diversify_evidence, evidence_identity
 from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE
 
@@ -279,6 +280,35 @@ def _backfill_lab_test(storage, db, project_id, question, passages, limit, exclu
     return passages, {}
 
 
+
+def _backfill_compression_result(db, passages, question, limit):
+    context = compression_results.scope(question)
+    if context is None:
+        return passages, {}
+    seen = set()
+    for passage in passages:
+        source_id = passage["source_id"]
+        if source_id in seen or not compression_results.eligible_source(passage):
+            continue
+        seen.add(source_id)
+        archived = db.execute("SELECT text FROM sources WHERE id=?", (source_id,)).fetchone()
+        if archived is None:
+            continue
+        original = archived[0]
+        span = compression_results.matching_span(original, context)
+        if span is None:
+            continue
+        start, end = span
+        if any(p["source_id"] == source_id and p["start_offset"] <= start < end <= p["end_offset"] for p in passages):
+            return passages, {}
+        # Keep the same sources and passage budget. Adjust only this
+        # represented study's passage, preserving its original rank.
+        result = [dict(passage, start_offset=start, end_offset=end, text=original[start:end])
+                  if p is passage else p for p in passages]
+        return result[:limit], {"compression_result_backfill": compression_results.POLICY}
+    return passages, {}
+
+
 def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False, exclude_digest=None, exclude_draft_inputs=False):
     passages,details=_hybrid_search(storage,db,project_id,question,limit,diversify=diversify,backfill_sparse=backfill_sparse,exclude_digest=exclude_digest,
                                     exclude_draft_inputs=exclude_draft_inputs)
@@ -287,5 +317,7 @@ def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, ba
     expanded = expand_passages(db, passages)
     if diversify and exclude_draft_inputs:
         expanded, backfill = _backfill_lab_test(storage, db, project_id, question, expanded, limit, exclude_digest)
+        details.update(backfill)
+        expanded, backfill = _backfill_compression_result(db, expanded, question, limit)
         details.update(backfill)
     return expanded, dict(details, passage_boundaries='bounded-sentence-expansion-v1')

@@ -113,7 +113,12 @@ def verify_findings(bundle):
                         include_reported=policy in {'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
                         weight_passages=policy == 'study-diverse-lexical-v4')
     postprocessor = execution.get("finding_postprocessor")
-    if postprocessor is not None:
+    from . import compression_results
+    if postprocessor == compression_results.POLICY:
+        if not compression_results.scope(report["question"]):
+            raise ValueError("Archived compression query is missing its test conditions.")
+        rerun = compression_results.rank_findings(report["citations"], report["question"], rerun)
+    elif postprocessor is not None:
         from . import space_review
         if postprocessor != space_review.FINDING_POLICY:
             raise ValueError("Unsupported archived finding postprocessor.")

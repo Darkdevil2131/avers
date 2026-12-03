@@ -18,7 +18,7 @@ GAP = 'The strength data show that the PET mixes remain weaker after 90 days of 
 CONTROL = 'This note reports which rows the draft author selected.'
 QUESTIONS = {
     TREND: 'Shredded PET coarse aggregate replacement effect on compressive strength of unreinforced concrete.',
-    VALUE: 'After 28 days what compressive strength is reported for unreinforced concrete with shredded PET replacing coarse aggregate?',
+    VALUE: 'What compressive strength after 28 days is reported at 25% PET replacement of coarse aggregate in unreinforced concrete?',
     GAP: 'Does replacing coarse aggregate with shredded PET reduce concrete compressive strength after 90 days of curing?',
 }
 TREND_NEXT = 'Compare 28-day compression results at each coarse PET dose under the same curing and test method.'

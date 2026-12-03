@@ -59,3 +59,20 @@ ARES_LEXICAL_ONLY=1 PYTHONPATH=. python scripts/pet_draft_case.py --api http://1
 ```
 
 The original Development Report and Noesis design were unavailable in the checkout and supplied attachments. The repo's requirements map and user directions informed this work. No model API, purchases, hosting changes or migrations were used. Reverting the patch restores the prior suggestion behavior. This case does not qualify as frozen independent scientific evidence or intended-host verification.
+
+## Dose-and-age passage recovery follow-up
+
+The follow-up starts at `f1d691dbdd5e07efa441aa48052bd50a9292c5d8`. Use the current browser script against both builds. It now includes the known 25% replacement condition in the approved 28-day discovery question, without a title, identifier, or expected result. For this narrowly scoped question, the patch can recover a complete reported MPa result from an already shortlisted, licensed coarse-aggregate full text. It preserves citation offsets, source identity and passage limits. A match is a candidate for separate evidence review.
+
+| Measure | Current main with updated question | Patched live discovery |
+| --- | ---: | ---: |
+| Correct suggestions / annotated | 2/3 | 2/3 |
+| Selected and completed | 3/3 | 3/3 |
+| Exact first / any among the two positive targets | 1/2 / 1/2 | 0/2 / 0/2 |
+| Wrong-paper / wrong-passage findings on positive targets | 4 / 1 | 3 / 3 |
+| Initial abstentions / false contradictions | 3 / 0 | 3 / 0 |
+| Approved separate PDF | Yes | No |
+
+Both live runs checked that the original bytes were preserved. The baseline located the CC BY article's full text and completed Chromium approval and export after researcher review. The patched live run had only that article's abstract among the shortlisted citations for the numeric claim. It produced no approved revision. This live pair leaves acquisition and ranking effects confounded. Neither run matched the trend or found comparable 90-day evidence, and both required manual selection of the 90-day claim. The next check for that claim is a 90-day compression test with a matched control under the same mix and curing conditions.
+
+In a controlled recovery check, the original discovery archive from the preceding section already contained BioC full text for the numeric claim. Holding its eight source candidates fixed, the earlier excerpts omitted the result, and the patch surfaced it first, at BioC offsets 20874–21070, with all eight citations retained. A separate known-corpus LangGraph diagnostic using the JATS record also ranked the exact sentence first, and findings replay matched. These checks isolate local recovery and ranking. Live full-text access, cross-domain validation and independent corroboration remain unproved. The tests used local lexical retrieval, Chromium, and no model API.
