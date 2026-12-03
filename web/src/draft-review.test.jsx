@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import React from 'react';
-import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, describe,expect,it,vi} from 'vitest';
 afterEach(cleanup);
 import DraftReview from './DraftReview';
@@ -45,4 +45,39 @@ it('queues excerpts together without public search unless selected and shows pen
   });
   fireEvent.click(screen.getByRole('button',{name:'Download combined review PDF'}));
   expect(onDownload).toHaveBeenCalledWith('/sources/s1/draft-packet.pdf','ares-draft-review.pdf');
+});
+
+it('updates queued drafts automatically and shows cited evidence and next steps',async()=>{
+  const path='/projects/p1/sources/s1/draft-packet';
+  const claim={claim_id:'c1',statement:'Selected draft passage',location:{page:1}};
+  const api=vi.fn()
+    .mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[]})
+    .mockResolvedValueOnce({items:[{...claim,status:'running'}]})
+    .mockResolvedValueOnce({items:[{...claim,status:'completed',report:{
+      assessment:'inconclusive',summary:'The study does not resolve the claim.',
+      outdated_sources:true,
+      citations:[
+        {label:'S1',title:'Source record',url:'https://example.org/paper',start_offset:12,end_offset:48},
+        {label:'S2',title:'Unlinked record',url:'file:///example',start_offset:50,end_offset:72},
+      ],
+      evidence_next_steps:[{observed:'Population differs.',citations:['S1'],action:'Check the target population.'}],
+    }}]});
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
+  await screen.findByLabelText('PDF page');
+  vi.useFakeTimers();
+  try {
+    await act(async()=>fireEvent.click(screen.getByRole('button',{name:'View or refresh combined review'})));
+    expect(screen.getByRole('status').textContent).toContain('Checking for updates');
+    await act(async()=>vi.advanceTimersByTimeAsync(5000));
+    expect(api.mock.calls[2][0]).toBe(path);
+    expect(screen.getByRole('status').textContent).toBe('1 of 1 reviews complete.');
+    expect(screen.getByRole('link',{name:'Source record'}).getAttribute('href')).toBe('https://example.org/paper');
+    expect(screen.queryByRole('link',{name:'Unlinked record'})).toBeNull();
+    expect(screen.getByText('Next: Check the target population.')).toBeTruthy();
+    expect(screen.getByText(/Rerun this claim/)).toBeTruthy();
+    await act(async()=>vi.advanceTimersByTimeAsync(15000));
+    expect(api).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
 });
