@@ -390,3 +390,25 @@ def test_planner_seeks_missing_measurements_despite_multiple_topical_sources():
                'required_conditions': ['temperature', 'relative_humidity']}
     choice = follow_up('Which temperature and relative humidity were used for coating testing?', signals)
     assert choice[0] == 'find_reported_conditions'
+
+
+def test_draft_follow_up_uses_deferred_root_and_preserves_four_document_budget():
+    from ares.collection import EvidenceCollector
+
+    class Provider:
+        def search(self, query):
+            ids = range(1, 4) if query == 'primary' else range(4, 7)
+            return [{'url': f'https://example.org/{n}', 'pmcid': f'PMC{n}', 'is_open_access': True}
+                    for n in ids]
+
+        def fulltext(self, pmcid):
+            attempted.append(pmcid)
+            raise ProviderError('Synthetic unavailable document')
+
+    attempted = []
+    collector = EvidenceCollector(Provider(), lambda sources: ['stored'] * len(sources),
+                                  lambda stage, payload: None, lambda: False, True)
+    collector.collect('primary_evidence', 'primary', 'software test', 2, retain_next_root=True)
+    assert attempted == ['PMC1', 'PMC2']
+    collector.collect('counterevidence', 'opposition', 'software test', 4)
+    assert attempted == ['PMC1', 'PMC2', 'PMC3', 'PMC4']

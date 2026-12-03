@@ -60,7 +60,7 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, re
         start, end = location['start_offset'], location['end_offset']
         page = pages.get(location['page'])
         if (not page or not page['start'] <= start < end <= page['end'] or start < previous_end
-                or text[start:end] != item['statement']):
+                or text[start:end] != item.get('draft_quote', item['statement'])):
             raise ValueError('Selected changes overlap or no longer match the draft')
         previous_end = end
     version = hashlib.sha256(json.dumps({
@@ -99,7 +99,7 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, re
     for index, item in enumerate(ordered, 1):
         candidate, loc = item['candidate'], item['location']
         lines += [
-            '', f'## Revision {index} · Original page {loc["page"]}', f'Original wording: {item["statement"]}',
+            '', f'## Revision {index} · Original page {loc["page"]}', f'Original wording: {item.get("draft_quote", item["statement"])}',
             f'Selected evidence: {candidate["quote"]}', f'{candidate["title"]} · {candidate["url"]}',
             f'License: {candidate["license"]}. Source characters {candidate["start_offset"]}–{candidate["end_offset"]}.',
             f'Source text SHA-256: {candidate["digest"]}. Research run: {candidate["run_id"]}.',
@@ -121,4 +121,6 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, re
                 lines.append('Evidence or review records changed. Rerun this claim before relying on the assessment.')
             elif report['evidence_next_steps']:
                 lines.append('Next: ' + report['evidence_next_steps'][0]['action'])
+        if item.get('researcher_follow_up'):
+            lines.append('Researcher follow-up: ' + item['researcher_follow_up'])
     return '\n'.join(lines) + '\n'

@@ -12,6 +12,7 @@ from test_research import KEYS, client, project
 
 DRAFT = 'The draft claims that higher humidity always improves coating adhesion.'
 QUOTE = 'The software fixture records that higher humidity reduced coating adhesion during the trial.'
+EDITED = 'Does higher humidity always improve coating adhesion?'
 UNCHANGED = 'This original software test paragraph remains unchanged in the proposed draft.'
 LICENSE = 'https://creativecommons.org/licenses/by/4.0/'
 
@@ -52,7 +53,9 @@ def upload_and_queue(api, root):
     source = root + '/sources/' + saved['id']
     snapshot = api.get(source+'/draft-excerpts?page=1').raise_for_status().json()
     excerpt = {k:snapshot['candidates'][0][k] for k in ('page','start_offset','end_offset')}
+    assert isinstance(snapshot['candidates'][0]['suggested_claim'], bool)
     excerpt['source_digest'] = snapshot['source_digest']
+    excerpt['statement'] = EDITED
     second = api.get(source+'/draft-excerpts?page=2').raise_for_status().json()['candidates'][0]
     unresolved = {k: second[k] for k in ('page','start_offset','end_offset')}
     unresolved['source_digest'] = snapshot['source_digest']
@@ -79,8 +82,12 @@ def test_authorized_revision_reflows_draft_and_preserves_the_original(tmp_path, 
             'origin':'europepmc_fulltext',
         }, 'alice')
     assert api.app.state.engine.run_once()
+    assert api.app.state.engine.run_once()
     packet = api.get(source+'/draft-packet').raise_for_status().json()
+    other = next(x for x in packet['items'] if x['claim_id'] != queued['claim_id'])
+    body['follow_ups'] = {other['claim_id']: 'Measure adhesion after repeating the software fixture conditions.'}
     item = next(x for x in packet['items'] if x['claim_id'] == queued['claim_id'])
+    assert item['statement'] == EDITED and item['draft_quote'] == DRAFT
     candidate = item['revision_candidates'][0]
     body['changes'][0]['candidate_id'] = candidate['id']
     outsider = TestClient(api.app, headers={'Authorization':'Bearer '+KEYS['bob']})
@@ -92,6 +99,7 @@ def test_authorized_revision_reflows_draft_and_preserves_the_original(tmp_path, 
     assert QUOTE in revised_body and DRAFT not in revised_body and UNCHANGED in revised_body
     assert 'Revision SHA-256:' in revised_body
     assert 'Selected claims without approved changes' in changes and UNCHANGED in changes
+    assert 'Researcher follow-up: Measure adhesion' in changes
     assert DRAFT in changes and candidate['digest'] in changes and candidate['url'] in changes
     assert api.get(source+'/original.pdf').raise_for_status().content == raw
     api.post(root+'/sources/'+saved['id']+'/review', json={'status':'retracted','reason':'Software test withdrawal.'}).raise_for_status()
@@ -131,3 +139,18 @@ def test_draft_context_cannot_turn_another_copy_of_the_same_study_into_support(t
     assert report['assessment'] == 'inconclusive'
     evidence = report['reviewed_claim']['evidence']
     assert 'draft-not-independent' in next(item for item in evidence if item['source_id'] == alternate['id'])['exclusions']
+
+
+
+def test_screen_draft_citation_exposes_missing_context_without_inferring_disagreement():
+    from ares.draft_review import screen_draft_citation
+
+    citation = {'title': 'Observation of WASP–107b', 'quote': 'NIRSpec recorded a transit spectrum.'}
+    fingerprint = {'subject': 'WASP-107b', 'measurement': 'NIRSpec',
+                   'study_design': 'transmission spectroscopy', 'conditions': 'primary transit'}
+    assert screen_draft_citation(citation, fingerprint) == {
+        'subject': 'present', 'measurement': 'present',
+        'study_design': 'unconfirmed', 'conditions': 'unconfirmed',
+    }
+    assert screen_draft_citation({**citation, 'title': 'Observation of WASP–107b2'}, fingerprint)[
+        'subject'] == 'unconfirmed'

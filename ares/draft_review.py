@@ -7,6 +7,30 @@ from .text_spans import sentence_spans
 DRAFT_RATIONALE = "Author draft excerpt; records the claim under review, not independent evidence."
 MAX_EXCERPTS = 100
 MAX_EXCERPT_LENGTH = 600
+_OBSERVATION = re.compile(
+    r"\b(?:detect(?:s|ed|ion)?|observ(?:es|ed|ation)|measur(?:es|ed|ement)|"
+    r"report(?:s|ed)|show(?:s|ed)|contain(?:s|ed)|increas(?:es|ed)|decreas(?:es|ed)|"
+    r"chang(?:es|ed)|var(?:ies|ied)|exceed(?:s|ed)|demonstrat(?:es|ed))\b", re.I,
+)
+
+
+def suggest_claims(excerpts):
+    """Mark observation wording for triage while retaining the underlying passages."""
+    return [{**excerpt, "suggested_claim": bool(_OBSERVATION.search(excerpt["quote"])
+             and not excerpt["quote"].endswith("?"))} for excerpt in excerpts]
+
+
+def screen_draft_citation(citation, fingerprint):
+    """Audit literal context in the passage; only the explicit subject is a gate."""
+    def normalized(value):
+        return " " + " ".join(re.findall(r"[^\W_]+", value.casefold())) + " "
+
+    text = normalized(citation["title"] + " " + citation["quote"])
+    fields = ("subject", "measurement", "study_design", "conditions")
+    context = {field: "present" if normalized(fingerprint[field]) in text else "unconfirmed"
+               for field in fields if fingerprint.get(field, "").strip()}
+    return context
+
 
 
 def draft_excerpts(text, locations, page=None):
