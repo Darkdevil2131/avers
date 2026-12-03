@@ -101,3 +101,22 @@ it('requires an explicit evidence selection before exporting a proposed revision
   expect(download).toHaveBeenCalledWith('/sources/s1/draft-revision.pdf','ares-proposed-draft.pdf',
     {source_digest:'version',changes:[{claim_id:'c1',candidate_id:'v1'}]});
 });
+
+it('shows measured passage coverage and opens a page with unselected excerpts', async()=>{
+  const api = vi.fn()
+    .mockResolvedValueOnce({source_digest:'version',pages:[1,2],candidates:[]})
+    .mockResolvedValueOnce({items:[],coverage:{scope:'A completed run is not a verified finding.',pages:[
+      {page:1,extraction:null,offered:0,selected:0,completed:0,current:0},
+      {page:2,extraction:'text_layer',offered:4,selected:2,completed:1,current:0,offer_capped:true},
+    ]}})
+    .mockResolvedValueOnce({source_digest:'version',pages:[1,2],candidates:[]});
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
+  await screen.findByLabelText('PDF page');
+  fireEvent.click(screen.getByRole('button',{name:'View or refresh combined review'}));
+  const summary = await screen.findByText('Draft passage coverage by page');
+  summary.parentElement.open = true;
+  expect(screen.getByText('No extracted text. Inspect the original.')).toBeTruthy();
+  expect(screen.getByText(/4 offered \(passage limit reached\); 2 selected; 1 completed/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Show page 2 excerpts'}));
+  await waitFor(()=>expect(api.mock.calls[2][0]).toBe('/projects/p1/sources/s1/draft-excerpts?page=2'));
+});

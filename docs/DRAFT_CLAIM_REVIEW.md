@@ -44,3 +44,13 @@ transitions, independent draft exclusion, replay and combined PDF export on
 the local LangGraph path. All three claims correctly remained inconclusive
 when the draft was the only source. This does not validate science accuracy
 or production hosting.
+
+## Passage coverage by page
+
+The draft packet and its PDF show how many eligible exact passages are offered,
+selected, and completed, plus how many completed runs have no known stale source
+or review records. Repeat selections of an identical span count once. The UI can
+open excerpts on pages with unselected passages. Pages with no extracted text and
+per-page limits are explicit. Counts describe the current packet (latest 40 saved
+claims), not all assertions, figures, tables or unextracted text in the draft.
+A completed run is not scientific verification.

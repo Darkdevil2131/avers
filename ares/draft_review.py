@@ -29,6 +29,44 @@ def draft_excerpts(text, locations, page=None):
     return excerpts, False
 
 
+def draft_review_coverage(text, metadata, items, packet_truncated):
+    """Measure only exact offered passages and currently visible packet reports."""
+    selected, complete, current = set(), set(), set()
+    for item in items:
+        loc = item["location"]
+        key = loc["page"], loc["start_offset"], loc["end_offset"]
+        selected.add(key)
+        if item["status"] == "completed" and item.get("report"):
+            complete.add(key)
+            report = item["report"]
+            if not report["outdated_sources"] and not report["review_links_changed"]:
+                current.add(key)
+    by_page = {location["page"]: location for location in metadata["locations"]}
+    pages = []
+    for page in range(1, metadata["page_count"] + 1):
+        loc = by_page.get(page)
+        offered, capped = draft_excerpts(text, [loc]) if loc else ([], False)
+        spans = {(page, row["start_offset"], row["end_offset"]) for row in offered}
+        pages.append({
+            "page": page,
+            "extraction": loc["method"] if loc else None,
+            "offered": len(spans),
+            "selected": len(spans & selected),
+            "completed": len(spans & complete),
+            "current": len(spans & current),
+            "offer_capped": capped,
+        })
+    return {
+        "pages": pages,
+        "packet_truncated": packet_truncated,
+        "scope": (
+            "Counts unique exact passages offered by the text extraction rules and reports in this packet. "
+            "A completed run is not a verified finding. Unextracted text, figures, tables, and missed claims "
+            "are not measured."
+        ),
+    }
+
+
 def draft_provenance(db, project_id, claim_id):
     return db.execute("""
         SELECT s.digest, d.study_id FROM evidence_links e JOIN sources s ON s.id=e.source_id
