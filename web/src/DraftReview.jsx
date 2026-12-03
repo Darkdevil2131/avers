@@ -120,14 +120,16 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
       <ol>{packet.items.map(item=><li key={item.claim_id}><strong>{item.status.replaceAll('_',' ')} · Page {item.location.page||'unknown'}</strong>
         <p>{item.statement}</p>
         {item.report&&<><p>Assessment: {item.report.assessment}</p><p>{item.report.summary}</p>
-          {(item.report.outdated_sources || item.report.review_links_changed) ?
+          {(item.report.outdated_sources?.length > 0 || item.report.review_links_changed) ?
             <p>Evidence or review records changed. Rerun this claim before relying on the assessment.</p> : null}
           {item.report.citations?.length > 0 && <ul aria-label="Citations">
             {item.report.citations.map(c => {
               const url = citationUrl(c.url);
               return <li key={c.label}>[{c.label}] {url ?
                 <a href={url} target="_blank" rel="noreferrer">{c.title}</a> : c.title}
-                {' · Characters '+c.start_offset+'–'+c.end_offset}</li>;
+                {' · Characters '+c.start_offset+'–'+c.end_offset}
+                {c.license_status && <p>{c.license_status}</p>}
+                {c.quote && <blockquote>{c.quote}</blockquote>}</li>;
             })}
           </ul>}
           {item.report.evidence_next_steps?.length > 0 && <ul aria-label="Next steps">

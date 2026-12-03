@@ -2,7 +2,7 @@ import json
 from typing import Literal
 from pydantic import BaseModel, Field
 from .study_identifiers import study_identifier
-from .draft_review import draft_digest
+from .draft_review import draft_provenance, matches_draft
 class Fingerprint(BaseModel):
     subject: str = Field(default="", max_length=300)
     variable: str = Field(default="", max_length=300)
@@ -108,14 +108,14 @@ def assess(db, claim):
         FROM evidence_links e JOIN sources s ON s.id=e.source_id AND s.project_id=?
         LEFT JOIN source_details d ON d.source_id=e.source_id WHERE e.claim_id=? ORDER BY e.created_at,e.id
     """, (claim["project_id"], claim["id"])).fetchall()
-    draft = draft_digest(db, claim["project_id"], claim["id"])
+    draft = draft_provenance(db, claim["project_id"], claim["id"])
     evidence, stances, groups = [], set(), set()
     for row in rows:
         item = dict(row)
         item["fingerprint"] = json.loads(item["fingerprint"])
         item["context"] = compare_context(fingerprint, item["fingerprint"])
         if (item["source_status"] == "active" and item["context"]["state"] == "compatible"
-                and (not draft or item["digest"] != draft)):
+                and not matches_draft(draft, item)):
             stances.add(item["stance"])
             groups.add(study_identifier(item["study_id"]))
         evidence.append(item)
@@ -175,7 +175,7 @@ def snapshot_reviewed_claim(db, project_id, run_id):
         ORDER BY e.created_at,e.id LIMIT ?
     """, (project_id, claim['id'], REVIEWED_LINK_LIMIT)).fetchall()
     count = rows[0]['link_count'] if rows else 0
-    draft = draft_digest(db, project_id, claim['id'])
+    draft = draft_provenance(db, project_id, claim['id'])
     fingerprint = json.loads(claim['fingerprint'])
     evidence, stances, groups = [], set(), {}
     for row in rows:
@@ -196,7 +196,7 @@ def snapshot_reviewed_claim(db, project_id, run_id):
             reasons.append(context['state'])
         if item['stance'] == 'neutral':
             reasons.append('neutral-stance')
-        if draft and item['digest'] == draft:
+        if matches_draft(draft, item):
             reasons.append('draft-not-independent')
         item['exclusions'] = reasons
         if not reasons:

@@ -55,9 +55,10 @@ it('updates queued drafts automatically and shows cited evidence and next steps'
     .mockResolvedValueOnce({items:[{...claim,status:'running'}]})
     .mockResolvedValueOnce({items:[{...claim,status:'completed',report:{
       assessment:'inconclusive',summary:'The study does not resolve the claim.',
-      outdated_sources:true,
+      outdated_sources:['s1'],
       citations:[
-        {label:'S1',title:'Source record',url:'https://example.org/paper',start_offset:12,end_offset:48},
+        {label:'S1',title:'Source record',url:'https://example.org/paper',start_offset:12,end_offset:48,
+         quote:'The recorded source passage.',license_status:'https://creativecommons.org/licenses/by/4.0/'},
         {label:'S2',title:'Unlinked record',url:'file:///example',start_offset:50,end_offset:72},
       ],
       evidence_next_steps:[{observed:'Population differs.',citations:['S1'],action:'Check the target population.'}],
@@ -73,6 +74,7 @@ it('updates queued drafts automatically and shows cited evidence and next steps'
     expect(screen.getByRole('status').textContent).toBe('1 of 1 reviews complete.');
     expect(screen.getByRole('link',{name:'Source record'}).getAttribute('href')).toBe('https://example.org/paper');
     expect(screen.queryByRole('link',{name:'Unlinked record'})).toBeNull();
+    expect(screen.getByText('The recorded source passage.')).toBeTruthy();
     expect(screen.getByText('Next: Check the target population.')).toBeTruthy();
     expect(screen.getByText(/Rerun this claim/)).toBeTruthy();
     await act(async()=>vi.advanceTimersByTimeAsync(15000));

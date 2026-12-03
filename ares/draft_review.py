@@ -1,6 +1,7 @@
 """Offer exact passages from a draft for human selection, never as proof."""
 import re
 
+from .study_identifiers import study_identifier
 from .text_spans import sentence_spans
 
 DRAFT_RATIONALE = "Author draft excerpt; records the claim under review, not independent evidence."
@@ -28,12 +29,26 @@ def draft_excerpts(text, locations, page=None):
     return excerpts, False
 
 
-def draft_digest(db, project_id, claim_id):
-    row = db.execute("""
-        SELECT s.digest FROM evidence_links e JOIN sources s ON s.id=e.source_id
+def draft_provenance(db, project_id, claim_id):
+    return db.execute("""
+        SELECT s.digest, d.study_id FROM evidence_links e JOIN sources s ON s.id=e.source_id
         JOIN source_details d ON d.source_id=s.id
         WHERE e.claim_id=? AND s.project_id=? AND e.stance='neutral' AND e.rationale=?
           AND d.origin='user_pdf'
         ORDER BY e.created_at,e.id LIMIT 1
         """, (claim_id, project_id, DRAFT_RATIONALE)).fetchone()
-    return row["digest"] if row else None
+
+
+
+def draft_digest(db, project_id, claim_id):
+    draft = draft_provenance(db, project_id, claim_id)
+    return draft["digest"] if draft else None
+
+
+def matches_draft(draft, source):
+    if draft is None:
+        return False
+    study = study_identifier(draft["study_id"])
+    return draft["digest"] == source["digest"] or (
+        bool(study) and study in {study_identifier(source["study_id"]), study_identifier(source["url"])}
+    )

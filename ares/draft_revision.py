@@ -1,5 +1,6 @@
 """Reflow extracted draft text with explicitly selected, cited evidence wording."""
 import hashlib
+import json
 import re
 from urllib.parse import urlsplit
 
@@ -9,6 +10,19 @@ _REUSABLE = re.compile(r'https://creativecommons.org/(?:licenses/by/[134]\.0|pub
 _OPEN_ORIGINS = {'europepmc_fulltext', 'ncbi_oai_fulltext', 'ncbi_bioc_fulltext'}
 
 
+def reusable_quote(citation):
+    if citation.get('origin') not in _OPEN_ORIGINS:
+        return False
+    url = urlsplit(citation['url'])
+    if url.scheme != 'https' or url.hostname not in {'europepmc.org', 'pmc.ncbi.nlm.nih.gov'}:
+        return False
+    license_status = citation.get('license_status', '')
+    return bool(_REUSABLE.fullmatch(license_status) or (
+        citation['origin'] == 'ncbi_bioc_fulltext' and license_status in
+        {'CC BY (NCBI BioC license metadata)', 'CC0 (NCBI BioC license metadata)'}
+    ))
+
+
 def revision_candidates(report, draft_digest, draft_study_id=""):
     if report.get('outdated_sources') or report.get('review_links_changed'):
         return []
@@ -16,17 +30,9 @@ def revision_candidates(report, draft_digest, draft_study_id=""):
     result = []
     for finding in report.get('findings', []):
         c = citations.get(finding['citation'])
-        if not c or c.get('origin') not in _OPEN_ORIGINS or c.get('digest') == draft_digest:
+        if not c or c.get('digest') == draft_digest or not reusable_quote(c):
             continue
         if draft_study_id and study_identifier(draft_study_id) in {evidence_identity(c), study_identifier(c['url'])}:
-            continue
-        url = urlsplit(c['url'])
-        if url.scheme != 'https' or url.hostname not in {'europepmc.org', 'pmc.ncbi.nlm.nih.gov'}:
-            continue
-        license_status = c.get('license_status', '')
-        if not (_REUSABLE.fullmatch(license_status)
-                or (c['origin'] == 'ncbi_bioc_fulltext' and license_status in
-                    {'CC BY (NCBI BioC license metadata)', 'CC0 (NCBI BioC license metadata)'})):
             continue
         start, end = finding['start_offset'], finding['end_offset']
         quote = finding['statement']
@@ -36,14 +42,15 @@ def revision_candidates(report, draft_digest, draft_study_id=""):
             continue
         key = hashlib.sha256(f"{report['run_id']}:{c['source_id']}:{c['digest']}:{start}:{end}".encode()).hexdigest()
         result.append({'id': key, 'quote': quote, 'title': c['title'], 'url': c['url'],
-                       'license': license_status, 'digest': c['digest'], 'start_offset': start,
+                       'license': c['license_status'], 'retrieved_at': c.get('retrieved_at'),
+                       'digest': c['digest'], 'start_offset': start,
                        'end_offset': end, 'run_id': report['run_id']})
         if len(result) == 3:
             break
     return result
 
 
-def revision_markdown(text, source_digest, locations, page_count, changes, *, selected_count, truncated):
+def revision_markdown(text, source_digest, locations, page_count, changes, *, review_items, truncated):
     """Replace only exact, non-overlapping spans; do not edit the archive."""
     ordered = sorted(changes, key=lambda row: row['location']['start_offset'])
     pages = {row['page']: row for row in locations}
@@ -56,10 +63,14 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, se
                 or text[start:end] != item['statement']):
             raise ValueError('Selected changes overlap or no longer match the draft')
         previous_end = end
+    version = hashlib.sha256(json.dumps({
+        'draft': source_digest, 'changes': ordered, 'review': review_items, 'truncated': truncated,
+    }, sort_keys=True).encode()).hexdigest()
     lines = [
         '# ARES proposed research draft', '',
         f'Original extracted text SHA-256: {source_digest}',
-        f'Confirmed wording changes: {len(changes)}. Saved claims shown in review: {selected_count}.',
+        f'Revision SHA-256: {version}',
+        f'Confirmed wording changes: {len(changes)}. Saved claims shown in review: {len(review_items)}.',
         'This draft is reflowed from extracted text. Original layout, figures, and unreadable text are not reproduced.',
         'The original file is unchanged. Unselected passages are preserved, not verified.',
         'Quoted findings are candidate evidence, not a scientific verdict. Check the original methods and context.',
@@ -93,4 +104,21 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, se
             f'License: {candidate["license"]}. Source characters {candidate["start_offset"]}–{candidate["end_offset"]}.',
             f'Source text SHA-256: {candidate["digest"]}. Research run: {candidate["run_id"]}.',
         ]
+        if candidate['retrieved_at']:
+            lines.append(f"Source retrieved {candidate['retrieved_at']}.")
+    edited_ids = {item['claim_id'] for item in ordered}
+    remaining = [item for item in review_items if item['claim_id'] not in edited_ids]
+    if remaining:
+        lines += ['', '# Selected claims without approved changes']
+    for item in remaining:
+        location = item['location']
+        report = item.get('report')
+        lines += ['', f"## Original page {location['page'] or 'unknown'}", item['statement'],
+                  f"Review status: {item['status'].replace('_', ' ')}."]
+        if report:
+            lines.append(f"Assessment in saved run: {report['assessment']}.")
+            if report['outdated_sources'] or report['review_links_changed']:
+                lines.append('Evidence or review records changed. Rerun this claim before relying on the assessment.')
+            elif report['evidence_next_steps']:
+                lines.append('Next: ' + report['evidence_next_steps'][0]['action'])
     return '\n'.join(lines) + '\n'
