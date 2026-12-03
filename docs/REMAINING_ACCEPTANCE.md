@@ -1,5 +1,22 @@
 # Release acceptance update, 3 December 2026
 
+After PR #60, the [WASP-39b workflow case](WASP39B_DRAFT_CASE.md) reproduced
+an approved PDF revision using a known paper. It did not test autonomous discovery
+or inference. The phase work and [role map](AGENT_RESPONSIBILITIES.md) are tracked
+as four distinct release gates:
+
+1. Run and verify all research responsibilities, including actual domain-specialist
+   behavior, an independent Critic, and safe cancellation/lease recovery.
+2. Measure whole-draft claim coverage, find independent evidence in both directions,
+   deliver lawful source artifacts where available, and export reviewed revisions.
+3. Run a frozen expert-reviewed evaluation across all three launch domains. Report
+   raw numerators and denominators, 85% first evidence match, 90% any match, 0.85
+   contradiction macro-F1 targets, misses and abstentions separately by domain.
+4. Run sustained genuine local inference, tenant isolation, backup/restore and
+   rollback on the intended ₹0 host, not just disposable CI.
+
+The historical numbers below describe development cohorts, not release acceptance.
+
 Current reviewed base is main at 6955d928aa7601c5aa867b6011f19127840fd176, after merged PR #48. Production scientific acceptance remains open. PR #49 adds per-case evaluation artifacts and audited replay of experimental model context. The bounded-context experiment regressed on the larger cohort and is rejected by deployed configuration. Its code is retained only for reproducible evaluation; see [the measured comparison](claim-context-comparison.json).
 
 PR #50 builds on merged #49 (main `acdc7640e1a8074102b3fa5725d854eca2c9c42c`). Expanded training improves first evidence matches from 24/50 to 25/50 and 8/15 to 10/15 on two development cohorts. A 30-paper full-text transfer check favors v2 over the expanded v3 model (8 versus 7 first matches, 12 versus 11 any matches), so v2 becomes the default for new runs and v3 remains optional. The previous lexical default scored 1 first match and 2 any matches in that full-text comparison. All results concern selected evidence, not scientific answer correctness. [Details and reproducible records](STUDY_RANKING.md).

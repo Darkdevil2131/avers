@@ -137,7 +137,9 @@ class EvidenceCollector:
                 self.urls.add(record['url'])
                 fresh.append(record)
         if fresh:
-            self.store_sources(fresh)
+            if not self.store_sources(fresh):
+                self.audit['bounded'] = True
+                return
             self.records.extend(fresh)
         self.audit['metadata_records'] = len(self.urls)
         if search_succeeded:
@@ -197,9 +199,12 @@ class EvidenceCollector:
                 self.audit['bounded'] = True
             elif records:
                 source_ids = self.store_sources(records)
-                self.records.extend(records)
-                self.audit['abstracts_stored'] = len(source_ids)
-                branch.update(status='collected', source_ids=source_ids)
+                if source_ids:
+                    self.records.extend(records)
+                    self.audit['abstracts_stored'] = len(source_ids)
+                    branch.update(status='collected', source_ids=source_ids)
+                else:
+                    self.audit['bounded'] = True
             else:
                 branch['status'] = 'no_eligible_abstracts'
         self.event('abstract_search_completed', {**branch, 'count': self.audit['abstracts_stored']})
@@ -218,7 +223,11 @@ class EvidenceCollector:
             self.audit['errors'].append({'stage': 'fulltext', **details})
             self.event('document_rejected', details)
             return
-        source_id, = self.store_sources([document])
+        source_ids = self.store_sources([document])
+        if not source_ids:
+            self.audit['bounded'] = True
+            return
+        source_id, = source_ids
         self.audit['fulltext_stored'] += 1
         details = {'source_id': source_id, 'pmcid': pmcid,
                    'characters': len(document['text']), 'license': document['license_status']}

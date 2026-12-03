@@ -4,7 +4,9 @@ Set `ARES_ORCHESTRATION=langgraph` for the existing research worker (including
 Docker Compose). The default remains `legacy` during the comparison; reverting
 the environment variable rolls it back without changing the database.
 
-The evidence graph runs separate gathering, extraction, and critique stages.
+The graph runs separate gathering, extraction, critique, optional selected-claim
+screening and investigation, and report synthesis. See the
+[role mapping and open work](AGENT_RESPONSIBILITIES.md).
 Only an external-enabled run can enter the bounded follow-up stage. Each
 stage checks that the authenticated queue's worker attempt still owns the run;
 the worker fences stage-completion events and final report writes to that attempt.

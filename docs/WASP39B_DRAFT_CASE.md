@@ -54,8 +54,40 @@ The output includes the original and revised PDFs, combined review PDF, primary-
 
 ## Requirements still open
 
-The [repo acceptance checklist](REMAINING_ACCEPTANCE.md) records thresholds of 85% first evidence match, 90% any match, and 0.85 contradiction macro-F1. This case is one reproducible workflow check outside any scientific holdout. The original research sheet and Development Report were unavailable in the checkout and attachments. The exact original seven-role definitions and any report gates absent from the repo checklist remain unverified.
+The [repo acceptance checklist](REMAINING_ACCEPTANCE.md) records thresholds of 85% first evidence match, 90% any match, and 0.85 contradiction macro-F1. This case is one reproducible workflow check outside any scientific holdout. The original design and Development Report were not available during this case. The subsequent [design-to-code responsibility map](AGENT_RESPONSIBILITIES.md) records what was confirmed from the two documents.
 
 The selected-excerpt API accepts an optional `fingerprint` in `draft-claims` and each `draft-batch` entry. Older requests keep their existing behavior and batch identity. A reviewer can use `POST /claims/{claim_id}/evidence` and rerun that claim to get an assessed report. Draft copies with the same recorded study identifier are excluded from reviewed assessments. The browser shows exact quotes for sources eligible under the reuse policy. Use the case script for the context-entry step, then open **Source library → Review draft claims → View or refresh combined review**, choose the supported passage and download the proposed revised PDF.
 
 Launch still requires the seven executing responsibilities, whole-draft coverage and case-specific follow-up, independent evaluation across Space, Medicine and Technology with misses, false contradictions and abstentions reported, and sustained local inference and backup/restore on the intended host. The disposable test stack provisions no hosting and establishes no durable ₹0 deployment.
+
+## Separate unseeded discovery probe
+
+After the initial selected-excerpt case, a fresh disposable SQLite project ran
+the following request to the authenticated project runs API. No sources were
+imported and no paper identifier was submitted. Only the public astronomy
+question left the test stack; no draft was uploaded in this probe.
+
+```json
+{
+  "question": "Did JWST detect carbon dioxide in the atmosphere of WASP-39b?",
+  "mode": "evidence_only",
+  "external": true,
+  "crossref": true
+}
+```
+
+With opt-in LangGraph and lexical retrieval, the live run stored five Europe PMC
+metadata records, four licensed Crossref abstracts and four full texts. One
+Europe PMC full-text timeout recovered via the existing NCBI BioC fallback.
+Collection correctly reported a partial search because the budget was reached.
+The detection paper (DOI `10.1038/s41586-022-05269-w`) was the first of eight
+citations, and its exact detection sentence was the first candidate finding.
+Three citations concerned Earth carbon dioxide or carbon capture, showing
+the search still surfaced off-topic material. The other two findings concerned
+water/methane and sulfur dioxide rather than direct CO₂ support. The workflow
+does not convert candidate findings into a scientific verdict.
+
+This is one targeted, already-known-answer discovery probe, not independent
+acceptance or a multi-claim evaluation. It did not discover evidence for transit
+variability, test model inference, establish study independence, or verify
+an intended production host. Future runs can differ with provider availability.
