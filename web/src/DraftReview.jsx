@@ -1,3 +1,4 @@
+import DataLocations from './DataLocations';
 import React, {useEffect, useRef, useState} from 'react';
 import {fields as contextFields} from './Evidence.jsx';
 
@@ -189,6 +190,7 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
                 {' · Characters '+c.start_offset+'–'+c.end_offset}
                 {c.license_status && <p>{c.license_status}</p>}
                 {c.quote && <blockquote>{c.quote}</blockquote>}
+                <DataLocations locations={c.data_locations}/>
                 {c.space_observation && <p>Observation context · {Object.entries(c.space_observation)
                   .map(([field,state])=>field+' '+state).join(' · ')}</p>}
                 {decision && <p>Critic · {decision.reason}

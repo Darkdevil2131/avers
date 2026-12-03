@@ -195,3 +195,30 @@ def test_open_access_jats_table_preserves_rows_headers_and_spans():
     assert parsed['rows'][0][0]['header']
     assert parsed['rows'][2][2]['text'] == '20'
     assert not doc['document']['tables_bounded']
+
+
+def test_publisher_data_availability_pointer_is_scoped_and_traceable_in_report(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
+    monkeypatch.setenv("ARES_ORCHESTRATION", "langgraph")
+    fixture = XML.replace(b'<article-meta>', b'<article-meta><article-id pub-id-type="pmc">123</article-id>')
+    fixture = fixture.replace(b'<back>', b'''<back>
+      <notes notes-type="data-availability"><title>Data availability</title><p>
+        Software fixture, JWST programme ERS 1366 (observation #4).
+        <ext-link xlink:href="https://mast.stsci.edu">MAST</ext-link>
+        <ext-link xlink:href="https://mast.stsci.edu.evil.example">Lookalike</ext-link>
+        <ext-link xlink:href="https://mast.stsci.edu@evil.example/">Wrong host</ext-link>
+      </p></notes>''')
+    doc = parse_jats(fixture, "PMC123")
+    [entry] = doc["document"]["data_locations"]
+    assert entry["url"] == "https://mast.stsci.edu"
+    assert (entry["programme"], entry["observation"], entry["paragraph"]) == ("1366", "4", 1)
+    assert entry["reuse_status"] == "unverified"
+    api = client(tmp_path)
+    pid = project(api)
+    with api.app.state.engine.database.connect() as db:
+        api.app.state.engine.database.add_source(db, pid, doc, "alice")
+    rid = run(api, pid)
+    report = api.get(f"/projects/{pid}/runs/{rid}/report").raise_for_status().json()
+    assert report["assessment"] == "inconclusive"
+    [pointer] = report["citations"][0]["data_locations"]
+    assert pointer == {**entry, "archived_article_sha256": doc["document"]["original_sha256"]}
