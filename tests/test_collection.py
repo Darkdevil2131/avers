@@ -412,3 +412,21 @@ def test_draft_follow_up_uses_deferred_root_and_preserves_four_document_budget()
     assert attempted == ['PMC1', 'PMC2']
     collector.collect('counterevidence', 'opposition', 'software test', 4)
     assert attempted == ['PMC1', 'PMC2', 'PMC3', 'PMC4']
+
+
+def test_wasp_follow_up_anchors_exact_target_and_measurement_in_question_only():
+    from ares.collection import draft_counterevidence
+
+    strategy, query, _ = draft_counterevidence("Did JWST detect CO₂, carbon dioxide, on WASP–39 b?")
+    assert strategy == "counterevidence"
+    assert query.startswith('("WASP-39b" OR "WASP-39 b") AND ("CO2" OR "carbon dioxide")')
+    assert '"did"' not in query and '"detect"' not in query
+    assert '"non-detection"' in query
+    for ambiguous in ("Did WASP-39b and WASP-107b both have CO2?",
+                      "Did JWST detect sulphur dioxide on WASP-39b?",
+                      "Did JWST detect methane on WASP-39b?",
+                      "What do we know about CO2 and SO2 on WASP-39b?",
+                      "Did JWST detect CO2 around the host star WASP-39?",
+                      "Does humidity affect coating stability?"):
+        assert draft_counterevidence(ambiguous)[1].endswith(
+            'AND (replication OR disagreement OR "non-detection" OR comparison)')
