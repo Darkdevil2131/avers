@@ -123,7 +123,8 @@ def test_pdf_upload_ocr_provenance_and_download(tmp_path):
     assert other.get(report_route + '.pdf').status_code == 404
 
 
-def test_upload_at_ten_mb_is_archived_but_does_not_start_research(tmp_path):
+def test_upload_at_ten_mb_is_archived_but_does_not_start_research(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
     api = client(tmp_path, auto=False)
     pid = project(api)
     root = f'/projects/{pid}'
@@ -139,6 +140,18 @@ def test_upload_at_ten_mb_is_archived_but_does_not_start_research(tmp_path):
     assert original.status_code == 200 and sha256(original.content).digest() == sha256(raw).digest()
     assert api.post(route, content=raw + b' ', headers=headers).status_code == 413
     assert api.get(root + '/runs').json() == []
+    run = api.post(root + '/runs', json={'question':'What humidity and adhesion does the coating table report?',
+                                        'mode':'evidence_only'}).raise_for_status().json()['id']
+    assert api.app.state.engine.run_once()
+    run_root = root + '/runs/' + run
+    sources = api.get(run_root + '/report').raise_for_status().json()['source_manifest']
+    assert sources[0]['original']['format'] == 'pdf'
+    saved_pdf = run_root + '/sources/' + response.json()['id'] + '/original'
+    downloaded = api.get(saved_pdf).raise_for_status()
+    assert downloaded.content == raw
+    assert 'no-store' in downloaded.headers['cache-control']
+    outsider = TestClient(api.app, headers={'Authorization': 'Bearer ' + KEYS['bob']})
+    assert outsider.get(saved_pdf).status_code == 404
 
 
 def test_pdf_authorizes_before_reading_and_rejects_too_many_pages(tmp_path):
