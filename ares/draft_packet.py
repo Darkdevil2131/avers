@@ -20,6 +20,9 @@ def packet_markdown(items, truncated=False, coverage=None):
                 cap = " (passage limit reached)" if page["offer_capped"] else ""
                 lines.append(f"- Page {page['page']}: {page['offered']} offered{cap}; {page['selected']} selected; "
                              f"{page['completed']} completed; {page['current']} without known stale evidence.")
+                if page.get("selected_outside_offered"):
+                    lines.append(f"  {page['selected_outside_offered']} selected outside offered passages; "
+                                 f"{page['completed_outside_offered']} completed.")
         lines.append("")
     for index, item in enumerate(items, 1):
         location = item["location"]

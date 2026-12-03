@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from .database import AccessDenied, StorageBudget, StorageUnavailable, Database, now
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
-from .draft_review import DRAFT_RATIONALE, draft_excerpts, draft_review_coverage, suggest_claims
+from .draft_review import DRAFT_RATIONALE, draft_excerpts, draft_review_coverage, recover_excerpt, suggest_claims
 from .draft_packet import packet_markdown
 from .draft_revision import reusable_quote, revision_candidates, revision_markdown
 from .providers import EuropePMC
@@ -52,6 +52,7 @@ class DraftClaimInput(BaseModel):
     source_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     fingerprint: Fingerprint | None = None
     statement: str | None = Field(default=None, min_length=8, max_length=600)
+    recovered: bool = False
 
 class DraftBatchInput(BaseModel):
     excerpts: list[DraftClaimInput] = Field(min_length=1, max_length=8)
@@ -526,17 +527,24 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             metadata = json.loads(row["metadata"])
             locations = metadata["locations"]
             excerpts, truncated = draft_excerpts(row["text"], locations, page)
+            location = next((item for item in locations if item["page"] == page), None)
+            page_snapshot = ({**location, "text": row["text"][location["start"]:location["end"]]}
+                             if location else None)
         return {"source_digest": row["digest"], "candidates": suggest_claims(excerpts), "truncated": truncated,
-                "blank_pages": metadata["blank_pages"],
+                "blank_pages": metadata["blank_pages"], "page_snapshot": page_snapshot,
                 "pages": sorted({item["page"] for item in locations}),
                 "scope": "Extracted draft passages for selection, not verified claims or evidence."}
 
     def verify_draft_excerpt(row, body):
         if row["digest"] != body.source_digest:
             raise HTTPException(409, "Draft snapshot changed; reload the excerpts")
-        candidates, _ = draft_excerpts(row["text"], json.loads(row["metadata"])["locations"], body.page)
-        excerpt = next((c for c in candidates if (c["start_offset"], c["end_offset"])
-                        == (body.start_offset, body.end_offset)), None)
+        locations = json.loads(row["metadata"])["locations"]
+        if body.recovered:
+            excerpt = recover_excerpt(row["text"], locations, body.page, body.start_offset, body.end_offset)
+        else:
+            candidates, _ = draft_excerpts(row["text"], locations, body.page)
+            excerpt = next((c for c in candidates if (c["start_offset"], c["end_offset"])
+                            == (body.start_offset, body.end_offset)), None)
         if excerpt is None:
             raise HTTPException(422, "Select an exact draft excerpt")
         if body.statement is not None and len(body.statement.strip()) < 8:
@@ -556,6 +564,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
         storage.audit(db, project_id, user, "draft_claim_recorded", {
             "claim_id": claim_id, "source_id": source_id, "source_digest": selection.source_digest,
             "page": selection.page, "start_offset": selection.start_offset, "end_offset": selection.end_offset,
+            "recovered": selection.recovered,
         })
         return {"id": claim_id, "statement": statement, "assessment": "unverified"}
 
@@ -650,10 +659,12 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 entry["report"] = {key: report.get(key, []) for key in
                                    ("assessment", "summary", "evidence_next_steps", "outdated_sources",
                                     "review_links_changed")}
+                space_decisions = report.get("critique", {}).get("space_observation_review", [])
+                entry["report"]["space_observation_review"] = space_decisions
                 entry["report"]["citations"] = [
                     {
                         **{key: c[key] for key in ("label", "title", "url", "digest", "start_offset", "end_offset",
-                                                  "license_status", "retrieved_at", "draft_context") if key in c},
+                                                  "license_status", "retrieved_at", "draft_context", "space_observation") if key in c},
                         **({"quote": c["quote"]} if reusable_quote(c) else {}),
                     }
                     for c in report["citations"]

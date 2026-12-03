@@ -81,7 +81,7 @@ def test_draft_coverage_counts_unique_spans_and_marks_unreadable_and_capped_page
     assert result["packet_truncated"]
     assert result["pages"] == [
         {"page": 1, "extraction": "text_layer", "offered": 100, "selected": 2, "completed": 2,
-         "current": 1, "offer_capped": True},
+         "current": 1, "offer_capped": True, "selected_outside_offered": 0, "completed_outside_offered": 0},
         {"page": 2, "extraction": None, "offered": 0, "selected": 0, "completed": 0,
-         "current": 0, "offer_capped": False},
+         "current": 0, "offer_capped": False, "selected_outside_offered": 0, "completed_outside_offered": 0},
     ]

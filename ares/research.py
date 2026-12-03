@@ -9,10 +9,11 @@ from .database import now
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
 from .retrieval import hybrid_search
+from . import space_review
 from .draft_review import draft_provenance, matches_draft, screen_draft_citation
 from .research_gaps import evidence_next_steps
 from .agents import (
-    critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
+    critique, extract_for_report as extract, finding_candidates, plan, propose, propose_exposure_test, proposal_critic, select_findings,
 )
 from uuid import uuid4
 from . import claim_review, critic_clauses, rationale_ranker, study_ranker
@@ -130,6 +131,7 @@ class ResearchEngine:
             draft = draft_provenance(db, run["project_id"], run_selected_claim["id"]) if run_selected_claim else None
             excluded_draft = draft["digest"] if draft else None
             draft_context = json.loads(run_selected_claim["fingerprint"]) if draft else {}
+            space_case = space_review.recognized_object(draft_context.get("subject", ""))
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
             evidence_only = db.execute("SELECT 1 FROM evidence_only_runs WHERE run_id=?", (run_id,)).fetchone() is not None
             research_plan = plan(run["question"])
@@ -202,6 +204,8 @@ class ResearchEngine:
                                 exclusions["subject_unconfirmed"] += 1
                                 continue
                             citation["draft_context"] = context
+                        if space_case:
+                            citation["space_observation"] = space_review.examine(citation, draft_context)
                         if passage.get("origin") == "user_pdf":
                             source_id = passage["source_id"]
                             if source_id not in pdf_documents:
@@ -227,13 +231,20 @@ class ResearchEngine:
             def extract_passages(retrieved):
                 citations, _ = retrieved
                 select = self.selector[0] if self.selector else extract
-                return select(citations, run["question"])
+                ranked = select(citations, run["question"])
+                if space_case and all(draft_context.get(field) for field in ("variable", "measurement", "study_design")):
+                    candidates = finding_candidates(citations, run["question"])
+                    prioritized = space_review.prioritize_observations(candidates, ranked, draft_context)
+                    return select_findings(prioritized, citations, diversify=False)
+                return ranked
 
             def review_findings(retrieved, findings):
                 citations, retrieval = retrieved
                 with dbs.connect() as db:
                     contexts = reviewed_finding_contexts(db, run["project_id"], findings)
                 criticism = critique(findings, citations, contexts, compare_outcomes=self.critic_policy == critic_clauses.POLICY)
+                if space_case:
+                    criticism["space_observation_review"] = space_review.review(citations, None)
                 return citations, retrieval, findings, criticism
 
             def assess_passages(retrieved=None):
@@ -435,6 +446,8 @@ class ResearchEngine:
                     return False
                 reviewed_claim = snapshot_reviewed_claim(db, run["project_id"], run_id)
                 assessment = reviewed_claim["assessment"] if reviewed_claim else "inconclusive"
+                if space_case:
+                    criticism["space_observation_review"] = space_review.review(citations, reviewed_claim)
                 if not evidence_only:
                     dbs.event(db,run_id,"reasoner_completed",{k:v for k,v in inference.items() if k!='proposals'})
                 dbs.event(db,run_id,"extract",{"candidate_claims":len(findings),"methods":sorted({finding["method"] for finding in findings})})
@@ -444,11 +457,14 @@ class ResearchEngine:
                     dbs.event(db, run_id, "hypothesize", {
                         "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
                     })
+                next_steps = evidence_next_steps(comparison, criticism, collection, reviewed_claim)
+                if space_case and assessment == "inconclusive":
+                    next_steps.insert(0, space_review.needed_observation(draft_context))
                 report = {
                     "run_id": run_id, "question": run["question"], "retrieval":retrieval, "collection": collection,
                     "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,
                     "assessment": assessment, "calibrated": False,
-                    "evidence_next_steps": evidence_next_steps(comparison, criticism, collection, reviewed_claim),
+                    "evidence_next_steps": next_steps,
                     "summary": summary,
                     "summary_status": ("reported measurements" if count and comparison["required_conditions"]
                                        else "quoted candidate observations" if count else "evidence coverage"),

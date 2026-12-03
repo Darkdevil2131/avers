@@ -13,11 +13,24 @@ _OBSERVATION = re.compile(
     r"chang(?:es|ed)|var(?:ies|ied)|exceed(?:s|ed)|demonstrat(?:es|ed))\b", re.I,
 )
 
+_CLASSIFICATION = re.compile(
+    r"^The [^.!?]{3,120}\b(?:is|was|are|were)\s+(?:an?|the)\s+[^.!?]{3,160}\.$", re.I,
+)
+
 
 def suggest_claims(excerpts):
     """Mark observation wording for triage while retaining the underlying passages."""
-    return [{**excerpt, "suggested_claim": bool(_OBSERVATION.search(excerpt["quote"])
+    return [{**excerpt, "suggested_claim": bool((_OBSERVATION.search(excerpt["quote"])
+                                      or _CLASSIFICATION.fullmatch(" ".join(excerpt["quote"].split())))
              and not excerpt["quote"].endswith("?"))} for excerpt in excerpts]
+
+
+def recover_excerpt(text, locations, page, start, end):
+    """Recover only a bounded contiguous span of the checked page snapshot."""
+    location = next((item for item in locations if item["page"] == page), None)
+    if (location and location["start"] <= start < end <= location["end"]
+            and 8 <= end - start <= MAX_EXCERPT_LENGTH and len(text[start:end].strip()) >= 8):
+        return {"quote": text[start:end], "page": page, "start_offset": start, "end_offset": end}
 
 
 def screen_draft_citation(citation, fingerprint):
@@ -71,6 +84,7 @@ def draft_review_coverage(text, metadata, items, packet_truncated):
         loc = by_page.get(page)
         offered, capped = draft_excerpts(text, [loc]) if loc else ([], False)
         spans = {(page, row["start_offset"], row["end_offset"]) for row in offered}
+        outside = {span for span in selected if span[0] == page} - spans
         pages.append({
             "page": page,
             "extraction": loc["method"] if loc else None,
@@ -79,6 +93,8 @@ def draft_review_coverage(text, metadata, items, packet_truncated):
             "completed": len(spans & complete),
             "current": len(spans & current),
             "offer_capped": capped,
+            "selected_outside_offered": len(outside),
+            "completed_outside_offered": len(outside & complete),
         })
     return {
         "pages": pages,
