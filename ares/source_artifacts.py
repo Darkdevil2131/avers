@@ -5,8 +5,10 @@ import hashlib
 import re
 
 from .documents import ALLOWED_LICENSE
+from .pdf_documents import PDF_BYTES
 
 MAX_BASE64_BYTES = 6_000_000
+MAX_PDF_BASE64_BYTES = 4 * ((PDF_BYTES + 2) // 3)
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -20,7 +22,7 @@ def artifact_descriptor(origin, license_status, document):
                     or (origin == "ncbi_oai_fulltext" and fmt == "oai_pmh_jats"
                         and document.get("envelope_identity") == "matched"))
     if (origin == "user_pdf" and fmt == "pdf"
-            and isinstance(content, str) and len(content) <= MAX_BASE64_BYTES):
+            and isinstance(content, str) and len(content) <= MAX_PDF_BASE64_BYTES):
         return {"format": "pdf", "sha256": digest, "access": "project_upload"}
     if (xml_identity and isinstance(xml, str) and len(xml) <= MAX_BASE64_BYTES
             and isinstance(license_status, str) and ALLOWED_LICENSE.fullmatch(license_status)
@@ -37,12 +39,16 @@ def artifact_descriptor(origin, license_status, document):
 def verified_artifact(descriptor, document):
     key = "original_xml_base64" if descriptor["format"] == "xml" else "original_content_base64"
     encoded = document[key]
-    if len(encoded) > MAX_BASE64_BYTES:
+    pdf = descriptor["format"] == "pdf"
+    limit = MAX_PDF_BASE64_BYTES if pdf else MAX_BASE64_BYTES
+    if len(encoded) > limit:
         raise ValueError("Stored source archive exceeds the export budget")
     try:
         content = base64.b64decode(encoded, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise ValueError("Stored source archive did not decode") from exc
+    if pdf and len(content) > PDF_BYTES:
+        raise ValueError("Stored source archive exceeds the export budget")
     if hashlib.sha256(content).hexdigest() != descriptor["sha256"]:
         raise ValueError("Stored source archive failed integrity verification")
     return content

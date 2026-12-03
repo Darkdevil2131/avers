@@ -64,3 +64,20 @@ def test_report_download_is_citation_scoped_tenant_scoped_and_integrity_checked(
     assert api.get(root + f"/sources/{uncited}/original").status_code == 404
     assert corrupt in manifest
     assert api.get(root + f"/sources/{corrupt}/original").status_code == 409
+
+
+def test_document_archive_size_is_specific_to_the_uploaded_pdf():
+    from ares.pdf_documents import PDF_BYTES
+    raw = b'x' * PDF_BYTES
+    document = {'original_format':'pdf', 'original_sha256':hashlib.sha256(raw).hexdigest(),
+                'original_content_base64':base64.b64encode(raw).decode()}
+    descriptor = artifact_descriptor('user_pdf', 'Private test fixture', document)
+    assert descriptor['access'] == 'project_upload'
+    assert verified_artifact(descriptor, document) == raw
+    assert artifact_descriptor('user_supplied', 'Private test fixture', document) is None
+    # Base64 can have the same encoded length for 10 MB and 10 MB + 1 byte.
+    document['original_content_base64'] = base64.b64encode(raw + b'x').decode()
+    with pytest.raises(ValueError, match='export budget'):
+        verified_artifact(descriptor, document)
+    public_document = dict(meta(), original_xml_base64=document['original_content_base64'])
+    assert artifact_descriptor('europepmc_fulltext', LICENSE, public_document) is None
