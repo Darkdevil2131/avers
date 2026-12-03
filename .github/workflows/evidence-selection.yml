@@ -10,6 +10,7 @@ on:
       - 'scripts/evaluate_passage_backfill.py'
       - 'scripts/evaluate_expanded_ranker.py'
       - 'scripts/evaluate_qasper_selection.py'
+      - 'scripts/evaluate_question_ranker.py'
       - 'scripts/qasper_workload.py'
       - '.github/workflows/evidence-selection.yml'
 permissions:
@@ -40,6 +41,12 @@ jobs:
         run: |
           python scripts/evaluate_qasper_selection.py --output /tmp/qasper-selection.json
           cmp /tmp/qasper-selection.json docs/qasper-selection-v3.json
+      - name: Reproduce opt-in question ranker and run paper-disjoint comparison
+        run: |
+          curl -fsSL --max-time 45 https://qasper-dataset.s3.us-west-2.amazonaws.com/qasper-train-dev-v0.3.tgz -o /tmp/qasper-train-dev.tgz
+          python scripts/evaluate_question_ranker.py --train-archive /tmp/qasper-train-dev.tgz --output /tmp/question-weights.json
+          cmp /tmp/question-weights.json ares/question_weights_v1.json
+          python scripts/evaluate_question_ranker.py --output /tmp/question-selection.json
       - name: Compare sparse-corpus retrieval on fixed and separate questions
         run: |
           python scripts/prepare_models.py

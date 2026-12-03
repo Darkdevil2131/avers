@@ -60,9 +60,10 @@ def diagnostic_offsets(case, citations, offered, eligible, final):
             'counts': {'retrieved_passage': len(citations), 'raw_sentence': len(offered),
                        'eligible_sentence': len(eligible), 'final_three': len(final)}}
 
-def evaluate(cases, *, backfill_sparse=False, diagnostics=False, lexical_only=True):
+def evaluate(cases, *, backfill_sparse=False, diagnostics=False, lexical_only=True,
+             worker_policy=study_ranker.EXPANDED_POLICY, observer=None):
     counts, results = Counter(), []
-    os.environ.update(ARES_LEXICAL_ONLY='1' if lexical_only else '0', ARES_FINDING_SELECTOR=study_ranker.EXPANDED_POLICY,
+    os.environ.update(ARES_LEXICAL_ONLY='1' if lexical_only else '0', ARES_FINDING_SELECTOR=worker_policy,
                       ARES_CLAIM_REVIEW='off')
     with TemporaryDirectory() as tmp:
         for i,case in enumerate(cases):
@@ -77,7 +78,10 @@ def evaluate(cases, *, backfill_sparse=False, diagnostics=False, lexical_only=Tr
                 assert app.state.engine.run_once()
                 report=api.get(root+'/runs/'+rid+'/report').raise_for_status().json()
                 archive=api.get(root+'/runs/'+rid+'/replay.json').raise_for_status().json()
-                assert verify_findings(archive)['match']
+                replay = verify_findings(archive)
+                assert replay['match'] and replay['model_identity_verified']
+                if observer is not None:
+                    observer(case, report)
                 assert report['assessment']=='inconclusive'
                 if not lexical_only:
                     assert report['retrieval']['mode']=='hybrid' and report['retrieval']['dense_available']
@@ -94,7 +98,8 @@ def evaluate(cases, *, backfill_sparse=False, diagnostics=False, lexical_only=Tr
                         report['citations'],case['question'])]
                 for name,findings in [('default',extract_for_report(report['citations'],case['question'])),
                                       ('v2',study_ranker.extract(report['citations'],case['question'])),
-                                      ('v3',report['findings'])]:
+                                      ('v3',report['findings'] if worker_policy == study_ranker.EXPANDED_POLICY else
+                                        study_ranker.extract_expanded(report['citations'],case['question']))]:
                     if diagnostics and name in {'v2','v3'}:
                         trace=diagnostic_offsets(case,report['citations'],offered,eligible,findings)
                         row.setdefault('stage_diagnostics',{})[name]=trace
