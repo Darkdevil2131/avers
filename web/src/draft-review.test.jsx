@@ -120,3 +120,18 @@ it('shows measured passage coverage and opens a page with unselected excerpts', 
   fireEvent.click(screen.getByRole('button',{name:'Show page 2 excerpts'}));
   await waitFor(()=>expect(api.mock.calls[2][0]).toBe('/projects/p1/sources/s1/draft-excerpts?page=2'));
 });
+
+it('opts into quantitative comparisons without changing saved draft text', async()=>{
+  const casePassage={page:1,start_offset:0,end_offset:74,method:'text_layer',
+    quote:'The runtime is reduced by a factor of 4 under the same conditions.'};
+  const api=vi.fn()
+    .mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[casePassage]})
+    .mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[{
+      ...casePassage,suggested_claim:true,suggestion_reason:'quantitative_comparison',
+    }]});
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
+  await screen.findByText(casePassage.quote);
+  fireEvent.click(screen.getByRole('checkbox',{name:'Include quantitative comparisons (experimental)'}));
+  expect(await screen.findByText(/Suggested quantitative comparison/)).toBeTruthy();
+  expect(api.mock.calls[1][0]).toBe('/projects/p1/sources/s1/draft-excerpts?quantitative=true');
+});

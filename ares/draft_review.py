@@ -18,11 +18,39 @@ _CLASSIFICATION = re.compile(
 )
 
 
-def suggest_claims(excerpts):
-    """Mark observation wording for triage while retaining the underlying passages."""
-    return [{**excerpt, "suggested_claim": bool((_OBSERVATION.search(excerpt["quote"])
-                                      or _CLASSIFICATION.fullmatch(" ".join(excerpt["quote"].split())))
-             and not excerpt["quote"].endswith("?"))} for excerpt in excerpts]
+_QUANTITY = re.compile(r"(?<!\w)\d+(?:[.,]\d+)*(?!\w)")
+_RATIO = re.compile(r"\b(?:factor of|fold change of)\s+\d+(?:[.,]\d+)*\b", re.I)
+_COMPARISON = re.compile(
+    r"\b(?:compared (?:to|with)|versus|relative to|reduc(?:e|es|ed|tion)|"
+    r"improv(?:e|es|ed|ement)|higher than|lower than|larger than|smaller than)\b", re.I
+)
+_NON_RESULT = re.compile(
+    r"\b(?:may|might|could|would|will|expected to|aims? to|hypothesi[sz]e[sd]?|"
+    r"propos(?:e|ed|es) to|planned to|we plan to)\b", re.I
+)
+
+
+def _quantitative_comparison(text: str) -> bool:
+    # A numeric comparison is a triage lead, not a finding. Do not promote
+    # future work, planned thresholds or a single bare value without a ratio.
+    return (not _NON_RESULT.search(text)
+            and bool(_COMPARISON.search(text))
+            and (bool(_RATIO.search(text)) or len(set(_QUANTITY.findall(text))) >= 2))
+
+
+def suggest_claims(excerpts, *, quantitative=False):
+    """Flag exact passages for human triage; leave the default policy unchanged."""
+    results = []
+    for excerpt in excerpts:
+        text = " ".join(excerpt["quote"].split())
+        base = bool(_OBSERVATION.search(excerpt["quote"]) or _CLASSIFICATION.fullmatch(text))
+        extra = quantitative and not base and _quantitative_comparison(text)
+        suggested = not excerpt["quote"].endswith("?") and (base or extra)
+        result = {**excerpt, "suggested_claim": suggested}
+        if suggested and extra:
+            result["suggestion_reason"] = "quantitative_comparison"
+        results.append(result)
+    return results
 
 
 def recover_excerpt(text, locations, page, start, end):

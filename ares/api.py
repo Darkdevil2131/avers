@@ -520,7 +520,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
 
     @app.get("/projects/{project_id}/sources/{source_id}/draft-excerpts")
     def list_draft_excerpts(project_id: str, source_id: str, page: int | None = Query(None, ge=1, le=40),
-                            user=Depends(limited)):
+                            user=Depends(limited), quantitative: bool = Query(False)):
         with storage.connect() as db:
             storage.authorize(db, project_id, user)
             row = pdf_draft_row(db, project_id, source_id)
@@ -530,7 +530,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             location = next((item for item in locations if item["page"] == page), None)
             page_snapshot = ({**location, "text": row["text"][location["start"]:location["end"]]}
                              if location else None)
-        return {"source_digest": row["digest"], "candidates": suggest_claims(excerpts), "truncated": truncated,
+        return {"source_digest": row["digest"], "candidates": suggest_claims(excerpts, quantitative=quantitative), "truncated": truncated,
                 "blank_pages": metadata["blank_pages"], "page_snapshot": page_snapshot,
                 "pages": sorted({item["page"] for item in locations}),
                 "scope": "Extracted draft passages for selection, not verified claims or evidence."}
