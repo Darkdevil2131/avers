@@ -199,19 +199,26 @@ class ResearchEngine:
                 event("passages_loaded", {"passages": len(citations)})
                 return citations, retrieval
 
-            def assess_passages(retrieved=None):
-                citations, retrieval = retrieve_passages() if retrieved is None else retrieved
+            def extract_passages(retrieved):
+                citations, _ = retrieved
                 select = self.selector[0] if self.selector else extract
-                findings = select(citations, run["question"])
+                return select(citations, run["question"])
+
+            def review_findings(retrieved, findings):
+                citations, retrieval = retrieved
                 with dbs.connect() as db:
                     contexts = reviewed_finding_contexts(db, run["project_id"], findings)
                 criticism = critique(findings, citations, contexts, compare_outcomes=self.critic_policy == critic_clauses.POLICY)
                 return citations, retrieval, findings, criticism
 
+            def assess_passages(retrieved=None):
+                retrieved = retrieve_passages() if retrieved is None else retrieved
+                return review_findings(retrieved, extract_passages(retrieved))
+
             collector = EvidenceCollector(self.provider, store_sources, event, stopped, bool(claimed["external"]))
             collection = collector.audit
             parallel_work = None
-            def collect_and_assess():
+            def gather_evidence():
                 nonlocal parallel_work
                 if claimed["external"] and not stopped():
                     event("external_search_started", {"provider": "Europe PMC"})
@@ -252,12 +259,10 @@ class ResearchEngine:
                         return None
                     new_evidence = collection["fulltext_stored"] or collection.get("abstracts_stored", 0)
                     refresh = new_evidence and not stopped()
-                    citations, retrieval, findings, criticism = assess_passages(None if refresh else initial)
-                else:
-                    if no_longer_owned():
-                        return None
-                    citations, retrieval, findings, criticism = assess_passages()
-                return citations, retrieval, findings, criticism
+                    return retrieve_passages() if refresh else initial
+                if no_longer_owned():
+                    return None
+                return retrieve_passages()
 
             def adapt(evidence):
                 citations, retrieval, findings, criticism = evidence
@@ -289,11 +294,27 @@ class ResearchEngine:
                 return citations, retrieval, findings, criticism
 
             external = bool(claimed["external"])
+            orchestration_stages = []
+            def record_stage(stage):
+                with dbs.connect() as db:
+                    # Keep progress events fenced to the current worker attempt.
+                    owned = db.execute("""UPDATE run_state SET lease_until=lease_until
+                        WHERE run_id=? AND status='running' AND cancelled=0
+                        AND attempts=? AND lease_until>? RETURNING run_id""",
+                        (run_id, claimed["attempts"], time.time())).fetchone()
+                    if owned is not None:
+                        dbs.event(db, run_id, f"workflow_{stage}", {"attempt": claimed["attempts"]})
+                        orchestration_stages.append(stage)
+
             if self.orchestration == "langgraph":
                 from .workflow import run_evidence_workflow
-                evidence = run_evidence_workflow(collect_and_assess, adapt, external=external)
+                evidence = run_evidence_workflow(
+                    gather_evidence, extract_passages, review_findings, adapt, external=external,
+                    owned=lambda: not no_longer_owned(), record=record_stage,
+                )
             else:
-                evidence = collect_and_assess()
+                gathered = gather_evidence()
+                evidence = assess_passages(gathered) if gathered is not None else None
                 if evidence is not None and external:
                     evidence = adapt(evidence)
             if evidence is None:
@@ -410,6 +431,7 @@ class ResearchEngine:
                 if self.orchestration == "langgraph":
                     from .workflow import POLICY
                     report["execution"]["orchestration_policy"] = POLICY
+                    report["execution"]["orchestration_stages"] = orchestration_stages
                 if self.selector:
                     report['execution']['selector_sha256'] = self.selector[1]()[1]
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
