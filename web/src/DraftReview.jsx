@@ -1,9 +1,25 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
+
+const ACTIVE = new Set(['queued', 'running']);
+const REFRESH_MS = 5000;
+const WATCH_MS = 120000;
+
+function citationUrl(value) {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch { return null; }
+}
 
 export default function DraftReview({api, project, source, onClaim, onDownload}) {
   const [page,setPage]=useState(''),[draft,setDraft]=useState(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [selected,setSelected]=useState([]),[external,setExternal]=useState(false),[packet,setPacket]=useState(null);
+  const apiRef = useRef(api);
+  useEffect(() => { apiRef.current = api; }, [api]);
+  const [watchUntil, setWatchUntil] = useState(0);
+  const [refreshNotice, setRefreshNotice] = useState('');
+  const pending = packet?.items.some(item => ACTIVE.has(item.status));
   const path='/projects/'+project.id+'/sources/'+source.id;
   useEffect(()=>{
     let live=true;
@@ -14,6 +30,26 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     }).catch(e=>{if(live)setError(e.message)});
     return ()=>{live=false};
   },[path,page]);
+  useEffect(() => {
+    if (!pending || busy || !watchUntil || refreshNotice) return;
+    if (Date.now() >= watchUntil) {
+      setRefreshNotice('Automatic refresh paused. Refresh to check for further progress.');
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const next = await apiRef.current(path+'/draft-packet', {signal: controller.signal});
+        if (!controller.signal.aborted) setPacket(next);
+      } catch {
+        if (!controller.signal.aborted) {
+          setRefreshNotice('Could not refresh. The review runs can continue; refresh to check their status.');
+        }
+      }
+    }, Math.min(REFRESH_MS, watchUntil - Date.now()));
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [path, packet, pending, busy, watchUntil, refreshNotice]);
+
   async function select(candidate) {
     setBusy(true);setError('');
     try {
@@ -33,6 +69,8 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
   }
   async function viewPacket() {
     setPacket(await api(path+'/draft-packet'));
+    setRefreshNotice('');
+    setWatchUntil(Date.now() + WATCH_MS);
   }
   async function loadPacket() {
     setBusy(true);setError('');
@@ -54,16 +92,35 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
   return <section aria-label="Draft claim review">
     <h2>Review a draft claim</h2>
     <p>{source.title}</p>
-    <p>Choose an exact excerpt to research. This draft is not independent evidence for its own claim.</p>
+    <p>Choose exact excerpts to research individually or together. This draft is not independent evidence for its own claim.</p>
     {error&&<p className="error" role="alert">{error}</p>}
     <button type="button" className="secondary" disabled={busy} onClick={loadPacket}>View or refresh combined review</button>
     {packet&&<section aria-label="Combined draft review">
       <h3>Combined draft review</h3>
+      <p role="status">{packet.items.filter(item => item.status === 'completed').length} of {packet.items.length} reviews complete.
+        {refreshNotice ? ' '+refreshNotice : pending ? ' Checking for updates.' : ''}</p>
       {packet.truncated&&<p>Showing the latest 40 selected claims.</p>}
       {!packet.items.length&&<p>No claims have been saved yet.</p>}
       <ol>{packet.items.map(item=><li key={item.claim_id}><strong>{item.status.replaceAll('_',' ')} · Page {item.location.page||'unknown'}</strong>
         <p>{item.statement}</p>
-        {item.report&&<><p>Assessment: {item.report.assessment}</p><p>{item.report.summary}</p></>}
+        {item.report&&<><p>Assessment: {item.report.assessment}</p><p>{item.report.summary}</p>
+          {(item.report.outdated_sources || item.report.review_links_changed) ?
+            <p>Evidence or review records changed. Rerun this claim before relying on the assessment.</p> : null}
+          {item.report.citations?.length > 0 && <ul aria-label="Citations">
+            {item.report.citations.map(c => {
+              const url = citationUrl(c.url);
+              return <li key={c.label}>[{c.label}] {url ?
+                <a href={url} target="_blank" rel="noreferrer">{c.title}</a> : c.title}
+                {' · Characters '+c.start_offset+'–'+c.end_offset}</li>;
+            })}
+          </ul>}
+          {item.report.evidence_next_steps?.length > 0 && <ul aria-label="Next steps">
+            {item.report.evidence_next_steps.map((step, index) => <li key={index}>
+              <p>{step.observed} {step.citations.map(label => '['+label+']').join(' ')}</p>
+              <p>Next: {step.action}</p>
+            </li>)}
+          </ul>}
+        </>}
       </li>)}</ol>
       {packet.items.length>0&&onDownload&&<button type="button" className="secondary"
         onClick={()=>onDownload('/sources/'+source.id+'/draft-packet.pdf','ares-draft-review.pdf')}>Download combined review PDF</button>}
