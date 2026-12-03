@@ -1,0 +1,38 @@
+"""Summarize a set of claim reviews without creating a scientific verdict."""
+from collections import Counter
+
+
+def packet_markdown(items, truncated=False):
+    counts = Counter(item["status"] for item in items)
+    lines = ["# ARES draft evidence review", "",
+             "This packet records checks on selected draft excerpts, not proof or a rewrite of the original.",
+             f"Claims shown: {len(items)}; completed: {counts['completed']}; queued: {counts['queued']}; "
+             f"running: {counts['running']}; failed: {counts['failed']}; cancelled: {counts['cancelled']}; "
+             f"not started: {counts['not_started']}.", ""]
+    if truncated:
+        lines += ["This packet is limited to the latest 40 saved draft claims.", ""]
+    for index, item in enumerate(items, 1):
+        location = item["location"]
+        lines += [f"## Claim {index}", item["statement"],
+                  f"Draft page {location['page'] or 'not recorded'}; extracted characters "
+                  f"{location['start_offset']}–{location['end_offset']}.",
+                  f"Review status: {item['status'].replace('_', ' ')}."]
+        if item["run_id"]:
+            lines += ["Research run: " + item["run_id"]]
+        report = item.get("report")
+        if not report:
+            lines += ["No completed evidence report is available for this claim.", ""]
+            continue
+        lines += [f"Assessment: {report['assessment']}.",
+                  "This assessment applies only to the cited research run.", report["summary"]]
+        if report["outdated_sources"] or report["review_links_changed"]:
+            lines += ["WARNING: evidence or review records changed since this run. Rerun before relying on it."]
+        for citation in report["citations"]:
+            lines += [f"[{citation['label']}] {citation['title']} · {citation['url']}",
+                      f"Extracted characters {citation['start_offset']}–{citation['end_offset']}; "
+                      f"source text SHA-256 {citation['digest']}."]
+        for step in report["evidence_next_steps"]:
+            refs = " ".join(f"[{label}]" for label in step["citations"])
+            lines += [f"- {step['observed']} {refs}", "  Next: " + step["action"]]
+        lines += [""]
+    return "\n".join(lines) + "\n"

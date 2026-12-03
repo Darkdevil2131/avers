@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from .database import AccessDenied, StorageBudget, StorageUnavailable, Database, now
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
 from .draft_review import DRAFT_RATIONALE, draft_excerpts
+from .draft_packet import packet_markdown
 from .providers import EuropePMC
 from .pdf_documents import DocumentError, DocumentUnavailable, parse_pdf
 from .pdf_export import FONT_PATH, MAX_REPORT_CHARS, PDF_EXPORT_SLOTS, render_report
@@ -48,6 +49,10 @@ class DraftClaimInput(BaseModel):
     start_offset: int = Field(ge=0, le=250000)
     end_offset: int = Field(gt=0, le=250000)
     source_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+class DraftBatchInput(BaseModel):
+    excerpts: list[DraftClaimInput] = Field(min_length=1, max_length=8)
+    external: bool = False
 
 class ReviewInput(BaseModel):
     status: Literal["active", "retracted", "excluded"]
@@ -177,6 +182,30 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                        (project_id, body.username, body.role))
             storage.audit(db, project_id, user, "membership_changed", body.model_dump())
         return {"status": "saved"}
+    def lock_project_queue(db, project_id):
+        if getattr(db, "is_postgres", False):
+            db.execute("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", (project_id,))
+
+    def ensure_queue_space(db, project_id, jobs=1):
+        pending = db.execute("SELECT count(*) FROM run_state WHERE project_id=? AND cancelled=0 "
+                             "AND status IN ('queued','running')", (project_id,)).fetchone()[0]
+        if pending + jobs > 20:
+            raise HTTPException(429, "Project research queue is full (20 active jobs); wait or cancel a job",
+                                headers={"Retry-After": "10"})
+
+    def persist_queued_run(db, project_id, identifier, body, user, key=None):
+        db.execute("INSERT INTO runs VALUES(?,?,?,?)", (identifier, project_id, body.question, now()))
+        if body.mode == "evidence_only":
+            db.execute("INSERT INTO evidence_only_runs(run_id) VALUES(?)", (identifier,))
+        if body.crossref:
+            db.execute("INSERT INTO run_crossref(run_id) VALUES(?)", (identifier,))
+        if body.claim_id:
+            db.execute("INSERT INTO run_claims VALUES(?,?,?)", (identifier, project_id, body.claim_id))
+        db.execute("INSERT INTO run_state(run_id,status,external,request_key,project_id) VALUES(?,?,?,?,?)",
+                   (identifier, "queued", int(body.external), key, project_id))
+        storage.event(db, identifier, "queued", {"question": body.question, "mode": body.mode})
+        storage.audit(db, project_id, user, "run_queued", {"run_id": identifier})
+
     @app.post("/projects/{project_id}/runs", status_code=201)
     def create_run(project_id: str, body: RunInput, tasks: BackgroundTasks,
                    user=Depends(limited), idempotency_key: str | None = Header(default=None, max_length=100)):
@@ -186,9 +215,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
         with storage.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             storage.authorize(db, project_id, user, write=True)
-            if getattr(db,'is_postgres',False):
-                # Serialize admission per project, including requests without keys.
-                db.execute("SELECT pg_advisory_xact_lock(hashtextextended(?,0))",(project_id,))
+            lock_project_queue(db, project_id)
             existing = db.execute("SELECT run_id FROM run_state WHERE project_id=? AND request_key=?",
                                   (project_id, idempotency_key)).fetchone() if idempotency_key else None
             if existing:
@@ -202,20 +229,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 "SELECT id FROM claims WHERE id=? AND project_id=?", (body.claim_id, project_id)
             ).fetchone():
                 raise HTTPException(404, "Claim not found")
-            pending = db.execute("SELECT count(*) FROM run_state WHERE project_id=? AND cancelled=0 AND status IN ('queued','running')", (project_id,)).fetchone()[0]
-            if pending >= 20:
-                raise HTTPException(429, "Project research queue is full (20 active jobs); wait for completion or cancel a job", headers={"Retry-After": "10"})
-            db.execute("INSERT INTO runs VALUES(?,?,?,?)", (identifier, project_id, body.question, now()))
-            if body.mode == "evidence_only":
-                db.execute("INSERT INTO evidence_only_runs(run_id) VALUES(?)", (identifier,))
-            if body.crossref:
-                db.execute("INSERT INTO run_crossref(run_id) VALUES(?)", (identifier,))
-            if body.claim_id:
-                db.execute("INSERT INTO run_claims VALUES(?,?,?)", (identifier, project_id, body.claim_id))
-            db.execute("INSERT INTO run_state(run_id,status,external,request_key,project_id) VALUES(?,?,?,?,?)",
-                       (identifier, "queued", int(body.external), idempotency_key, project_id))
-            storage.event(db, identifier, "queued", {"question": body.question, "mode": body.mode})
-            storage.audit(db, project_id, user, "run_queued", {"run_id": identifier})
+            ensure_queue_space(db, project_id)
+            persist_queued_run(db, project_id, identifier, body, user, idempotency_key)
         if auto_process:
             tasks.add_task(engine.execute, identifier)
         return {"id": identifier, "status": "queued", "mode": body.mode, "assessment": "unverified"}
@@ -497,30 +512,138 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 "pages": sorted({item["page"] for item in locations}),
                 "scope": "Extracted draft passages for selection, not verified claims or evidence."}
 
+    def verify_draft_excerpt(row, body):
+        if row["digest"] != body.source_digest:
+            raise HTTPException(409, "Draft snapshot changed; reload the excerpts")
+        candidates, _ = draft_excerpts(row["text"], json.loads(row["metadata"])["locations"], body.page)
+        excerpt = next((c for c in candidates if (c["start_offset"], c["end_offset"])
+                        == (body.start_offset, body.end_offset)), None)
+        if excerpt is None:
+            raise HTTPException(422, "Select an exact draft excerpt")
+        return excerpt
+
+    def persist_draft_claim(db, project_id, source_id, selection, excerpt, user):
+        claim_id, evidence_id = str(uuid4()), str(uuid4())
+        fingerprint, timestamp = Fingerprint().model_dump_json(), now()
+        db.execute("INSERT INTO claims VALUES(?,?,?,?,?,?)",
+                   (claim_id, project_id, excerpt["quote"], fingerprint, user, timestamp))
+        db.execute("INSERT INTO evidence_links VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                   (evidence_id, claim_id, source_id, selection.start_offset, selection.end_offset,
+                    excerpt["quote"], "neutral", fingerprint, DRAFT_RATIONALE, user, timestamp))
+        storage.audit(db, project_id, user, "draft_claim_recorded", {
+            "claim_id": claim_id, "source_id": source_id, "source_digest": selection.source_digest,
+            "page": selection.page, "start_offset": selection.start_offset, "end_offset": selection.end_offset,
+        })
+        return {"id": claim_id, "statement": excerpt["quote"], "assessment": "unverified"}
+
     @app.post("/projects/{project_id}/sources/{source_id}/draft-claims", status_code=201)
     def record_draft_claim(project_id: str, source_id: str, body: DraftClaimInput, user=Depends(limited)):
         with storage.connect() as db:
             storage.authorize(db, project_id, user, write=True)
             row = pdf_draft_row(db, project_id, source_id)
-            if row["digest"] != body.source_digest:
-                raise HTTPException(409, "Draft snapshot changed; reload the excerpts")
-            candidates, _ = draft_excerpts(row["text"], json.loads(row["metadata"])["locations"], body.page)
-            excerpt = next((c for c in candidates if (c["start_offset"], c["end_offset"])
-                            == (body.start_offset, body.end_offset)), None)
-            if excerpt is None:
-                raise HTTPException(422, "Select an exact draft excerpt")
-            claim_id, evidence_id = str(uuid4()), str(uuid4())
-            fingerprint, timestamp = Fingerprint().model_dump_json(), now()
-            db.execute("INSERT INTO claims VALUES(?,?,?,?,?,?)",
-                       (claim_id, project_id, excerpt["quote"], fingerprint, user, timestamp))
-            db.execute("INSERT INTO evidence_links VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                       (evidence_id, claim_id, source_id, body.start_offset, body.end_offset,
-                        excerpt["quote"], "neutral", fingerprint, DRAFT_RATIONALE, user, timestamp))
-            storage.audit(db, project_id, user, "draft_claim_recorded", {
-                "claim_id": claim_id, "source_id": source_id, "source_digest": row["digest"],
-                "page": body.page, "start_offset": body.start_offset, "end_offset": body.end_offset,
-            })
-        return {"id": claim_id, "statement": excerpt["quote"], "assessment": "unverified"}
+            return persist_draft_claim(db, project_id, source_id, body, verify_draft_excerpt(row, body), user)
+
+    @app.post("/projects/{project_id}/sources/{source_id}/draft-batch", status_code=201)
+    def queue_draft_batch(project_id: str, source_id: str, body: DraftBatchInput,
+                          tasks: BackgroundTasks, user=Depends(limited)):
+        results, new_run_ids = [], []
+        with storage.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            storage.authorize(db, project_id, user, write=True)
+            lock_project_queue(db, project_id)
+            row = pdf_draft_row(db, project_id, source_id)
+            offsets = {(item.start_offset, item.end_offset) for item in body.excerpts}
+            if len(offsets) != len(body.excerpts):
+                raise HTTPException(422, "Select each excerpt only once")
+            pending = []
+            for selection in body.excerpts:
+                excerpt = verify_draft_excerpt(row, selection)
+                key = "draft-batch:" + hashlib.sha256(
+                    f"{source_id}:{row['digest']}:{selection.start_offset}:{selection.end_offset}:{int(body.external)}".encode()
+                ).hexdigest()
+                existing = db.execute("""
+                    SELECT s.run_id,s.status,c.claim_id FROM run_state s JOIN run_claims c
+                    ON s.run_id=c.run_id AND s.project_id=c.project_id
+                    JOIN evidence_links e ON e.claim_id=c.claim_id
+                    WHERE s.project_id=? AND s.request_key=? AND e.source_id=?
+                      AND e.start_offset=? AND e.end_offset=? AND e.stance='neutral' AND e.rationale=?
+                    """, (project_id, key, source_id, selection.start_offset, selection.end_offset,
+                          DRAFT_RATIONALE)).fetchone()
+                if existing:
+                    results.append(dict(existing))
+                    continue
+                if db.execute("SELECT 1 FROM run_state WHERE project_id=? AND request_key=?",
+                              (project_id, key)).fetchone():
+                    raise HTTPException(409, "Draft review request key is already in use")
+                pending.append((selection, excerpt, key))
+            if pending:
+                ensure_queue_space(db, project_id, len(pending))
+            for selection, excerpt, key in pending:
+                claim = persist_draft_claim(db, project_id, source_id, selection, excerpt, user)
+                run_id = str(uuid4())
+                request = RunInput(question=claim["statement"], mode="evidence_only", claim_id=claim["id"],
+                                   external=body.external, crossref=body.external)
+                persist_queued_run(db, project_id, run_id, request, user, key)
+                new_run_ids.append(run_id)
+                results.append({"run_id": run_id, "claim_id": claim["id"], "status": "queued"})
+        if auto_process:
+            for run_id in new_run_ids:
+                tasks.add_task(engine.execute, run_id)
+        return {"source_id": source_id, "runs": results, "jobs_created": len(new_run_ids)}
+
+    @app.get("/projects/{project_id}/sources/{source_id}/draft-packet")
+    def draft_packet(project_id: str, source_id: str, user=Depends(limited)):
+        with storage.connect() as db:
+            storage.authorize(db, project_id, user)
+            source = pdf_draft_row(db, project_id, source_id)
+            locations = json.loads(source["metadata"])["locations"]
+            rows = db.execute("""
+                SELECT c.id,c.statement,e.start_offset,e.end_offset,
+                  (SELECT rc.run_id FROM run_claims rc JOIN runs r ON r.id=rc.run_id
+                   WHERE rc.project_id=c.project_id AND rc.claim_id=c.id
+                   ORDER BY r.created_at DESC,r.id DESC LIMIT 1) AS run_id
+                FROM claims c JOIN evidence_links e ON e.claim_id=c.id
+                WHERE c.project_id=? AND e.source_id=? AND e.stance='neutral' AND e.rationale=?
+                ORDER BY c.created_at DESC,c.id LIMIT 41
+                """, (project_id, source_id, DRAFT_RATIONALE)).fetchall()
+            items = []
+            for row in rows[:40]:
+                state = require_run(db, project_id, row["run_id"]) if row["run_id"] else None
+                report = storage.report(db, project_id, row["run_id"]) if state and state["status"] == "completed" else None
+                start, end = row["start_offset"], row["end_offset"]
+                page = next((p["page"] for p in locations if p["start"] <= start < end <= p["end"]), None)
+                entry = {"claim_id": row["id"], "statement": row["statement"], "run_id": row["run_id"],
+                         "status": state["status"] if state else "not_started",
+                         "location": {"page":page, "start_offset":start, "end_offset":end}}
+                if report:
+                    entry["report"] = {key: report.get(key, []) for key in
+                                       ("assessment", "summary", "evidence_next_steps", "outdated_sources",
+                                        "review_links_changed")}
+                    entry["report"]["citations"] = [
+                        {key: c[key] for key in ("label", "title", "url", "digest", "start_offset", "end_offset")}
+                        for c in report["citations"]
+                    ]
+                items.append(entry)
+        return {"source_id": source_id, "source_digest": source["digest"], "items": items,
+                "truncated": len(rows) > 40}
+
+    @app.get("/projects/{project_id}/sources/{source_id}/draft-packet.pdf")
+    def download_draft_packet(project_id: str, source_id: str, user=Depends(limited)):
+        packet = draft_packet(project_id, source_id, user)
+        markdown = packet_markdown(packet["items"], packet["truncated"])
+        if not Path(FONT_PATH).is_file():
+            raise HTTPException(503, "PDF export requires an installed DejaVu Sans font.")
+        if len(markdown) > MAX_REPORT_CHARS:
+            raise HTTPException(413, "Draft review exceeds the PDF export limit")
+        if not PDF_EXPORT_SLOTS.acquire(blocking=False):
+            raise HTTPException(503, "PDF export is busy. Try again shortly.")
+        try:
+            content = render_report(markdown)
+        finally:
+            PDF_EXPORT_SLOTS.release()
+        return Response(content, media_type="application/pdf",
+                        headers={"Content-Disposition": 'attachment; filename="ares-draft-review.pdf"',
+                                 "Cache-Control": "private, no-store"})
 
     @app.post("/projects/{project_id}/claims", status_code=201)
     def claim(project_id: str, body: ClaimInput, user=Depends(limited)):

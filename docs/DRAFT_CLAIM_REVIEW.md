@@ -20,3 +20,27 @@ registration, exclusion, archived replay, and PDF report export all passed on
 the LangGraph path. With only the draft available, the conclusion stayed
 inconclusive. This is a functional test, not scientific acceptance and not
 automatic review of all claims in a paper.
+
+## Review several excerpts together
+
+Choose up to eight excerpts, across pages, then choose **Queue selected
+claims**. Public literature lookup is off by default; enable the checkbox
+only if sending the selected excerpt text to permitted discovery providers is
+appropriate. The batch is admitted atomically under the existing project
+limit of 20 active jobs. Repeating the same excerpt and search-mode selection
+returns the existing run rather than queueing another. Individual runs still
+use the configured existing research worker.
+
+**View or refresh combined review** shows the latest run per selected claim
+for that source, including claims that are pending, cancelled, failed, or
+have not been started. Download the combined review PDF to retain claim
+locations, statuses, cited results and next steps in one file. It is capped at
+the latest 40 draft claims. It does not modify the original draft or claim to
+review every sentence automatically.
+
+A real [open-access PMC4383902.1](https://pmc.ncbi.nlm.nih.gov/articles/PMC4383902/)
+PDF passed upload, batch selection on three pages, queued-to-completed
+transitions, independent draft exclusion, replay and combined PDF export on
+the local LangGraph path. All three claims correctly remained inconclusive
+when the draft was the only source. This does not validate science accuracy
+or production hosting.
