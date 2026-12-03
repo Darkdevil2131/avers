@@ -49,3 +49,62 @@ def test_saved_pdf_excerpt_is_neutral_and_not_retrieved_as_its_own_evidence(tmp_
     assert all(c["source_id"] != draft_id for c in report["citations"])
     assert report["reviewed_claim"]["evidence"][0]["quote"] == candidate["quote"]
     assert "draft-not-independent" in report["reviewed_claim"]["evidence"][0]["exclusions"]
+
+
+def test_other_registered_project_draft_is_not_independent_evidence(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
+    monkeypatch.setenv("ARES_ORCHESTRATION", "langgraph")
+    check_project_drafts_are_not_independent(client(tmp_path))
+
+
+def check_project_drafts_are_not_independent(api):
+    from io import BytesIO
+    from reportlab.pdfgen import canvas
+    from ares.evidence import Fingerprint
+
+    root = "/projects/" + project(api)
+    fingerprint = dict.fromkeys(Fingerprint.model_fields, "coating")
+
+    def prepare(text):
+        buffer = BytesIO()
+        output = canvas.Canvas(buffer)
+        output.drawString(40, 740, text)
+        output.save()
+        uploaded = api.post(root + "/sources/pdf", content=buffer.getvalue(),
+                            params={"license_status": "Software test note"},
+                            headers={"Content-Type": "application/pdf"}).raise_for_status().json()
+        path = root + "/sources/" + uploaded["id"]
+        preview = api.get(path + "/draft-excerpts").raise_for_status().json()
+        [excerpt] = preview["candidates"]
+        pick = {k: excerpt[k] for k in ("page", "start_offset", "end_offset")}
+        pick.update(source_digest=preview["source_digest"], fingerprint=fingerprint)
+        return uploaded["id"], path, pick
+
+    _, first_path, first = prepare("The coating adhesion study reports a different pressure for the software test.")
+    second_id, second_path, second = prepare("The coating adhesion note reports the calibration step for the software test.")
+    result = api.post(first_path + "/draft-claims", json=first).raise_for_status().json()
+    runs = root + "/runs"
+
+    def queue():
+        rid = api.post(runs, json={"question": "What does the coating adhesion note report?",
+                                  "claim_id": result["id"], "mode": "evidence_only"}).raise_for_status().json()["id"]
+        saved = runs + "/" + rid + "/report"
+        return saved, api.get(saved).raise_for_status().json()
+
+    saved, before = queue()
+    assert second_id in {citation["source_id"] for citation in before["citations"]}
+    api.post(second_path + "/draft-claims", json=second).raise_for_status()
+    historical = api.get(saved).raise_for_status().json()
+    assert second_id in historical["outdated_sources"]
+    assert "now registered as a project draft" in historical["markdown"]
+    linked = api.post(root + "/claims/" + result["id"] + "/evidence", json={
+        "source_id": second_id, "start_offset": second["start_offset"], "end_offset": second["end_offset"],
+        "stance": "supports", "fingerprint": fingerprint, "rationale": "Software regression for project draft status.",
+    }).raise_for_status().json()
+    assert linked["assessment"] != "supported"
+    _, after = queue()
+    assert after["retrieval"]["project_draft_inputs_excluded"]
+    assert second_id not in {c["source_id"] for c in after["citations"]}
+    links = after["reviewed_claim"]["evidence"]
+    assert any(row["source_id"] == second_id and "draft-not-independent" in row["exclusions"] for row in links)
+    assert not after["outdated_sources"]

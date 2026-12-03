@@ -182,9 +182,10 @@ class ResearchEngine:
                     db.execute("BEGIN IMMEDIATE")
                     passages,retrieval = hybrid_search(dbs, db, run["project_id"], run["question"], diversify=True,
                                                        backfill_sparse=self.passage_backfill,
-                                                       **({"exclude_digest": excluded_draft} if excluded_draft else {}))
+                                                       **({"exclude_digest": excluded_draft, "exclude_draft_inputs": True} if excluded_draft else {}))
                     if excluded_draft:
                         retrieval["draft_snapshot_excluded"] = True
+                        retrieval["project_draft_inputs_excluded"] = True
                     citations = []
                     pdf_documents = {}
                     archive_locations = {}

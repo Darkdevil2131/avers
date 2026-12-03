@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 from .report_export import export_markdown
+from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE
 STOPWORDS = set("a an the is are does do of for and or to in on with how what which can this that by from".split())
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -116,7 +117,7 @@ class Database:
         self.index_source(db, source)
         self.audit(db, project_id, actor, "source_ingested", {"source_id": source["id"], "digest": digest})
         return source
-    def search(self, db, project_id, question, limit=8, *, per_snapshot=None, exclude_digest=None):
+    def search(self, db, project_id, question, limit=8, *, per_snapshot=None, exclude_digest=None, exclude_draft_inputs=False):
         terms = list(dict.fromkeys(
             t.lower() for t in re.findall(r"\w+", question, flags=re.UNICODE)
             if len(t) > 2 and t.lower() not in STOPWORDS
@@ -140,6 +141,9 @@ class Database:
         if exclude_digest:
             matches += " AND s.digest<>? "
         parameters = (query, project_id) + ((exclude_digest,) if exclude_digest else ())
+        if exclude_draft_inputs:
+            matches += " AND NOT " + DRAFT_INPUT_EXISTS
+            parameters += (DRAFT_RATIONALE,)
         parameters += (per_snapshot, limit) if per_snapshot else (limit,)
         rows = db.execute(ranked_passages_sql(matches, per_snapshot), parameters).fetchall()
         return [dict(row) for row in rows]
@@ -174,6 +178,17 @@ class Database:
             )}
         changed = {item["source_id"] for item in references
                    if current_versions.get(item["source_id"], 0) != item["review_version"]}
+        reclassified = set()
+        if payload.get("retrieval", {}).get("draft_snapshot_excluded"):
+            candidates = {item["source_id"] for item in payload["citations"]}
+            candidates.update(item["source_id"] for item in (reviewed["evidence"] if reviewed else [])
+                              if item["stance"] in {"supports", "contradicts"} and not item["exclusions"])
+            if candidates:
+                placeholders = ",".join("?" for _ in candidates)
+                reclassified = {row["id"] for row in db.execute(f"""
+                    SELECT s.id FROM sources s JOIN source_details d ON d.source_id=s.id
+                    WHERE s.project_id=? AND s.id IN ({placeholders}) AND {DRAFT_INPUT_EXISTS}
+                """, (project_id, *sorted(candidates), DRAFT_RATIONALE))}
         review_links_changed = False
         if reviewed:
             link_count = db.execute("""
@@ -183,5 +198,5 @@ class Database:
             """, (project_id, reviewed["claim_id"])).fetchone()[0]
             review_links_changed = link_count != reviewed["link_count"]
         return {**payload,
-                "markdown": export_markdown(row["markdown"], payload, changed, review_links_changed),
-                "outdated_sources": sorted(changed), "review_links_changed": review_links_changed}
+                "markdown": export_markdown(row["markdown"], payload, changed, review_links_changed, reclassified=reclassified),
+                "outdated_sources": sorted(changed | reclassified), "review_links_changed": review_links_changed}

@@ -133,3 +133,14 @@ def test_postgres_evidence_mode_and_isolated_progress(monkeypatch):
             assert db.execute('SELECT payload FROM run_events WHERE run_id=?', (rid,)).fetchone() is None
     finally:
         PRINCIPAL.reset(principal)
+
+
+def test_postgres_excludes_registered_drafts_from_draft_evidence(monkeypatch):
+    from ares.api import create_app
+    from test_draft_review import check_project_drafts_are_not_independent
+
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
+    monkeypatch.setenv("ARES_ORCHESTRATION", "langgraph")
+    app = create_app(os.environ["ARES_TEST_POSTGRES"], {"draft-regression": "d" * 40})
+    with TestClient(app, headers={"Authorization": "Bearer " + "d" * 40}) as api:
+        check_project_drafts_are_not_independent(api)
