@@ -24,6 +24,7 @@ from .retrieval import hybrid_search
 from .security import BodyLimit, IngressLimit, RateLimit
 from .tools import CAPABILITIES, execute
 from .runtime import runtime_status
+from .source_artifacts import artifact_descriptor, verified_artifact
 STORAGE_UNAVAILABLE_MESSAGE = "Research storage is temporarily unavailable. Please retry shortly."
 
 
@@ -271,6 +272,21 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 await asyncio.sleep(.5)
             yield 'event: reconnect\ndata: {}\n\n'
         return StreamingResponse(generate(), media_type="text/event-stream")
+    def report_source_rows(db, project_id, citations):
+        seen = set()
+        for citation in citations:
+            source_id = citation["source_id"]
+            if source_id in seen:
+                continue
+            seen.add(source_id)
+            row = db.execute("""
+                SELECT s.license_status, d.metadata, coalesce(x.origin,'user_supplied') AS origin
+                FROM sources s LEFT JOIN documents d ON d.source_id=s.id
+                LEFT JOIN source_details x ON x.source_id=s.id
+                WHERE s.project_id=? AND s.id=?
+                """, (project_id, source_id)).fetchone()
+            yield citation, row
+
     @app.get("/projects/{project_id}/runs/{run_id}/report")
     def report(project_id: str, run_id: str, user=Depends(authenticate)):
         with storage.connect() as db:
@@ -279,7 +295,46 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             result = storage.report(db, project_id, run_id)
             if result is None:
                 raise HTTPException(409, "Report is not ready")
+            source_manifest = []
+            for citation, row in report_source_rows(db, project_id, result["citations"]):
+                original = None
+                if row and row["metadata"]:
+                    original = artifact_descriptor(row["origin"], row["license_status"], json.loads(row["metadata"]))
+                source_manifest.append({
+                    "source_id": citation["source_id"], "title": citation["title"], "url": citation["url"],
+                    "license_as_recorded": citation["license_status"], "origin": citation["origin"],
+                    "text_sha256": citation["digest"], "original": original,
+                    "review_changed": citation["source_id"] in result["outdated_sources"],
+                    "citations": [c["label"] for c in result["citations"] if c["source_id"] == citation["source_id"]],
+                })
+            result["source_manifest"] = source_manifest
             return result
+    @app.get("/projects/{project_id}/runs/{run_id}/sources/{source_id}/original")
+    def download_cited_original(project_id: str, run_id: str, source_id: str, user=Depends(limited)):
+        with storage.connect() as db:
+            storage.authorize(db, project_id, user)
+            require_run(db, project_id, run_id)
+            saved = db.execute("SELECT payload FROM reports WHERE run_id=?", (run_id,)).fetchone()
+            if saved is None:
+                raise HTTPException(409, "Report is not ready")
+            citations = [c for c in json.loads(saved["payload"])["citations"] if c["source_id"] == source_id]
+            entry = next(report_source_rows(db, project_id, citations), None)
+            if entry is None or not entry[1] or not entry[1]["metadata"]:
+                raise HTTPException(404, "Cited original is not available")
+            row = entry[1]
+            document = json.loads(row["metadata"])
+            descriptor = artifact_descriptor(row["origin"], row["license_status"], document)
+            if not descriptor:
+                raise HTTPException(404, "No downloadable original with checked archive metadata")
+            try:
+                content = verified_artifact(descriptor, document)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from exc
+        return Response(content, media_type="application/octet-stream", headers={
+            "Content-Disposition": f'attachment; filename="ares-source.{descriptor["format"]}"',
+            "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+        })
+
     @app.get("/projects/{project_id}/runs/{run_id}/report.md")
     def download_report(project_id: str, run_id: str, user=Depends(authenticate)):
         result = report(project_id, run_id, user)

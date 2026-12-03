@@ -321,6 +321,19 @@ export function App() {
                 </section>}
                 {report.critique && <details><summary>Evidence critic decision</summary><p>{report.critique.reason}</p>{report.critique.missing_checks.map(x=><p key={x}>{x}</p>)}{report.critique.potential_disagreements.map((pair,i)=><DisagreementReview key={i} pair={pair}/>)}{report.critique.comparison_notes?.map((note,i)=><p key={'context'+i}>[{note.left}] / [{note.right}] · {note.reason.replaceAll('_',' ')}</p>)}{report.critique.rejected_proposals?.map((r,i)=><p key={'rejected'+i}>Rejected model proposal: {r.check.reasons.join('; ')}</p>)}</details>}
                 {report.hypotheses?.map((h,i)=><article className="citation" key={'h'+i}><h3>Follow-up proposal · requires review</h3><p>{h.statement}</p>{h.evidence_id && <small>Model-selected sentence {h.evidence_id} · characters {h.start_offset}–{h.end_offset}</small>}{!h.evidence_refs?.length && <blockquote>{h.basis_quote}</blockquote>}<p>{h.mechanism}</p><p>Falsification: {h.falsification}</p><ExperimentPlan plan={h.experiment_plan} evidence={h.evidence_refs}/><PriorArt screen={h.prior_art}/>{h.kind !== 'exposure_comparison_candidate' && <ProposalReview check={h.consistency_check}/>}<p>No experiment has been executed. Novelty has not been established.</p></article>)}
+                {report.source_manifest?.length > 0 && <section aria-label="Original evidence sources">
+                  <h3>Original evidence sources</h3>
+                  <p>Open the source record or download the archived original when available. A source file does not establish a scientific verdict.</p>
+                  {report.source_manifest.map(item=><article className="citation" key={item.source_id}>
+                    <h4>{item.title}</h4>
+                    {safeLink(item.url) && <p><a href={safeLink(item.url)} target="_blank" rel="noreferrer">Open source record</a></p>}
+                    <p>License as recorded: {item.license_as_recorded}</p>
+                    <p>Passages: {item.citations.map(label=><span key={label}> <a href={'#passage-'+label}>[{label}]</a></span>)}</p>
+                    {item.review_changed && <p className="warning">Source review changed since this report. Check its status before relying on it.</p>}
+                    {item.original ? <><button className="quiet" onClick={()=>downloadFile('/runs/'+run.id+'/sources/'+encodeURIComponent(item.source_id)+'/original','ares-source.'+item.original.format)}>Download archived {item.original.format.toUpperCase()}</button>
+                      <details><summary>Archive integrity</summary><code>SHA-256 {item.original.sha256}</code></details></> : <p>No archived original download verified.</p>}
+                  </article>)}
+                </section>}
                 {report.citations.map(citation => <article className="citation" key={citation.label} id={'passage-' + citation.label} tabIndex={-1}>
                   <div className="citation-heading"><span className="citation-label">{citation.label}</span><span>{citation.origin.endsWith('_metadata') ? 'Bibliographic metadata' : citation.origin.endsWith('_fulltext') ? 'Licensed full-text passage' : citation.origin === 'crossref_abstract' ? 'Licensed publisher abstract via Crossref' : 'Source passage'}</span></div>
                   <h4>{citation.title}</h4>{citation.pdf_pages?.length > 0 && <p>PDF pages {citation.pdf_pages.map(item => item.page + (item.method === 'ocr' ? ' (OCR)' : '')).join(', ')}</p>}<blockquote>{citation.quote}</blockquote>
