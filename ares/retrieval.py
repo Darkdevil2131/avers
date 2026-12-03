@@ -1,10 +1,11 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import threading
 
-from .study_identifiers import diversify_evidence
+from .study_identifiers import diversify_evidence, evidence_identity
 from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE
 
 MODEL='sentence-transformers/all-MiniLM-L6-v2'
@@ -208,9 +209,83 @@ def expand_passages(db,passages):
         result.append(dict(passage,retrieved_start_offset=passage['start_offset'],retrieved_end_offset=passage['end_offset'],start_offset=start,end_offset=end,text=text[start:end]))
     return result
 
+# This rescues an exact methods quote, not a structured measurement or verdict.
+_LAB_TEST_QUESTION = re.compile(
+    r"^\s*(?:what|which) (?:testing|test) temperatures? and relative humidity(?: levels?)? (?:was|were) used\b",
+    re.I,
+)
+_LAB_CONTEXT = re.compile(r"\blaboratory conditions\b", re.I)
+_TEST_WORD = re.compile(r"\btest(?:s|ed|ing)?\b", re.I)
+_TEMPERATURE_UNIT = re.compile(r"\d\s*°\s*C\b", re.I)
+_HUMIDITY_UNIT = re.compile(r"\d\s*%\s*(?:RH|relative humidity)\b", re.I)
+
+
+def _backfill_lab_test(storage, db, project_id, question, passages, limit, exclude_digest):
+    """One local lookup; preserve the first passage from every represented study."""
+    if not (_LAB_TEST_QUESTION.match(question) and _LAB_CONTEXT.search(question)):
+        return passages, {}
+    from .agents import terms
+    from .text_spans import sentence_spans
+
+    question_context = terms(question) - set(
+        "what which testing test tests temperature temperatures relative humidity levels "
+        "used laboratory conditions under performance".split()
+    )
+    if not question_context:
+        return passages, {}
+
+    def has_conditions(passage):
+        if passage["origin"] not in {"europepmc_fulltext", "ncbi_oai_fulltext"}:
+            return False
+        text = passage["text"]
+        for left, right in sentence_spans(text):
+            statement = text[left:right]
+            if (_LAB_CONTEXT.search(statement) and _TEST_WORD.search(statement)
+                    and _TEMPERATURE_UNIT.search(statement) and _HUMIDITY_UNIT.search(statement)
+                    and question_context & terms(statement)):
+                return True
+        return False
+
+    if not passages or any(has_conditions(p) for p in passages):
+        return passages, {}
+    seen_studies, seen_digests = set(), set()
+    replaceable = []
+    for index, passage in enumerate(passages):
+        key = evidence_identity(passage)
+        digest = passage["digest"]
+        if key in seen_studies or digest in seen_digests:
+            replaceable.append(index)
+        seen_studies.add(key)
+        seen_digests.add(digest)
+    if len(passages) >= limit and not replaceable:
+        return passages, {}
+
+    archive_ids = {p["source_id"] for p in passages
+                   if p["origin"] in {"europepmc_fulltext", "ncbi_oai_fulltext"}}
+    if not archive_ids:
+        return passages, {}
+    query = "laboratory conditions tests " + " ".join(sorted(question_context)[:5])
+    extra = storage.search(db, project_id, query, limit=16,
+                           exclude_digest=exclude_digest, exclude_draft_inputs=True)
+    eligible = [row for row in extra if row["source_id"] in archive_ids]
+    for candidate in expand_passages(db, eligible):
+        if has_conditions(candidate):
+            result = list(passages)
+            if len(result) < limit:
+                result.append(candidate)
+            else:
+                result[replaceable[-1]] = candidate
+            return result, {"lab_test_backfill": "archived-methods-v1"}
+    return passages, {}
+
+
 def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False, exclude_digest=None, exclude_draft_inputs=False):
     passages,details=_hybrid_search(storage,db,project_id,question,limit,diversify=diversify,backfill_sparse=backfill_sparse,exclude_digest=exclude_digest,
                                     exclude_draft_inputs=exclude_draft_inputs)
     if diversify:
         details['selection_policy'] = 'study-diverse-v1'
-    return expand_passages(db,passages),dict(details,passage_boundaries='bounded-sentence-expansion-v1')
+    expanded = expand_passages(db, passages)
+    if diversify and exclude_draft_inputs:
+        expanded, backfill = _backfill_lab_test(storage, db, project_id, question, expanded, limit, exclude_digest)
+        details.update(backfill)
+    return expanded, dict(details, passage_boundaries='bounded-sentence-expansion-v1')

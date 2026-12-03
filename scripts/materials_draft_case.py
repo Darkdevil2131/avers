@@ -33,7 +33,7 @@ def draft_pdf(sentence):
     return out.getvalue()
 
 
-def main(archive_dir):
+def main(archive_dir, *, require_exact=False):
     labels = {row["id"]: row for row in json.loads(
         (Path(__file__).resolve().parents[1] / "benchmarks/materials_exposure.json").read_text())["cases"]}
     records = {}
@@ -87,6 +87,8 @@ def main(archive_dir):
                             and finding["end_offset"] >= expected_end)
 
                 exact = [matches(finding) for finding in report["findings"]]
+                if require_exact:
+                    assert exact and exact[0], f"Missing exact first methods finding: {name}"
                 contained = any(c["url"] == parsed["url"] and c["start_offset"] <= expected_start
                                 and c["end_offset"] >= expected_end for c in report["citations"])
                 values = [{field: value["value"] for field, value in finding["reported_exposure"].items()}
@@ -112,6 +114,7 @@ def main(archive_dir):
                              "license": parsed["license_status"], "full_methods_span_retrieved": contained,
                              "exact_first_finding": bool(exact and exact[0]), "exact_any_finding": any(exact),
                              "matching_findings_extracted_values": values, "required_stage": comparisons["required_stage"],
+                             "lab_test_backfill": report["retrieval"].get("lab_test_backfill"),
                              "unreviewed_assessment": report["assessment"], "original_archives_verified": archive_verified,
                              "other_draft_citations": len(draft_citations),
                              "report_citations": [c["url"] for c in report["citations"]]})
@@ -121,4 +124,6 @@ def main(archive_dir):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("archive_dir", type=Path, help="Directory containing PMC<number>.xml OAI records")
-    main(parser.parse_args().archive_dir)
+    parser.add_argument("--require-exact", action="store_true", help="Fail if any exact methods span is not the first finding")
+    args = parser.parse_args()
+    main(args.archive_dir, require_exact=args.require_exact)
