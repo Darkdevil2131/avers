@@ -220,3 +220,25 @@ def test_space_worker_saves_contextual_observation_and_critic_in_both_orchestrat
         assert report['findings'][0]['statement'] == observation
         assert report['critique']['space_observation_review'][0]['decision'] == 'insufficient_evidence'
         assert report['assessment'] == 'inconclusive'
+
+
+def test_exact_wasp_alias_matches_spaced_planet_but_not_other_targets_or_fields():
+    from ares.draft_review import screen_draft_citation
+
+    fingerprint = {"subject": "WASP-39b", "measurement": "NIRSpec"}
+    cases = [
+        ("WASP-39 b", "NIRSpec spectrum", "present"),
+        ("Other title", "We observed WASP 39 B with NIRSpec.", "present"),
+        ("WASP-39c", "NIRSpec spectrum", "unconfirmed"),
+        ("WASP-139 b", "NIRSpec spectrum", "unconfirmed"),
+        ("WASP-39", "NIRSpec spectrum", "unconfirmed"),
+        ("WASP-39", "b is the initial of a test token. NIRSpec.", "unconfirmed"),
+        ("WASP-39 brown dwarf", "NIRSpec spectrum", "unconfirmed"),
+    ]
+    for title, quote, expected in cases:
+        assert screen_draft_citation({"title": title, "quote": quote}, fingerprint) == {
+            "subject": expected, "measurement": "present"}
+    assert screen_draft_citation({"title": "WASP-39b", "quote": "NIRSpec"},
+                               {"subject": "WASP-39 b"})["subject"] == "present"
+    assert screen_draft_citation({"title": "GJ 1214 b", "quote": "reviewed"},
+                               {"subject": "GJ 1214 b"})["subject"] == "present"
