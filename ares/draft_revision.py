@@ -133,6 +133,8 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, re
         if item.get('report'):
             lines += ['Wording approval does not change the saved evidence assessment.']
             lines += _saved_review_notes(item['report'])
+        if item.get('researcher_follow_up'):
+            lines.append('Researcher follow-up: ' + item['researcher_follow_up'])
     edited_ids = {item['claim_id'] for item in ordered}
     remaining = [item for item in review_items if item['claim_id'] not in edited_ids]
     if remaining:

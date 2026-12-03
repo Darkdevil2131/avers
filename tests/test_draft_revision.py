@@ -85,7 +85,10 @@ def test_authorized_revision_reflows_draft_and_preserves_the_original(tmp_path, 
     assert api.app.state.engine.run_once()
     packet = api.get(source+'/draft-packet').raise_for_status().json()
     other = next(x for x in packet['items'] if x['claim_id'] != queued['claim_id'])
-    body['follow_ups'] = {other['claim_id']: 'Measure adhesion after repeating the software fixture conditions.'}
+    body['follow_ups'] = {
+        other['claim_id']: 'Measure adhesion after repeating the software fixture conditions.',
+        queued['claim_id']: 'Compare two independent studies with the same measurement method.',
+    }
     item = next(x for x in packet['items'] if x['claim_id'] == queued['claim_id'])
     assert item['statement'] == EDITED and item['draft_quote'] == DRAFT
     candidate = item['revision_candidates'][0]
@@ -93,6 +96,8 @@ def test_authorized_revision_reflows_draft_and_preserves_the_original(tmp_path, 
     outsider = TestClient(api.app, headers={'Authorization':'Bearer '+KEYS['bob']})
     assert outsider.post(path, json=body).status_code == 404
     assert api.post(path, json={**body, 'source_digest':'e'*64}).status_code == 409
+    bad_follow_up = {**body, 'follow_ups': {queued['claim_id']: 'short'}}
+    assert api.post(path, json=bad_follow_up).status_code == 422
     revised = api.post(path, json=body).raise_for_status()
     result = ' '.join(check_output(['pdftotext','-','-'], input=revised.content).decode().split())
     revised_body, changes = result.split('Change record', 1)
@@ -101,6 +106,7 @@ def test_authorized_revision_reflows_draft_and_preserves_the_original(tmp_path, 
     assert '[Revision 1; assessment: inconclusive]' in revised_body
     approved, _ = changes.split('Selected claims without approved changes', 1)
     assert 'Assessment in saved run: inconclusive' in approved
+    assert 'Researcher follow-up: Compare two independent studies' in approved
     assert 'Wording approval does not change the saved evidence assessment.' in approved
     assert 'Selected claims without approved changes' in changes and UNCHANGED in changes
     assert 'Researcher follow-up: Measure adhesion' in changes
