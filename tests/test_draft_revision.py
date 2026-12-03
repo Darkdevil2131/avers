@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from reportlab.pdfgen import canvas
 
 from ares.draft_revision import revision_candidates
+from ares.evidence import Fingerprint
 from test_draft_packet import pytestmark  # Requires the installed PDF toolchain.
 from test_research import KEYS, client, project
 
@@ -52,7 +53,10 @@ def upload_and_queue(api, root):
     snapshot = api.get(source+'/draft-excerpts?page=1').raise_for_status().json()
     excerpt = {k:snapshot['candidates'][0][k] for k in ('page','start_offset','end_offset')}
     excerpt['source_digest'] = snapshot['source_digest']
-    entry = api.post(source+'/draft-batch', json={'excerpts':[excerpt]}).raise_for_status().json()['runs'][0]
+    second = api.get(source+'/draft-excerpts?page=2').raise_for_status().json()['candidates'][0]
+    unresolved = {k: second[k] for k in ('page','start_offset','end_offset')}
+    unresolved['source_digest'] = snapshot['source_digest']
+    entry = api.post(source+'/draft-batch', json={'excerpts':[excerpt, unresolved]}).raise_for_status().json()['runs'][0]
     return raw, source, snapshot, entry
 
 
@@ -86,7 +90,44 @@ def test_authorized_revision_reflows_draft_and_preserves_the_original(tmp_path, 
     result = ' '.join(check_output(['pdftotext','-','-'], input=revised.content).decode().split())
     revised_body, changes = result.split('Change record', 1)
     assert QUOTE in revised_body and DRAFT not in revised_body and UNCHANGED in revised_body
+    assert 'Revision SHA-256:' in revised_body
+    assert 'Selected claims without approved changes' in changes and UNCHANGED in changes
     assert DRAFT in changes and candidate['digest'] in changes and candidate['url'] in changes
     assert api.get(source+'/original.pdf').raise_for_status().content == raw
     api.post(root+'/sources/'+saved['id']+'/review', json={'status':'retracted','reason':'Software test withdrawal.'}).raise_for_status()
     assert api.post(path, json=body).status_code == 409
+
+
+def test_draft_context_cannot_turn_another_copy_of_the_same_study_into_support(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARES_LEXICAL_ONLY', '1')
+    api = client(tmp_path, auto=False)
+    root = '/projects/' + project(api)
+    identity = '10.1234/draft-case'
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer)
+    pdf.drawString(35, 740, DRAFT)
+    pdf.save()
+    result = api.post(root+'/sources/pdf', params={'license_status':'Test', 'study_id':identity},
+                      content=buffer.getvalue(), headers={'Content-Type':'application/pdf'}).raise_for_status().json()
+    source = root+'/sources/'+result['id']
+    preview = api.get(source+'/draft-excerpts').raise_for_status().json()
+    excerpt = {k:preview['candidates'][0][k] for k in ('page', 'start_offset', 'end_offset')}
+    fingerprint = dict.fromkeys(Fingerprint.model_fields, 'reviewed test value')
+    body = {'excerpts': [{**excerpt, 'source_digest':preview['source_digest'], 'fingerprint':fingerprint}]}
+    batch = api.post(source+'/draft-batch', json=body).raise_for_status().json()
+    assert api.post(source+'/draft-batch', json=body).raise_for_status().json()['jobs_created'] == 0
+
+    alternate = api.post(root+'/sources', json={
+        'url':'https://doi.org/'+identity, 'text':QUOTE, 'license_status':'Test',
+    }).raise_for_status().json()
+    entry = batch['runs'][0]
+    result = api.post(f"{root}/claims/{entry['claim_id']}/evidence", json={
+        'source_id':alternate['id'], 'start_offset':0, 'end_offset':len(QUOTE),
+        'stance':'supports', 'fingerprint':fingerprint, 'rationale':'Candidate alternate version of this draft.',
+    }).raise_for_status().json()
+    assert result['assessment'] != 'supported'
+    assert api.app.state.engine.run_once()
+    report = api.get(f"{root}/runs/{entry['run_id']}/report").raise_for_status().json()
+    assert report['assessment'] == 'inconclusive'
+    evidence = report['reviewed_claim']['evidence']
+    assert 'draft-not-independent' in next(item for item in evidence if item['source_id'] == alternate['id'])['exclusions']

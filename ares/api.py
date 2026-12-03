@@ -17,7 +17,7 @@ from .database import AccessDenied, StorageBudget, StorageUnavailable, Database,
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
 from .draft_review import DRAFT_RATIONALE, draft_excerpts
 from .draft_packet import packet_markdown
-from .draft_revision import revision_candidates, revision_markdown
+from .draft_revision import reusable_quote, revision_candidates, revision_markdown
 from .providers import EuropePMC
 from .pdf_documents import DocumentError, DocumentUnavailable, parse_pdf
 from .pdf_export import FONT_PATH, MAX_REPORT_CHARS, PDF_EXPORT_SLOTS, render_report
@@ -50,6 +50,7 @@ class DraftClaimInput(BaseModel):
     start_offset: int = Field(ge=0, le=250000)
     end_offset: int = Field(gt=0, le=250000)
     source_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    fingerprint: Fingerprint | None = None
 
 class DraftBatchInput(BaseModel):
     excerpts: list[DraftClaimInput] = Field(min_length=1, max_length=8)
@@ -537,7 +538,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
 
     def persist_draft_claim(db, project_id, source_id, selection, excerpt, user):
         claim_id, evidence_id = str(uuid4()), str(uuid4())
-        fingerprint, timestamp = Fingerprint().model_dump_json(), now()
+        fingerprint = (selection.fingerprint or Fingerprint()).model_dump_json()
+        timestamp = now()
         db.execute("INSERT INTO claims VALUES(?,?,?,?,?,?)",
                    (claim_id, project_id, excerpt["quote"], fingerprint, user, timestamp))
         db.execute("INSERT INTO evidence_links VALUES(?,?,?,?,?,?,?,?,?,?,?)",
@@ -571,9 +573,10 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             pending = []
             for selection in body.excerpts:
                 excerpt = verify_draft_excerpt(row, selection)
-                key = "draft-batch:" + hashlib.sha256(
-                    f"{source_id}:{row['digest']}:{selection.start_offset}:{selection.end_offset}:{int(body.external)}".encode()
-                ).hexdigest()
+                identity = f"{source_id}:{row['digest']}:{selection.start_offset}:{selection.end_offset}:{int(body.external)}"
+                if selection.fingerprint and selection.fingerprint != Fingerprint():
+                    identity += ":" + selection.fingerprint.model_dump_json()
+                key = "draft-batch:" + hashlib.sha256(identity.encode()).hexdigest()
                 existing = db.execute("""
                     SELECT s.run_id,s.status,c.claim_id FROM run_state s JOIN run_claims c
                     ON s.run_id=c.run_id AND s.project_id=c.project_id
@@ -637,7 +640,11 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                                    ("assessment", "summary", "evidence_next_steps", "outdated_sources",
                                     "review_links_changed")}
                 entry["report"]["citations"] = [
-                    {key: c[key] for key in ("label", "title", "url", "digest", "start_offset", "end_offset")}
+                    {
+                        **{key: c[key] for key in ("label", "title", "url", "digest", "start_offset", "end_offset",
+                                                  "license_status", "retrieved_at") if key in c},
+                        **({"quote": c["quote"]} if reusable_quote(c) else {}),
+                    }
                     for c in report["citations"]
                 ]
             items.append(entry)
@@ -685,7 +692,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             try:
                 markdown = revision_markdown(source["text"], source["digest"], metadata["locations"],
                                              metadata["page_count"], selected,
-                                             selected_count=len(items), truncated=packet["truncated"])
+                                             review_items=packet["items"], truncated=packet["truncated"])
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
         if len(markdown) > MAX_REPORT_CHARS:
