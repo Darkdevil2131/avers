@@ -187,3 +187,28 @@ jobs:
       - name: Remove disposable services and volumes
         if: always()
         run: docker compose down -v
+
+  pr-gate:
+    name: ARES PR gate
+    if: ${{ always() && github.event.repository.private == false }}
+    needs: [tests, postgres, live-fulltext, container, compose-workflow]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require all core verification jobs
+        env:
+          TESTS: ${{ needs.tests.result }}
+          POSTGRES: ${{ needs.postgres.result }}
+          FULLTEXT: ${{ needs.live-fulltext.result }}
+          CONTAINER: ${{ needs.container.result }}
+          COMPOSE: ${{ needs.compose-workflow.result }}
+        run: |
+          printf 'Tests: %s\nPostgreSQL: %s\nLicensed full text: %s\nContainer: %s\nBrowser/worker: %s\n' \
+            "$TESTS" "$POSTGRES" "$FULLTEXT" "$CONTAINER" "$COMPOSE"
+          for result in "$TESTS" "$POSTGRES" "$FULLTEXT" "$CONTAINER" "$COMPOSE"; do
+            if [ "$result" != success ]; then
+              echo "One or more required jobs did not pass."
+              exit 1
+            fi
+          done
