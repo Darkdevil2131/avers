@@ -153,12 +153,21 @@ class ResearchEngine:
                 remaining = deadline - time.monotonic()
                 return min(cap, remaining - 1) if remaining >= 2 else None
 
+            def lock_attempt(db):
+                return db.execute("""UPDATE run_state SET lease_until=lease_until
+                    WHERE run_id=? AND status='running' AND cancelled=0
+                    AND attempts=? AND lease_until>? RETURNING run_id""",
+                    (run_id, claimed["attempts"], time.time())).fetchone() is not None
+
             def event(stage, payload):
                 with dbs.connect() as db:
-                    dbs.event(db, run_id, stage, payload)
+                    if lock_attempt(db):
+                        dbs.event(db, run_id, stage, payload)
 
             def store_sources(records):
                 with dbs.connect() as db:
+                    if not lock_attempt(db):
+                        return []
                     return [dbs.add_source(db, run["project_id"], record, "research_worker")["id"]
                             for record in records]
 
@@ -297,57 +306,36 @@ class ResearchEngine:
             orchestration_stages = []
             def record_stage(stage):
                 with dbs.connect() as db:
-                    # Keep progress events fenced to the current worker attempt.
-                    owned = db.execute("""UPDATE run_state SET lease_until=lease_until
-                        WHERE run_id=? AND status='running' AND cancelled=0
-                        AND attempts=? AND lease_until>? RETURNING run_id""",
-                        (run_id, claimed["attempts"], time.time())).fetchone()
-                    if owned is not None:
+                    if lock_attempt(db):
                         dbs.event(db, run_id, f"workflow_{stage}", {"attempt": claimed["attempts"]})
                         orchestration_stages.append(stage)
 
-            if self.orchestration == "langgraph":
-                from .workflow import run_evidence_workflow
-                evidence = run_evidence_workflow(
-                    gather_evidence, extract_passages, review_findings, adapt, external=external,
-                    owned=lambda: not no_longer_owned(), record=record_stage,
-                )
-            else:
-                gathered = gather_evidence()
-                evidence = assess_passages(gathered) if gathered is not None else None
-                if evidence is not None and external:
-                    evidence = adapt(evidence)
-            if evidence is None:
-                return False
-            citations, retrieval, findings, criticism = evidence
+            def publish_evidence_ready(evidence):
+                citations, retrieval, findings, _ = evidence
+                event("memory_retrieval", retrieval)
+                event("retrieve", {"passages": len(citations), "sources": len({c["source_id"] for c in citations})})
+                event("audit", {"exact_spans_checked": len(citations), "tool": "citation_audit",
+                                "scientific_support": "unverified"})
+                # Publish only audited excerpts from the attempt that still owns the run.
+                by_label = {citation["label"]: citation for citation in citations}
+                samples = [
+                    {"citation": finding["citation"], "source_id": finding["source_id"],
+                     "title": by_label[finding["citation"]]["title"], "quote": finding["statement"],
+                     "start_offset": finding["start_offset"], "end_offset": finding["end_offset"]}
+                    for finding in findings[:3]
+                ]
+                with dbs.connect() as db:
+                    if not lock_attempt(db):
+                        return False
+                    dbs.event(db, run_id, "evidence_ready", {
+                        "attempt": claimed["attempts"], "passages": len(citations),
+                        "sources": len({citation["source_id"] for citation in citations}),
+                        "findings": samples,
+                    })
+                return True
 
-            event("memory_retrieval", retrieval)
-            event("retrieve", {"passages": len(citations), "sources": len({c["source_id"] for c in citations})})
-            event("audit", {"exact_spans_checked": len(citations), "tool": "citation_audit",
-                            "scientific_support": "unverified"})
-            # Publish only audited excerpts from the attempt that still owns the run.
-            by_label = {citation["label"]: citation for citation in citations}
-            samples = [
-                {"citation": finding["citation"], "source_id": finding["source_id"],
-                 "title": by_label[finding["citation"]]["title"], "quote": finding["statement"],
-                 "start_offset": finding["start_offset"], "end_offset": finding["end_offset"]}
-                for finding in findings[:3]
-            ]
-            with dbs.connect() as db:
-                owned = db.execute("""UPDATE run_state SET lease_until=lease_until
-                    WHERE run_id=? AND status='running' AND cancelled=0
-                    AND attempts=? AND lease_until>? RETURNING run_id""",
-                    (run_id, claimed['attempts'], time.time())).fetchone()
-                if owned is None:
-                    return False
-                dbs.event(db, run_id, "evidence_ready", {
-                    "attempt": claimed["attempts"], "passages": len(citations),
-                    "sources": len({citation["source_id"] for citation in citations}),
-                    "findings": samples,
-                })
-
-            screening = None
-            if selected_claim is not None:
+            def screen_claim(evidence):
+                citations, _, _, _ = evidence
                 screening = claim_review.screen(citations, selected_claim["statement"], stopped,
                                                 selector_policy=self.finding_policy if self.selector else rationale_ranker.POLICY,
                                                 policy=self.claim_review_policy)
@@ -355,37 +343,73 @@ class ResearchEngine:
                 event("claim_screened", {"policy": screening["policy"], "status": screening["status"],
                                          "pairs_attempted": screening["attempted"]})
 
-            if evidence_only:
-                rejected, proposals, related_records = [], [], []
-                inference = {"status": "not_requested", "reason": "Evidence-only report requested."}
-                prior_search = {"status": "not_requested"}
-                event("hypotheses_skipped", {"reason": inference["reason"]})
-            else:
-                event("reasoner_started", {"mode": "local model if configured", "network_tools": False})
-                inference, proposals, rejected = generate_proposals(
-                    run["question"], citations, findings, criticism, inference_timeout)
-                prior_search, related_records = (
-                    search_prior_art(run["question"], collection, self.provider, stopped, event)
-                    if proposals else ({"status": "no_proposal"}, [])
+                return screening
+
+            def investigate(evidence):
+                citations, _, findings, criticism = evidence
+                if evidence_only:
+                    rejected, proposals, related_records = [], [], []
+                    inference = {"status": "not_requested", "reason": "Evidence-only report requested."}
+                    prior_search = {"status": "not_requested"}
+                    event("hypotheses_skipped", {"reason": inference["reason"]})
+                else:
+                    event("reasoner_started", {"mode": "local model if configured", "network_tools": False})
+                    inference, proposals, rejected = generate_proposals(
+                        run["question"], citations, findings, criticism, inference_timeout)
+                    prior_search, related_records = (
+                        search_prior_art(run["question"], collection, self.provider, stopped, event)
+                        if proposals else ({"status": "no_proposal"}, [])
+                    )
+                if claimed["external"]:
+                    collection["prior_art_search"] = prior_search
+                for proposal in proposals:
+                    proposal["prior_art"] = screen_prior_art(
+                        proposal, run["question"], citations, collector.records + related_records, collection, prior_search)
+                return {"inference": inference, "proposals": proposals, "rejected": rejected}
+
+            def synthesize(evidence, discovery):
+                citations, _, findings, criticism = evidence
+                criticism['rejected_proposals'] = discovery["rejected"]
+                comparison = compare_evidence(findings, citations, run["question"])
+                summary = summarize_evidence(comparison, findings, criticism)
+                return {"comparison": comparison, "summary": summary}
+
+            if self.orchestration == "langgraph":
+                from .workflow import run_evidence_workflow
+                result = run_evidence_workflow(
+                    gather_evidence, extract_passages, review_findings, adapt, external=external,
+                    owned=lambda: not no_longer_owned(), record=record_stage,
+                    screen=screen_claim if selected_claim is not None else None,
+                    ready=publish_evidence_ready, discover=investigate, synthesize=synthesize,
+                    evidence_only=evidence_only,
                 )
-            if claimed["external"]:
-                collection["prior_art_search"] = prior_search
-            for proposal in proposals:
-                proposal["prior_art"] = screen_prior_art(
-                    proposal, run["question"], citations, collector.records + related_records, collection, prior_search)
-            criticism['rejected_proposals'] = rejected
-            comparison = compare_evidence(findings, citations, run["question"])
+                if result is None:
+                    return False
+                evidence = result["evidence"]
+                screening = result.get("screening")
+                investigation, synthesis = result["discovery"], result["synthesis"]
+            else:
+                gathered = gather_evidence()
+                evidence = assess_passages(gathered) if gathered is not None else None
+                if evidence is not None and external:
+                    evidence = adapt(evidence)
+                if evidence is None:
+                    return False
+                if not publish_evidence_ready(evidence):
+                    return False
+                screening = screen_claim(evidence) if selected_claim is not None else None
+                investigation = investigate(evidence)
+                synthesis = synthesize(evidence, investigation)
+            citations, retrieval, findings, criticism = evidence
+            inference, proposals, rejected = (investigation[k] for k in ("inference", "proposals", "rejected"))
+            comparison, summary = synthesis["comparison"], synthesis["summary"]
             count = comparison["study_identifiers"]
-            summary = summarize_evidence(comparison, findings, criticism)
+
             with dbs.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 # Lock and fence the final transaction against cancellation and lease recovery.
                 # PostgreSQL rechecks this predicate after waiting for a concurrent updater.
-                owned = db.execute("""UPDATE run_state SET lease_until=lease_until
-                    WHERE run_id=? AND status='running' AND cancelled=0
-                    AND attempts=? AND lease_until>? RETURNING run_id""",
-                    (run_id, claimed['attempts'], time.time())).fetchone()
-                if owned is None:
+                if not lock_attempt(db):
                     return False
                 reviewed_claim = snapshot_reviewed_claim(db, run["project_id"], run_id)
                 assessment = reviewed_claim["assessment"] if reviewed_claim else "inconclusive"

@@ -54,7 +54,7 @@ The output includes the original and revised PDFs, combined review PDF, primary-
 
 ## Requirements still open
 
-The [repo acceptance checklist](REMAINING_ACCEPTANCE.md) records thresholds of 85% first evidence match, 90% any match, and 0.85 contradiction macro-F1. This case is one reproducible workflow check outside any scientific holdout. The original research sheet and Development Report were unavailable in the checkout and attachments. The exact original seven-role definitions and any report gates absent from the repo checklist remain unverified.
+The [repo acceptance checklist](REMAINING_ACCEPTANCE.md) records thresholds of 85% first evidence match, 90% any match, and 0.85 contradiction macro-F1. This case is one reproducible workflow check outside any scientific holdout. The original design and Development Report were not available during this case. The subsequent [design-to-code responsibility map](AGENT_RESPONSIBILITIES.md) records what was confirmed from the two documents.
 
 The selected-excerpt API accepts an optional `fingerprint` in `draft-claims` and each `draft-batch` entry. Older requests keep their existing behavior and batch identity. A reviewer can use `POST /claims/{claim_id}/evidence` and rerun that claim to get an assessed report. Draft copies with the same recorded study identifier are excluded from reviewed assessments. The browser shows exact quotes for sources eligible under the reuse policy. Use the case script for the context-entry step, then open **Source library → Review draft claims → View or refresh combined review**, choose the supported passage and download the proposed revised PDF.
 

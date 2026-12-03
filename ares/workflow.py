@@ -4,9 +4,20 @@ from typing import Callable, NotRequired, TypedDict
 from langgraph.graph import StateGraph, START, END
 from langsmith import tracing_context
 
-POLICY = "langgraph-evidence-v2"
+POLICY = "langgraph-evidence-v3"
 Passages = tuple[list[dict], dict]
 Assessment = tuple[list[dict], dict, list[dict], dict]
+
+
+class Discovery(TypedDict):
+    inference: dict
+    proposals: list[dict]
+    rejected: list[dict]
+
+
+class Synthesis(TypedDict):
+    comparison: dict
+    summary: str
 
 
 class EvidenceState(TypedDict):
@@ -14,6 +25,9 @@ class EvidenceState(TypedDict):
     passages: NotRequired[Passages | None]
     findings: NotRequired[list[dict] | None]
     evidence: NotRequired[Assessment | None]
+    screening: NotRequired[dict | None]
+    discovery: NotRequired[Discovery]
+    synthesis: NotRequired[Synthesis]
 
 
 def run_evidence_workflow(
@@ -25,7 +39,12 @@ def run_evidence_workflow(
     external: bool,
     owned: Callable[[], bool],
     record: Callable[[str], None],
-) -> Assessment | None:
+    ready: Callable[[Assessment], bool] | None = None,
+    screen: Callable[[Assessment], dict] | None = None,
+    discover: Callable[[Assessment], Discovery] | None = None,
+    evidence_only: bool = False,
+    synthesize: Callable[[Assessment, Discovery], Synthesis] | None = None,
+) -> EvidenceState | None:
     """Orchestrate existing responsibilities without moving authority into graph state."""
     def gather_stage(_state):
         passages = gather() if owned() else None
@@ -61,6 +80,42 @@ def run_evidence_workflow(
             return {"evidence": evidence}
         return {"evidence": None}
 
+    def ready_stage(state):
+        if not owned() or not ready(state["evidence"]):
+            return {"evidence": None}
+        return {}
+
+    def screen_stage(state):
+        if not owned():
+            return {"evidence": None}
+        screening = screen(state["evidence"])
+        if not owned():
+            return {"evidence": None}
+        record("screen_claim")
+        return {"screening": screening}
+
+    def discovery_stage(state):
+        if not owned():
+            return {"evidence": None}
+        discovery = discover(state["evidence"])
+        if not owned():
+            return {"evidence": None}
+        if not evidence_only:
+            record("investigate_hypotheses")
+        return {"discovery": discovery}
+
+    def synthesis_stage(state):
+        if not owned():
+            return {"evidence": None}
+        synthesis = synthesize(state["evidence"], state["discovery"])
+        if not owned():
+            return {"evidence": None}
+        record("synthesize_report")
+        return {"synthesis": synthesis}
+
+    def next_stage(state, candidate):
+        return candidate if state.get("evidence") is not None else END
+
     builder = StateGraph(EvidenceState)
     builder.add_node("gather_evidence", gather_stage)
     builder.add_node("extract_findings", extraction_stage)
@@ -71,10 +126,20 @@ def run_evidence_workflow(
                                   ["extract_findings", END])
     builder.add_conditional_edges("extract_findings", lambda s: END if s["findings"] is None else "critique_evidence",
                                   ["critique_evidence", END])
+    later = [("publish_evidence_ready", ready_stage, ready), ("screen_claim", screen_stage, screen), ("investigate_hypotheses", discovery_stage, discover),
+             ("synthesize_report", synthesis_stage, synthesize)]
+    later = [(name, handler) for name, handler, callback in later if callback is not None]
+    first_later = later[0][0] if later else END
     builder.add_conditional_edges("critique_evidence",
-                                  lambda s: "follow_up" if s["external"] and s["evidence"] is not None else END,
-                                  ["follow_up", END])
-    builder.add_edge("follow_up", END)
+                                  lambda s: next_stage(s, "follow_up" if s["external"] else first_later),
+                                  list(dict.fromkeys(["follow_up", first_later, END])))
+    previous = "follow_up"
+    for name, handler in later:
+        builder.add_node(name, handler)
+        builder.add_conditional_edges(previous, lambda s, target=name: next_stage(s, target),
+                                      [name, END])
+        previous = name
+    builder.add_edge(previous, END)
     with tracing_context(enabled=False):
-        result = builder.compile().invoke({"external": external}, config={"recursion_limit": 8})
-    return result.get("evidence")
+        result = builder.compile().invoke({"external": external}, config={"recursion_limit": 12})
+    return result if result.get("evidence") is not None and owned() else None
