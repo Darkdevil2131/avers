@@ -187,6 +187,7 @@ class ResearchEngine:
                         retrieval["draft_snapshot_excluded"] = True
                     citations = []
                     pdf_documents = {}
+                    archive_locations = {}
                     exclusions = {"same_draft": 0, "subject_unconfirmed": 0}
                     for passage in passages:
                         original = db.execute("SELECT text FROM sources WHERE id=?", (passage["source_id"],)).fetchone()[0]
@@ -221,6 +222,18 @@ class ResearchEngine:
                             row = db.execute("SELECT metadata FROM documents WHERE source_id=?", (passage["source_id"],)).fetchone()
                             if row:
                                 citation["attribution"] = json.loads(row["metadata"]).get("authors", [])
+                        if passage.get("origin") in {"europepmc_fulltext", "ncbi_oai_fulltext"}:
+                            source_id = passage["source_id"]
+                            if source_id not in archive_locations:
+                                row = db.execute("SELECT metadata FROM documents WHERE source_id=?", (source_id,)).fetchone()
+                                document = json.loads(row["metadata"]) if row else {}
+                                identity_checked = (document.get("identity_status") == "matched"
+                                                    or document.get("envelope_identity") == "matched")
+                                archive_locations[source_id] = (
+                                    [{**entry, "archived_article_sha256": document["original_sha256"]}
+                                     for entry in document.get("data_locations", [])] if identity_checked else [])
+                            if archive_locations[source_id]:
+                                citation["data_locations"] = archive_locations[source_id]
                         citations.append(citation)
                 if draft:
                     retrieval["draft_exclusions"] = exclusions

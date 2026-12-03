@@ -40,10 +40,20 @@ def packet_markdown(items, truncated=False, coverage=None):
                   "This assessment applies only to the cited research run.", report["summary"]]
         if report["outdated_sources"] or report["review_links_changed"]:
             lines += ["WARNING: evidence or review records changed since this run. Rerun before relying on it."]
+        shown_data_pointers = set()
         for citation in report["citations"]:
             lines += [f"[{citation['label']}] {citation['title']} · {citation['url']}",
                       f"Extracted characters {citation['start_offset']}–{citation['end_offset']}; "
                       f"source text SHA-256 {citation['digest']}."]
+            for entry in citation.get("data_locations", []):
+                key = (citation["source_id"], entry["url"], entry.get("programme"), entry.get("observation"))
+                if key in shown_data_pointers:
+                    continue
+                shown_data_pointers.add(key)
+                where = (f"; JWST programme {entry['programme']}" if entry.get("programme") else "")
+                where += (f"; observation {entry['observation']}" if entry.get("observation") else "")
+                lines += [f"Publisher data pointer: {entry['archive']} · {entry['url']}{where}",
+                          f"Data availability paragraph {entry['paragraph']}. Dataset not downloaded; reuse not verified."]
         for step in report["evidence_next_steps"]:
             refs = " ".join(f"[{label}]" for label in step["citations"])
             lines += [f"- {step['observed']} {refs}", "  Next: " + step["action"]]
