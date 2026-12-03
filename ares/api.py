@@ -23,7 +23,7 @@ from .pdf_export import FONT_PATH, MAX_REPORT_CHARS, PDF_EXPORT_SLOTS, render_re
 from .research import ResearchEngine
 from .replay import FORMAT as REPLAY_FORMAT, MAX_BUNDLE_BYTES, MAX_SOURCE_BYTES, replay_markdown, source_references
 from .retrieval import hybrid_search
-from .security import BodyLimit, IngressLimit, RateLimit
+from .security import BodyLimit, IngressLimit, RateLimit, read_pdf_body
 from .tools import CAPABILITIES, execute
 from .runtime import runtime_status
 from .source_artifacts import artifact_descriptor, verified_artifact
@@ -416,13 +416,17 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                          license_status: str = Query(min_length=1, max_length=200),
                          title: str = Query(default="", max_length=500),
                          study_id: str = Query(default="", max_length=500), user=Depends(limited)):
-        def save_pdf(raw):
+        def authorize_upload():
             with storage.connect() as db:
                 storage.authorize(db, project_id, user, write=True)
-            if request.headers.get("content-type", "").split(";")[0].lower() != "application/pdf":
-                raise HTTPException(415, "Send an application/pdf document.")
-            if not license_status.strip():
-                raise HTTPException(422, "Provide a license or permission statement.")
+
+        await run_in_threadpool(authorize_upload)
+        if request.headers.get("content-type", "").split(";")[0].lower() != "application/pdf":
+            raise HTTPException(415, "Send an application/pdf document.")
+        if not license_status.strip():
+            raise HTTPException(422, "Provide a license or permission statement.")
+
+        def save_pdf(raw):
             try:
                 data = parse_pdf(raw, license_status.strip(), title.strip(), study_id.strip())
             except DocumentError as exc:
@@ -435,7 +439,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             return {"id": source["id"], "origin": data["origin"], "page_count": data["document"]["page_count"],
                     "blank_pages": data["document"]["blank_pages"]}
 
-        return await run_in_threadpool(save_pdf, await request.body())
+        return await run_in_threadpool(save_pdf, await read_pdf_body(request))
     @app.post("/projects/{project_id}/sources", status_code=201)
     def source(project_id: str, body: SourceInput, user=Depends(limited)):
         with storage.connect() as db:
