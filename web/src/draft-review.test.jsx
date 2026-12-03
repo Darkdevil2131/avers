@@ -88,8 +88,9 @@ it('updates queued drafts automatically and shows cited evidence and next steps'
   }
 });
 
-it('requires an explicit evidence selection before exporting a proposed revision',async()=>{
+it('requires explicit approval and retains the follow-up on an inconclusive edit',async()=>{
   const entry={claim_id:'c1',statement:'Draft statement',status:'completed',location:{page:1},
+    report:{assessment:'inconclusive',summary:'Still unresolved'},
     revision_candidates:[{id:'v1',quote:'A source observation',title:'Source record'}]};
   const api=vi.fn()
     .mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[]})
@@ -100,10 +101,14 @@ it('requires an explicit evidence selection before exporting a proposed revision
   fireEvent.click(screen.getByRole('button',{name:'View or refresh combined review'}));
   const choice=await screen.findByRole('radio',{name:/A source observation/});
   expect(screen.queryByRole('button',{name:/Download proposed revised PDF/})).toBeNull();
+  const note = screen.getByLabelText('Researcher follow-up for PDF');
+  fireEvent.change(note,{target:{value:'Compare the original observation records.'}});
   fireEvent.click(choice);
+  expect(screen.getByLabelText('Researcher follow-up for PDF').value).toBe('Compare the original observation records.');
   fireEvent.click(screen.getByRole('button',{name:/Download proposed revised PDF/}));
   expect(download).toHaveBeenCalledWith('/sources/s1/draft-revision.pdf','ares-proposed-draft.pdf',
-    {source_digest:'version',changes:[{claim_id:'c1',candidate_id:'v1'}]});
+    {source_digest:'version',changes:[{claim_id:'c1',candidate_id:'v1'}],
+      follow_ups:{c1:'Compare the original observation records.'}});
 });
 
 it('shows measured passage coverage and opens a page with unselected excerpts', async()=>{

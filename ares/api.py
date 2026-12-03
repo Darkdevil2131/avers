@@ -714,16 +714,17 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 if candidate is None:
                     raise HTTPException(409, "Evidence is no longer eligible. Refresh or rerun the review.")
                 selected.append({**item, "candidate": candidate})
-            edit_ids = {item["claim_id"] for item in selected}
             follow_ups = {}
             for claim_id, action in body.follow_ups.items():
                 item = items.get(claim_id)
-                if (item is None or claim_id in edit_ids or len(action.strip()) < 8
+                if (item is None or len(action.strip()) < 8
                         or item.get("report", {}).get("assessment") != "inconclusive"):
-                    raise HTTPException(422, "Follow-up must refer to an unresolved claim without an approved change.")
+                    raise HTTPException(422, "Follow-up must refer to an inconclusive claim in this draft and contain at least 8 characters.")
                 follow_ups[claim_id] = action.strip()
             revision_items = [{**item, "researcher_follow_up": follow_ups[item["claim_id"]]}
                               if item["claim_id"] in follow_ups else item for item in packet["items"]]
+            selected = [{**item, "researcher_follow_up": follow_ups[item["claim_id"]]}
+                        if item["claim_id"] in follow_ups else item for item in selected]
             metadata = json.loads(source["metadata"])
             try:
                 markdown = revision_markdown(source["text"], source["digest"], metadata["locations"],

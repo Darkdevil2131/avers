@@ -46,7 +46,7 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     setError('');
     try {
       const follow_ups = Object.fromEntries(packet.items
-        .filter(item => item.report?.assessment === 'inconclusive' && !changes.some(edit => edit.claim_id === item.claim_id))
+        .filter(item => item.report?.assessment === 'inconclusive')
         .map(item => [item.claim_id, followUps[item.claim_id]?.trim() || ''])
         .filter(([,value]) => value.length >= 8));
       await onDownload('/sources/'+source.id+'/draft-revision.pdf','ares-proposed-draft.pdf',
@@ -214,8 +214,7 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
             </li>)}
           </ul>}
         </>}
-        {project.role !== 'viewer' && item.report?.assessment === 'inconclusive'
-          && !changes.some(edit => edit.claim_id === item.claim_id) &&
+        {project.role !== 'viewer' && item.report?.assessment === 'inconclusive' &&
           <label>Researcher follow-up for PDF
             <textarea maxLength={600} value={followUps[item.claim_id] || ''} disabled={busy}
               onChange={e=>setFollowUps(old=>({...old,[item.claim_id]:e.target.value}))}/>

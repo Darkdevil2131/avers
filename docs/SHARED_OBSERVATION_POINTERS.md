@@ -54,3 +54,8 @@ the change record retains the claim-level next action and shared pointer
 warning, with both article URLs. Selection changes the wording, not the
 evidence assessment. The original PDF stays byte-identical. Stale reports
 remain ineligible for new revisions.
+
+The replay also enters a researcher follow-up for that same edited,
+inconclusive claim. The note stays separate from quoted evidence and appears
+under the corresponding change in the revised PDF. A selected quotation does
+not remove the follow-up or turn the claim into a supported result.
