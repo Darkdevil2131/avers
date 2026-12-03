@@ -108,3 +108,20 @@ def check_project_drafts_are_not_independent(api):
     links = after["reviewed_claim"]["evidence"]
     assert any(row["source_id"] == second_id and "draft-not-independent" in row["exclusions"] for row in links)
     assert not after["outdated_sources"]
+
+
+def test_compact_measurement_is_opt_in_and_leaves_planned_targets_unflagged():
+    from ares.draft_review import suggest_claims
+
+    measured = "Test group A: 2.5 MPa."
+    target = "Planned target: 2.5 MPa."
+    property_name = "Compressive strength"
+    text = "\n\n".join((property_name, measured, target))
+    page = [{"page": 1, "start": 0, "end": len(text), "method": "text_layer"}]
+    assert not draft_excerpts(text, page)[0]
+    rows, capped = draft_excerpts(text, page, quantitative=True)
+    assert not capped
+    [row] = suggest_claims(rows, quantitative=True)
+    assert row["quote"] == text[row["start_offset"]:row["end_offset"]] == measured
+    assert row["suggestion_reason"] == "compact_measurement"
+    assert row["suggested_claim"]

@@ -261,7 +261,7 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
         </button>}
     </section>}
     <label><input type="checkbox" checked={quantitative} disabled={busy}
-      onChange={e=>setQuantitative(e.target.checked)}/> Include quantitative comparisons (experimental)</label>
+      onChange={e=>setQuantitative(e.target.checked)}/> Include quantitative comparisons and measurements (experimental)</label>
     {draft?<><label>PDF page<select value={page} onChange={e=>setPage(e.target.value)} disabled={busy}>
       <option value="">All pages</option>
       {draft.pages.map(n=><option key={n} value={n}>Page {n}</option>)}
@@ -285,7 +285,8 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     <ol>{visibleCandidates.map(c=><li key={spanKey(c)} className="citation">
       <p>Page {c.page}{c.method==='ocr'?' · OCR, confirm against original':''}</p>
       <blockquote>{c.quote}</blockquote>
-      {c.suggested_claim && <p>{c.recovered ? 'Recovered claim' : c.suggestion_reason === 'quantitative_comparison'
+      {c.suggested_claim && <p>{c.recovered ? 'Recovered claim' : c.suggestion_reason === 'compact_measurement' ? 'Suggested measurement'
+        : c.suggestion_reason === 'quantitative_comparison'
         ? 'Suggested quantitative comparison' : 'Suggested claim'} · Characters {c.start_offset}–{c.end_offset}</p>}
       {project.role !== 'viewer' && c.suggested_claim && <button type="button" disabled={busy}
         onClick={()=>{

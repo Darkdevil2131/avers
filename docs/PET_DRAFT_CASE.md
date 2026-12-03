@@ -1,0 +1,61 @@
+# Recycled PET concrete draft development case
+
+Baseline commit `e46799c4a8c1360044aee3811661a6173581a02e`. PRs #76 and #77 are merged and their recorded checks passed. This new case uses a purpose-written CC0 note on a real coarse-aggregate replacement experiment. It is outside the frozen release evaluation.
+
+## Criteria recorded before discovery
+
+The annotation covers three distinct claims on two text pages, plus a blank-page check.
+
+| Exact draft assertion | Expected primary evidence |
+| --- | --- |
+| The concrete experiment reports lower compressive strength as shredded PET replaces more coarse aggregate. | The source's compressive-strength results report the dose trend for the tested mixes. A different PET form, fine aggregate, or curing regime is contextual only. |
+| 25% PET: 7.1 MPa. | The experimental results give 7.1 (±1) MPa after 28 days for 25% PET replacement. Review wording must say that this applies to those materials and conditions. |
+| The strength data show that the PET mixes remain weaker after 90 days of curing. | A matched control and PET mix tested at 90 days, with comparable coarse aggregate, dosage, curing and method. The target paper reports 7 and 28 days, so it cannot settle this claim. |
+
+A selected control sentence about choosing rows is administrative. It should not count as a scientific claim. Pass for discovery means a complete exact supporting source span, verified against the source text. Related papers, headings, or sentences missing the required mix or time are misses. A rerun with a separately uploaded reviewed copy is a known-corpus diagnostic. It cannot erase discovery misses. Related papers only corroborate when their experiments are demonstrably independent and comparable. A nonsignificant or missing result does not constitute contradiction.
+
+The preselected source for matching is the CC BY 4.0 primary experiment [PMC11547433, DOI 10.3390/ma17215208](https://pmc.ncbi.nlm.nih.gov/articles/PMC11547433/). Its Results section reports the decreasing strength trend followed by the 25% dose result at 7 and 28 days. Only the approved generic discovery questions go into external queries. The benchmark paper identity, expected result text, and draft are withheld from those queries. Other sources must be lawfully ingested and independently checked. Papers without verified reuse permission stay links.
+
+## Baseline and bounded fix
+
+The paired browser runs use the same PDF and public questions, enable the existing experimental quantitative option, and manually recover the unflagged 90-day excerpt in both runs. The default suggestion path stays unchanged. At baseline the exact compact row survived text-layer extraction and sentence segmentation, then failed the prose length/word-count filter. The 90-day excerpt passed extraction, but its bare verb “show” was not flagged by the current suggestion policy. The 90-day claim is still disclosed as a missed suggestion and a manually selected claim.
+
+The change admits a short labelled reading with an explicit pressure, stress, or force unit only under quantitative opt-in. Labels such as planned targets, thresholds and requirements do not qualify. It does not assign a unit to bare numbers, infer material/age context, or automatically queue the reading. The backend checks the exact page span and digest and uses the same permissions and queue limits. Default page coverage counts the recovered/opt-in selections outside default offered passages separately.
+
+| Measure | Baseline discovery | After discovery | After provided-corpus diagnostic |
+| --- | ---: | ---: | ---: |
+| Correct automated suggestions / annotated claims | 1/3 | 2/3 | 2/3 |
+| Suggestion precision | 1/2 | 2/3 | 2/3 |
+| Extra suggestions | 1 | 1 | 1 |
+| Selected / completed | 2 / 2 | 3 / 3 | 3 / 3 |
+| Exact supporting passage retrieved / annotated claims | 0/3 | 0/3 | 1/3 |
+| Exact first / any finding among selected positive targets | 0/1 / 0/1 | 0/2 / 0/2 | 1/2 / 1/2 |
+| Wrong-paper / wrong-passage findings on selected positives | 2 / 1 | 4 / 2 | 0 / 5 |
+| Initial abstentions / selected; false contradictions | 2/2; 0 | 3/3; 0 | 3/3; 0 |
+| Independently corroborated claims | 0/3 | 0/3 | 0/3 |
+
+Discovery did locate the target DOI. Baseline cited a CC BY Crossref abstract (source `d33f3726-0af8-403e-9ee8-421dc98e05e7`) and reported three collection errors across the two claims. The after run ingested the target as licensed NCBI BioC full text (source `196abcee-de5c-4e40-956e-4235cea72888`), but its cited spans missed both annotated results. This is a passage-retrieval miss after successful ingestion, not evidence against PET or a provider outage. The new numeric query obtained no additional full text. The worker attempted counterevidence for the direction claim. It recorded no qualifying independent match or contrary result for either positive claim or the 90-day claim. The unrelated and wrong-passage candidates above are counted as retrieval/selection errors, never as adjudicated support or opposition.
+
+The separate diagnostic used the licensed NCBI OAI JATS archive (final diagnostic source `bbdc44bd-e054-4fb4-ba99-2acc3e638a7c`, SHA-256 `a9b5b121c6dc5c6eac9fbeeb8d76b62f021b656519d02f5b45679f84f490c9b9`) and a local query scoped to 25% and 28 days, without giving the answer. The exact measured result ranked first. A human-reviewed relationship was saved through the authenticated evidence API, then Chromium explicitly approved the exact wording and downloaded a separate PDF. Both the upload and the licensed article archive were verified byte-for-byte. No tables or figures were copied. The approved PDF keeps the original wording in its change record. The trend still needs the comparable 28-day dose series, and the 90-day comparison remains open. Discovery did not travel through approval and revised export.
+
+A second openly licensed article reports a measured flexural strength of 1.48 MPa. Its compact CC0 summary was surfaced in opt-in mode; a planned-target negative control with the same value was not. This checks the narrow triage rule on another real source. [PMC10006951, CC BY 4.0](https://pmc.ncbi.nlm.nih.gov/articles/PMC10006951/)
+
+## Reproduction and scope
+
+Use the [disposable-stack setup](WHOLE_DRAFT_SPACE_CASE.md#run-on-a-disposable-stack) with a separate API and LangGraph worker, local SQLite and lexical retrieval. Use a fresh project per run and the same browser script against the baseline and this branch. The script and case document may be copied into a disposable checkout of the baseline for that test. It archives result JSON under the given output directory. Browser approval is attempted only with an exact shortlisted supporting finding. Install Playwright and Chromium as in the existing browser checks.
+
+```sh
+ARES_LEXICAL_ONLY=1 PYTHONPATH=. python scripts/pet_draft_case.py --api http://127.0.0.1:3014 --output /tmp/pet-discovery
+python -m pytest -q
+(cd web && npm test && npm run build)
+```
+
+For the separate known-paper case, use a fresh disposable project, the CC BY NCBI OAI record for PMC11547433, and the SQLite database path from that API/worker pair.
+
+```sh
+curl -fsSL 'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai:pubmedcentral.nih.gov:11547433' -o /tmp/PMC11547433.xml
+ARES_LEXICAL_ONLY=1 PYTHONPATH=. python scripts/pet_draft_case.py --api http://127.0.0.1:3014 --output /tmp/pet-diagnostic \
+  --diagnostic-record /tmp/PMC11547433.xml --diagnostic-database /tmp/ares-pet.sqlite
+```
+
+The original Development Report and Noesis design were unavailable in the checkout and supplied attachments. The repo's requirements map and user directions informed this work. No model API, purchases, hosting changes or migrations were used. Reverting the patch restores the prior suggestion behavior. This case does not qualify as frozen independent scientific evidence or intended-host verification.

@@ -140,7 +140,7 @@ it('opts into quantitative comparisons without changing saved draft text', async
     }]});
   render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
   await screen.findByText(casePassage.quote);
-  fireEvent.click(screen.getByRole('checkbox',{name:'Include quantitative comparisons (experimental)'}));
+  fireEvent.click(screen.getByRole('checkbox',{name:'Include quantitative comparisons and measurements (experimental)'}));
   expect(await screen.findByText(/Suggested quantitative comparison/)).toBeTruthy();
   expect(api.mock.calls[1][0]).toBe('/projects/p1/sources/s1/draft-excerpts?quantitative=true');
 });

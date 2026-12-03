@@ -39,6 +39,21 @@ _NON_RESULT = re.compile(
 )
 
 
+_COMPACT_MEASUREMENT = re.compile(
+    r"(?P<label>[A-Za-z0-9][A-Za-z0-9 %()/_–-]{1,55}):\s*"
+    r"[+−-]?\d+(?:[.,]\d+)?(?:\s*\(?±\s*\d+(?:[.,]\d+)?\)?)?\s+"
+    r"(?:Pa|kPa|MPa|GPa|N|kN)\.?",
+    re.ASCII,
+)
+_PLANNED_LABEL = re.compile(r"\b(?:target|goal|planned|nominal|limit|requirement|threshold|specification)\b", re.I)
+
+
+def compact_measurement(text: str) -> bool:
+    """Recognize a compact material-test row for optional human triage."""
+    match = _COMPACT_MEASUREMENT.fullmatch(text) if len(text) <= 100 else None
+    return bool(match and re.search(r"[A-Za-z]", match["label"]) and not _PLANNED_LABEL.search(match["label"]))
+
+
 def _quantitative_comparison(text: str) -> bool:
     # A numeric comparison is a triage lead, not a finding. Do not promote
     # future work, planned thresholds or a single bare value without a ratio.
@@ -53,10 +68,13 @@ def suggest_claims(excerpts, *, quantitative=False):
     for excerpt in excerpts:
         text = " ".join(excerpt["quote"].split())
         base = bool(_OBSERVATION.search(excerpt["quote"]) or _CLASSIFICATION.fullmatch(text))
+        compact = quantitative and compact_measurement(text)
         extra = quantitative and not base and _quantitative_comparison(text)
-        suggested = not excerpt["quote"].endswith("?") and (base or extra)
+        suggested = not excerpt["quote"].endswith("?") and (base or extra or compact)
         result = {**excerpt, "suggested_claim": suggested}
-        if suggested and extra:
+        if suggested and compact:
+            result["suggestion_reason"] = "compact_measurement"
+        elif suggested and extra:
             result["suggestion_reason"] = "quantitative_comparison"
         results.append(result)
     return results
@@ -94,7 +112,7 @@ def screen_draft_citation(citation, fingerprint):
 
 
 
-def draft_excerpts(text, locations, page=None):
+def draft_excerpts(text, locations, page=None, *, quantitative=False):
     excerpts = []
     for location in locations:
         if page is not None and page != location["page"]:
@@ -104,7 +122,8 @@ def draft_excerpts(text, locations, page=None):
         folded = re.sub(r"(?<!\n)\n(?!\n)", " ", text[start:end])
         for left, right in sentence_spans(folded):
             snippet = text[start + left:start + right]
-            if (not 30 <= len(snippet) <= MAX_EXCERPT_LENGTH or not snippet.endswith((".", "!", "?"))
+            compact = quantitative and compact_measurement(" ".join(snippet.split()))
+            if not compact and (not 30 <= len(snippet) <= MAX_EXCERPT_LENGTH or not snippet.endswith((".", "!", "?"))
                     or len(re.findall(r"[^\W\d_]+", snippet)) < 5):
                 continue
             if len(excerpts) == MAX_EXCERPTS:
@@ -148,7 +167,7 @@ def draft_review_coverage(text, metadata, items, packet_truncated):
         "pages": pages,
         "packet_truncated": packet_truncated,
         "scope": (
-            "Counts unique exact passages offered by the text extraction rules and reports in this packet. "
+            "Counts unique exact passages offered by the default text extraction rules and reports in this packet. "
             "A completed run is not a verified finding. Unextracted text, figures, tables, and missed claims "
             "are not measured."
         ),
