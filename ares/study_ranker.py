@@ -15,6 +15,8 @@ FEATURES = ('term_coverage', 'ordered_pairs', 'position', 'reports_result', 'dir
             'background', 'result_heading', 'measurement', 'claim_word_stems', 'conclusion_language')
 CONCLUSION = re.compile(r'\b(?:thus|therefore|suggest|indicate|demonstrat|conclud|show|we found|our results)', re.I)
 ARTIFACT = Path(__file__).with_name('study_weights_v2.json')
+EXPANDED_POLICY = 'scifact-expanded-v3'
+EXPANDED_ARTIFACT = Path(__file__).with_name('expanded_weights_v3.json')
 
 
 def features(finding, original, query_words, end):
@@ -42,6 +44,28 @@ def load_model():
 def extract(citations, question):
     base_weights, _ = base.load_model()
     within_weights, _ = load_model()
+    return rank(citations, question, base_weights, within_weights, POLICY)
+
+
+@lru_cache(maxsize=1)
+def load_expanded_model():
+    raw = EXPANDED_ARTIFACT.read_bytes()
+    data = json.loads(raw)
+    weights = data['paper_weights'], data['sentence_weights']
+    if (data['policy'] != EXPANDED_POLICY or data['paper_features'] != list(base.FEATURES)
+            or data['sentence_features'] != list(FEATURES)
+            or len(weights[0]) != len(base.FEATURES) or len(weights[1]) != len(FEATURES)
+            or not all(math.isfinite(w) for row in weights for w in row)):
+        raise ValueError('Invalid expanded ranker artifact')
+    return weights, hashlib.sha256(raw).hexdigest()
+
+
+def extract_expanded(citations, question):
+    (paper_weights, sentence_weights), _ = load_expanded_model()
+    return rank(citations, question, paper_weights, sentence_weights, EXPANDED_POLICY)
+
+
+def rank(citations, question, base_weights, within_weights, policy):
     by_label = {c['label']: c for c in citations}
     ends = {}
     for c in citations:
@@ -58,9 +82,10 @@ def extract(citations, question):
     ranked = []
     for group in ordered:
         for _, score, finding in sorted(group,key=lambda item:-item[1]):
-            ranked.append(dict(finding, method=POLICY, selection_score=score))
+            ranked.append(dict(finding, method=policy, selection_score=score))
     return select_findings(ranked,citations,diversify=True)
 
 
 # Extraction and identity must always refer to the same version, including during replay.
-SELECTORS = {base.POLICY: (base.extract, base.load_model), POLICY: (extract, load_model)}
+SELECTORS = {base.POLICY: (base.extract, base.load_model), POLICY: (extract, load_model),
+             EXPANDED_POLICY: (extract_expanded, load_expanded_model)}

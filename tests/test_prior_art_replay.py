@@ -96,6 +96,7 @@ def test_report_screens_literature_and_replays_saved_artifact(tmp_path, monkeypa
 def test_replay_can_compare_extraction_and_exposes_changes(tmp_path, monkeypatch):
     from ares.retrieval import DENSE
 
+    monkeypatch.setenv('ARES_FINDING_SELECTOR', 'study-diverse-lexical-v4')
     monkeypatch.delenv('ARES_REASONER_MODEL', raising=False)
     monkeypatch.setattr(DENSE, 'rerank', lambda question, values: [1.0] * len(values))
     monkeypatch.setattr(DENSE, 'reranker_artifact_hash', None)
@@ -117,6 +118,7 @@ def test_replay_can_compare_extraction_and_exposes_changes(tmp_path, monkeypatch
 def test_replay_checks_recorded_reranker_identity(tmp_path, monkeypatch):
     from ares.retrieval import DENSE
 
+    monkeypatch.setenv('ARES_FINDING_SELECTOR', 'study-diverse-lexical-v4')
     monkeypatch.delenv('ARES_REASONER_MODEL', raising=False)
     monkeypatch.setattr(DENSE, 'rerank', lambda question, values: [1.0] * len(values))
     monkeypatch.setattr(DENSE, 'reranker_artifact_hash', 'a' * 64)
