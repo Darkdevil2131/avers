@@ -104,6 +104,9 @@ class ResearchEngine:
         self.finding_policy = os.environ.get("ARES_FINDING_SELECTOR", study_ranker.POLICY)
         if self.finding_policy not in {rationale_ranker.BASELINE, *study_ranker.SELECTORS}:
             raise ValueError("Unknown ARES_FINDING_SELECTOR")
+        self.orchestration = os.environ.get("ARES_ORCHESTRATION", "legacy")
+        if self.orchestration not in {"legacy", "langgraph"}:
+            raise ValueError("Unknown ARES_ORCHESTRATION")
         self.selector = study_ranker.SELECTORS.get(self.finding_policy)
         if self.selector:
             self.selector[1]()
@@ -201,58 +204,63 @@ class ResearchEngine:
             collector = EvidenceCollector(self.provider, store_sources, event, stopped, bool(claimed["external"]))
             collection = collector.audit
             parallel_work = None
-            if claimed["external"] and not stopped():
-                event("external_search_started", {"provider": "Europe PMC"})
-                timing = {}
+            def collect_and_assess():
+                nonlocal parallel_work
+                if claimed["external"] and not stopped():
+                    event("external_search_started", {"provider": "Europe PMC"})
+                    timing = {}
 
-                def discover_primary():
-                    started = perf_counter()
-                    try:
-                        return collector.discover(run["question"])
-                    finally:
-                        timing["literature_discovery"] = (started, perf_counter())
+                    def discover_primary():
+                        started = perf_counter()
+                        try:
+                            return collector.discover(run["question"])
+                        finally:
+                            timing["literature_discovery"] = (started, perf_counter())
 
-                # Only the remote lookup is delegated. The coordinator keeps the
-                # authenticated database context and owns all storage and events.
-                if crossref:
-                    event("abstract_search_started", {"provider": "Crossref"})
-                with ThreadPoolExecutor(max_workers=2 if crossref else 1) as discovery_pool:
-                    discovery = discovery_pool.submit(discover_primary)
-                    abstracts = discovery_pool.submit(search_abstracts, run["question"]) if crossref else None
-                    started = perf_counter()
-                    initial = retrieve_passages()
-                    timing["project_evidence"] = (started, perf_counter())
-                    collector.collect("primary_evidence", run["question"],
-                                      "Collect primary literature for the question.", 2,
-                                      discovery=discovery.result)
-                    if abstracts is not None:
-                        collector.collect_abstracts(abstracts.result)
-                remote_start, remote_end = timing["literature_discovery"]
-                local_start, local_end = timing["project_evidence"]
-                overlap = max(0, min(remote_end, local_end) - max(remote_start, local_start))
-                parallel_work = {
-                    "literature_discovery_ms": round((remote_end - remote_start) * 1000, 2),
-                    "project_evidence_ms": round((local_end - local_start) * 1000, 2),
-                    "overlap_ms": round(overlap * 1000, 2),
-                }
-                event("research_branches_joined", parallel_work)
-                if no_longer_owned():
-                    return False
-                new_evidence = collection["fulltext_stored"] or collection.get("abstracts_stored", 0)
-                refresh = new_evidence and not stopped()
-                citations, retrieval, findings, criticism = assess_passages(None if refresh else initial)
-            else:
-                if no_longer_owned():
-                    return False
-                citations, retrieval, findings, criticism = assess_passages()
-            if claimed["external"]:
+                    # Only the remote lookup is delegated. The coordinator keeps the
+                    # authenticated database context and owns all storage and events.
+                    if crossref:
+                        event("abstract_search_started", {"provider": "Crossref"})
+                    with ThreadPoolExecutor(max_workers=2 if crossref else 1) as discovery_pool:
+                        discovery = discovery_pool.submit(discover_primary)
+                        abstracts = discovery_pool.submit(search_abstracts, run["question"]) if crossref else None
+                        started = perf_counter()
+                        initial = retrieve_passages()
+                        timing["project_evidence"] = (started, perf_counter())
+                        collector.collect("primary_evidence", run["question"],
+                                          "Collect primary literature for the question.", 2,
+                                          discovery=discovery.result)
+                        if abstracts is not None:
+                            collector.collect_abstracts(abstracts.result)
+                    remote_start, remote_end = timing["literature_discovery"]
+                    local_start, local_end = timing["project_evidence"]
+                    overlap = max(0, min(remote_end, local_end) - max(remote_start, local_start))
+                    parallel_work = {
+                        "literature_discovery_ms": round((remote_end - remote_start) * 1000, 2),
+                        "project_evidence_ms": round((local_end - local_start) * 1000, 2),
+                        "overlap_ms": round(overlap * 1000, 2),
+                    }
+                    event("research_branches_joined", parallel_work)
+                    if no_longer_owned():
+                        return None
+                    new_evidence = collection["fulltext_stored"] or collection.get("abstracts_stored", 0)
+                    refresh = new_evidence and not stopped()
+                    citations, retrieval, findings, criticism = assess_passages(None if refresh else initial)
+                else:
+                    if no_longer_owned():
+                        return None
+                    citations, retrieval, findings, criticism = assess_passages()
+                return citations, retrieval, findings, criticism
+
+            def adapt(evidence):
+                citations, retrieval, findings, criticism = evidence
                 before = evidence_signals(findings, citations, criticism, run["question"])
                 choice = follow_up(run["question"], before) if callable(getattr(self.provider, "fulltext", None)) else None
                 collection["adaptation"] = {"before": before}
                 if choice and not stopped():
                     collector.collect(*choice, fetch_limit=4)
                     if no_longer_owned():
-                        return False
+                        return None
                     if not stopped():
                         citations, retrieval, findings, criticism = assess_passages()
                     collection["adaptation"]["decision"] = choice[0]
@@ -261,7 +269,7 @@ class ResearchEngine:
                                               "reason": "Use the remaining full-text budget to check cited sources."})
                     collector.fetch(collector.references, 4)
                     if no_longer_owned():
-                        return False
+                        return None
                     if not stopped():
                         citations, retrieval, findings, criticism = assess_passages()
                     collection["adaptation"]["decision"] = "follow_citations"
@@ -271,6 +279,19 @@ class ResearchEngine:
                 if before["disagreement_routes"]["review_conflict"]:
                     collection["adaptation"]["review_required"] = True
                 collector.finish()
+                return citations, retrieval, findings, criticism
+
+            external = bool(claimed["external"])
+            if self.orchestration == "langgraph":
+                from .workflow import run_evidence_workflow
+                evidence = run_evidence_workflow(collect_and_assess, adapt, external=external)
+            else:
+                evidence = collect_and_assess()
+                if evidence is not None and external:
+                    evidence = adapt(evidence)
+            if evidence is None:
+                return False
+            citations, retrieval, findings, criticism = evidence
 
             event("memory_retrieval", retrieval)
             event("retrieve", {"passages": len(citations), "sources": len({c["source_id"] for c in citations})})
@@ -378,6 +399,9 @@ class ResearchEngine:
                     "finding_selection": self.finding_policy, "evidence_critic": self.critic_policy,
                     "parallel_work": parallel_work,
                 }
+                if self.orchestration == "langgraph":
+                    from .workflow import POLICY
+                    report["execution"]["orchestration_policy"] = POLICY
                 if self.selector:
                     report['execution']['selector_sha256'] = self.selector[1]()[1]
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
