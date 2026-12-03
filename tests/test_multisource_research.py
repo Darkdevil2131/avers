@@ -168,3 +168,20 @@ def test_explicit_condition_question_excludes_topical_excerpt_without_values(tmp
     assert '25 °C and 60% RH' in report['summary']
     assert 'conditioning' in report['summary']
     assert report['summary'] in report['markdown']
+
+
+def test_collector_does_not_count_or_publish_evidence_when_storage_fence_refuses():
+    from ares.collection import EvidenceCollector
+
+    events = []
+    collector = EvidenceCollector(None, lambda _: [], lambda stage, _: events.append(stage),
+                                  lambda: False, True)
+    record = {"url": "https://example.org/fixture", "text": "Software fixture", "license_status": "fixture"}
+    collector.collect("primary_evidence", "fixture", "Software test", 2,
+                      discovery=lambda: ([record], {}))
+    assert collector.audit["metadata_records"] == 0 and not collector.records
+    collector.collect_abstracts(lambda: [record])
+    assert collector.audit["crossref"]["status"] == "budget_exhausted"
+    collector.accept_document([], "PMC1", 0, record)
+    assert collector.audit["bounded"] and collector.audit["fulltext_stored"] == 0
+    assert not {"external_search_completed", "document_ingested"}.intersection(events)
