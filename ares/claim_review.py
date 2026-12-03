@@ -130,7 +130,9 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
         if policy == CONTEXT_POLICY:
             item['context'] = evidence_context(by_label[finding['citation']], finding)
             premise = item['context']['quote']
-        if not topical_overlap(premise, claim):
+        # Neighbouring sentences may explain a selected sentence, but must not
+        # make a weakly related selection eligible for directional screening.
+        if not topical_overlap(finding['statement'], claim):
             item['reason'] = 'limited_topic_overlap'
             result['limited_overlap'] += 1
             continue

@@ -128,3 +128,18 @@ def test_context_policy_reaches_model_and_replay_detects_tampering(tmp_path,monk
     bundle['report']['claim_screen']['items'][0]['context']['quote']='Invented context.'
     with pytest.raises(ValueError,match='invalid source context'):
         replay_markdown(bundle)
+
+
+def test_context_cannot_bypass_selected_sentence_topic_gate(monkeypatch):
+    quote = 'Humidity reduces coating adhesion and stability. Sample preparation took several hours.'
+    sentence = 'Sample preparation took several hours.'
+    citation = {'label':'S1','source_id':'one','start_offset':0,'quote':quote}
+    finding = {'citation':'S1','source_id':'one','start_offset':quote.index(sentence),
+               'end_offset':len(quote),'statement':sentence}
+    monkeypatch.setitem(review.SELECTORS, 'test-selector', (lambda *args:[finding], None))
+    monkeypatch.setattr(review,'load',lambda:pytest.fail('context bypassed topic gate'))
+    result = review.screen([citation], 'Humidity reduces coating adhesion and stability.',
+                           selector_policy='test-selector', policy=review.CONTEXT_POLICY)
+    assert result['attempted'] == 0 and result['limited_overlap'] == 1
+    assert result['items'][0]['context']['quote'] == quote
+    assert result['items'][0]['signal'] == 'unresolved'
