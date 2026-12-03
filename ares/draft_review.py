@@ -7,6 +7,13 @@ from .text_spans import sentence_spans
 _WASP_TARGET = re.compile(r"\bwasp ([0-9]{1,6}) ?([b-z])\b")
 
 DRAFT_RATIONALE = "Author draft excerpt; records the claim under review, not independent evidence."
+# Used only against source aliases s/d already scoped to the authorized project.
+DRAFT_INPUT_EXISTS = """(coalesce(d.origin,'')='user_pdf' AND EXISTS (
+    SELECT 1 FROM evidence_links draft_link JOIN claims draft_claim ON draft_claim.id=draft_link.claim_id
+    WHERE draft_claim.project_id=s.project_id AND draft_link.source_id=s.id
+      AND draft_link.stance='neutral' AND draft_link.rationale=?
+))"""
+
 MAX_EXCERPTS = 100
 MAX_EXCERPT_LENGTH = 600
 _OBSERVATION = re.compile(

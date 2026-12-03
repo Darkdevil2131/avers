@@ -1,12 +1,15 @@
 """Read-time disclosures without changing the immutable saved report."""
 
 
-def export_markdown(saved, payload, changed, review_links_changed=False):
+def export_markdown(saved, payload, changed, review_links_changed=False, *, reclassified=()):
     lines=[]
     if changed:
         lines += ['> WARNING: Source reviews changed after this report was saved.',
                   '> This historical report may rely on retracted or excluded evidence. Run research again before relying on it.',
                   '> Affected source IDs: '+', '.join(sorted(set(changed))), '']
+    if reclassified:
+        lines += ['> WARNING: A cited or reviewed source is now registered as a project draft.',
+                  '> Rerun the claim before relying on this historical report.', '']
     if review_links_changed:
         lines += ['> WARNING: Reviewed evidence was added after this assessment. Run research again to include it.', '']
     lines += [saved, '']

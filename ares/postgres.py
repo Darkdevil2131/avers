@@ -3,6 +3,7 @@ from contextvars import ContextVar
 from contextlib import contextmanager
 import re
 from .database import Database as SQLiteDatabase, StorageUnavailable, ranked_passages_sql
+from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE
 
 PRINCIPAL=ContextVar('ares_principal',default='')
 
@@ -62,7 +63,7 @@ class PostgresDatabase(SQLiteDatabase):
         for start in range(0,len(text),900):
             end=min(start+1000,len(text))
             db.execute('INSERT OR IGNORE INTO passages VALUES(?,?,?,?,?,?)',(f"{source['id']}:{start}",source['id'],source['project_id'],start,end,text[start:end]))
-    def search(self,db,project_id,question,limit=8, *, per_snapshot=None, exclude_digest=None):
+    def search(self,db,project_id,question,limit=8, *, per_snapshot=None, exclude_digest=None, exclude_draft_inputs=False):
         from .database import STOPWORDS
         terms=list(dict.fromkeys(t.lower() for t in re.findall(r'\w+',question) if len(t)>2 and t.lower() not in STOPWORDS))[:30]
         if not terms:return []
@@ -78,5 +79,8 @@ class PostgresDatabase(SQLiteDatabase):
         if exclude_digest:
             matches += " AND s.digest<>? "
         parameters = (query, project_id, query) + ((exclude_digest,) if exclude_digest else ())
+        if exclude_draft_inputs:
+            matches += " AND NOT " + DRAFT_INPUT_EXISTS
+            parameters += (DRAFT_RATIONALE,)
         parameters += (per_snapshot, limit) if per_snapshot else (limit,)
         return [dict(r) for r in db.execute(ranked_passages_sql(matches, per_snapshot), parameters)]
