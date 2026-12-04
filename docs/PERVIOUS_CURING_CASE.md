@@ -38,3 +38,9 @@ The evidence metric matches the exact 28-day prose, not a free-standing number o
 ## Follow-up
 
 The archive already preserves the physical Table 3 cells with two header rows and span attributes. The 28-day prose is present in the ingested full text. This is not simply an unavailable-paper failure. Build condition-bound table evidence for exact mix rows and curing-age headers, preserve the original text and source archive, and expose the exact cell path in evidence cards and report replay. Treat the reference mix's missing value as a gap. Do not certify a broader gain until the behavior also works on a different, untouched paper.
+
+## Table-backed follow-up
+
+Run the same archived case with `--expect-table-fix`. This requires the authentic NCBI OAI record; it does not assert live catalog availability. The check recovers the exact 28-day prose only if the formulation table maps the bulk-volume dose to the plain pervious concrete specimen, and the absolute MPa column at that curing age agrees with that prose in the same verified XML archive. It keeps the results table ID, logical row/columns and archive digest with the citation. The evidence card and combined draft PDF display the corresponding table measurements. The archived extraction replay uses the saved citation metadata; it does not independently rerun live collection.
+
+Compared with the recorded 0/2 baseline, the archive run recovered exact evidence first for both evidence-bearing cases. Only the wrong-age case received a correction check (30.0 MPa at 28 days versus 31.9 MPa at 90 days). The no-fiber control remains unresolved. This is a guarded implementation for the matched layout and explicit formulation, not a universal scientific table reader or an independent accuracy result.

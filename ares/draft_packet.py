@@ -102,6 +102,12 @@ def packet_markdown(items, truncated=False, coverage=None):
             lines += [f"[{citation['label']}] {citation['title']} · {citation['url']}",
                       f"Extracted characters {citation['start_offset']}–{citation['end_offset']}; "
                       f"source text SHA-256 {citation['digest']}."]
+            curing = citation.get("curing_table")
+            if curing:
+                lines.append(f'{curing["label"]}: {curing["specimen"].upper()}, logical row {curing["row"]}.')
+                lines.append(f'Fiber dose: {curing["bulk_dose"]} by bulk volume.')
+                lines.extend(f'  {age} days: {cell["value"]} MPa, column {cell["column"]}.'
+                             for age, cell in sorted(curing["values"].items(), key=lambda pair: int(pair[0])))
             decision = decisions.get(citation["label"])
             if decision:
                 lines.append("Critic · " + decision["reason"])

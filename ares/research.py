@@ -7,8 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
+from .source_artifacts import artifact_descriptor, verified_artifact
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
-from . import compression_results, curing_results, measurement_audit, veneer_measurements
+from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
 from .retrieval import hybrid_search
 from . import space_review
@@ -137,6 +138,7 @@ class ResearchEngine:
             draft = draft_provenance(db, run["project_id"], run_selected_claim["id"]) if run_selected_claim else None
             excluded_draft = draft["digest"] if draft else None
             draft_context = json.loads(run_selected_claim["fingerprint"]) if draft else {}
+            table_request = curing_tables.request(draft["quote"], draft_context) if draft else None
             curing_request = curing_results.request(draft["quote"], draft_context) if draft else None
             measurement_request = measurement_audit.request(draft["quote"], draft_context) if draft else None
             compression_lookup = bool(draft and compression_results.scope(run["question"])
@@ -208,6 +210,7 @@ class ResearchEngine:
                     pdf_documents = {}
                     archive_locations = {}
                     verified_archive_sources = {}
+                    verified_table_sources = {}
                     exclusions = {"same_draft": 0, "subject_unconfirmed": 0}
                     for passage in passages:
                         original = db.execute("SELECT text FROM sources WHERE id=?", (passage["source_id"],)).fetchone()[0]
@@ -251,6 +254,15 @@ class ResearchEngine:
                                                     or document.get("envelope_identity") == "matched")
                                 if identity_checked:
                                     verified_archive_sources[source_id] = original
+                                    if table_request:
+                                        descriptor = artifact_descriptor(passage["origin"], citation.get("license_status"), document)
+                                        if descriptor and descriptor["format"] == "xml":
+                                            try:
+                                                verified_artifact(descriptor, document)
+                                            except ValueError:
+                                                pass  # Leave the citation unchanged if the original cannot be verified.
+                                            else:
+                                                verified_table_sources[source_id] = (original, document)
                                 archive_locations[source_id] = (
                                     [{**entry, "archived_article_sha256": document["original_sha256"]}
                                      for entry in document.get("data_locations", [])]
@@ -258,6 +270,8 @@ class ResearchEngine:
                             if archive_locations[source_id]:
                                 citation["data_locations"] = archive_locations[source_id]
                         citations.append(citation)
+                if table_request:
+                    citations = curing_tables.annotate(citations, table_request, verified_table_sources)
                 if curing_request:
                     citations = curing_results.annotate(citations, curing_request, verified_archive_sources)
                 if draft:
@@ -281,6 +295,8 @@ class ResearchEngine:
                     return measurement_audit.rank_findings(citations, ranked)
                 if curing_request:
                     return curing_results.rank_findings(citations, ranked)
+                if table_request:
+                    return curing_tables.rank_findings(citations, ranked)
                 return ranked
 
             def review_findings(retrieved, findings):
@@ -503,6 +519,8 @@ class ResearchEngine:
                     next_steps.insert(0, measurement_check)
                 if measurement_request and (row_check := measurement_audit.outcome_check(measurement_request, citations)):
                     next_steps.insert(0, row_check)
+                if table_request and (table_check := curing_tables.outcome_check(table_request, citations)):
+                    next_steps.insert(0, table_check)
                 if curing_request and (curing_check := curing_results.outcome_check(curing_request, citations)):
                     next_steps.insert(0, curing_check)
                 if draft and assessment == "inconclusive" and (
@@ -551,6 +569,8 @@ class ResearchEngine:
                     report["execution"]["finding_postprocessor"] = compression_results.TREND_POLICY
                 elif any(finding["method"] == measurement_audit.POLICY for finding in findings):
                     report["execution"]["finding_postprocessor"] = measurement_audit.POLICY
+                elif any(finding["method"] == curing_tables.POLICY for finding in findings):
+                    report["execution"]["finding_postprocessor"] = curing_tables.POLICY
                 elif curing_request and any(c.get("curing_pair") for c in citations):
                     report["execution"]["finding_postprocessor"] = curing_results.POLICY
                 if self.selector:

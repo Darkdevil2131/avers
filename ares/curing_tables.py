@@ -1,0 +1,192 @@
+"""A narrow, table-backed check for blended age results in pervious concrete."""
+from decimal import Decimal
+import re
+from .agents import select_findings
+
+POLICY = "pervious-concrete-curing-table-v1"
+_NUM = r"[0-9]{1,5}(?:\.[0-9]{1,5})?"
+_CLAIM = re.compile(
+    rf"(?P<material>Pervious concrete with (?P<dose>{_NUM})% plastic fibers and no silica fume or fly ash)"
+    rf" had a compressive strength of (?P<value>{_NUM}) MPa at (?P<age>[0-9]{{1,3}}) days\.", re.I)
+_SAMPLE = re.compile(r"pc_fpp_([0-9]{1,5}(?:\.[0-9]{1,5})?)%", re.I)
+_QUOTE = re.compile(
+    rf"at (?P<age>[0-9]{{1,3}}) days, where the compressive strength values closely aligned \("
+    rf"{_NUM} MPa for the control mix PC_FPP_0% and (?P<value>{_NUM}) MPa "
+    rf"for the mix with plastic fibers (?P<sample>PC_FPP_{_NUM}%)\)", re.I)
+_ARCHIVES = {"ncbi_oai_fulltext", "europepmc_fulltext"}
+
+
+def _normal(value):
+    return " ".join(value.casefold().split())
+
+
+def request(statement, fingerprint):
+    match = _CLAIM.fullmatch(statement.strip())
+    if not match or fingerprint.get("units") != "MPa":
+        return None
+    if (_normal(fingerprint.get("outcome", "")) != "compressive strength"
+            or _normal(fingerprint.get("timeframe", "")) != f'{match["age"]} days'
+            or _normal(fingerprint.get("conditions", "")) != _normal(match["material"])):
+        return None
+    return match
+
+
+def _grid(table):
+    """Expand bounded HTML-like JATS spans; refuse gaps, overlaps and clipping."""
+    rows = table["rows"]
+    if not 2 < len(rows) <= 64:
+        return []
+    occupied = {}
+    for r, row in enumerate(rows):
+        c = 0
+        for cell in row:
+            for _ in range(24):
+                if (r, c) not in occupied:
+                    break
+                c += 1
+            spans = (cell["rowspan"], cell["colspan"])
+            if cell["text_truncated"] or any(not re.fullmatch(r"[1-9][0-9]?", x) for x in spans):
+                return []
+            height, width = map(int, spans)
+            if r + height > len(rows) or c + width > 24:
+                return []
+            for rr in range(r, r + height):
+                for cc in range(c, c + width):
+                    if (rr, cc) in occupied:
+                        return []
+                    occupied[rr, cc] = (_normal(cell["text"]), r, c)
+            c += width
+    if not occupied:
+        return []
+    width = 1 + max(c for _, c in occupied)
+    if len(occupied) != len(rows) * width:
+        return []
+    return [[occupied[r, c] for c in range(width)] for r in range(len(rows))]
+
+
+def _tables(tables, wanted):
+    formulations, results = [], []
+    for table in tables:
+        if not table.get("id") or not table.get("label"):
+            continue
+        grid = _grid(table)
+        if not grid:
+            continue
+        h1, h2 = ([cell[0] for cell in row] for row in grid[:2])
+        if (h1 == ["concrete type", "plastic aggregate", "plastic aggregate", "sample groupid"]
+                and h2 == ["concrete type", "type", "bulk volume percentage", "sample groupid"]):
+            for row in grid[2:]:
+                kind, fiber, dose, specimen = (cell[0] for cell in row)
+                sample = _SAMPLE.fullmatch(specimen)
+                if (kind == "pc—pervious concrete" and fiber.replace(" ", "") == "fpp—plasticfibers"
+                        and sample and re.fullmatch(rf"{_NUM}%", dose)
+                        and Decimal(dose[:-1]) == Decimal(sample[1]) == Decimal(wanted["dose"])):
+                    formulations.append((specimen, dose))
+        if h1[0] != "sample groupid" or h2[0] != "sample groupid":
+            continue
+        columns = {}
+        clash = False
+        for col, (metric, age) in enumerate(zip(h1, h2, strict=True)):
+            epoch = re.fullmatch(r"([0-9]{1,3}) days", age)
+            if metric == "compressive strength [mpa]" and epoch:
+                if epoch[1] in columns:
+                    clash = True
+                columns[epoch[1]] = col
+        if not clash and wanted["age"] in columns:
+            results.append((table, grid, columns))
+    if len(formulations) != 1:
+        return None
+    specimen, bulk_dose = formulations[0]
+    matches = []
+    for table, grid, columns in results:
+        for r, row in enumerate(grid[2:], 2):
+            if row[0] != (specimen, r, 0):
+                continue
+            values = {}
+            for age, c in columns.items():
+                val, physical_r, physical_c = row[c]
+                if physical_r == r and physical_c == c and re.fullmatch(_NUM, val):
+                    values[age] = {"value": val, "column": c + 1}
+            if wanted["age"] in values:
+                matches.append({"id": table["id"], "label": table["label"], "row": r + 1,
+                                "specimen": specimen, "bulk_dose": bulk_dose, "values": values,
+                                "requested_age": wanted["age"]})
+    return matches[0] if len(matches) == 1 else None
+
+
+def annotate(citations, wanted, verified_sources):
+    if wanted is None:
+        return citations
+    matches = []
+    seen = set()
+    for citation in citations:
+        sid = citation["source_id"]
+        if sid in seen or sid not in verified_sources or citation["origin"] not in _ARCHIVES:
+            continue
+        seen.add(sid)
+        text, document = verified_sources[sid]
+        digest = document.get("original_sha256", "")
+        if (document.get("tables_bounded") or len(text) > 250_000
+                or not re.fullmatch(r"[a-f0-9]{64}", digest)):
+            continue
+        bound = _tables(document.get("tables", []), wanted)
+        if not bound:
+            continue
+        expected = bound["values"][wanted["age"]]["value"]
+        for match in _QUOTE.finditer(text):
+            if (match["age"] != wanted["age"] or _normal(match["sample"]) != bound["specimen"]
+                    or Decimal(match["value"]) != Decimal(expected)):
+                continue
+            location = {**bound, "policy": POLICY, "archive_sha256": digest}
+            matches.append((citation, {**citation, "quote": match[0], "text": match[0],
+                                       "start_offset": match.start(), "end_offset": match.end(),
+                                       "curing_table": location}))
+    if len(matches) != 1:
+        return citations
+    old, new = matches[0]
+    return [new if c is old else c for c in citations]
+
+
+def _marked(citations):
+    return next((c for c in citations if c.get("curing_table", {}).get("policy") == POLICY), None)
+
+
+def rank_findings(citations, ranked):
+    citation = _marked(citations)
+    if citation is None:
+        return ranked
+    row = citation["curing_table"]
+    age = row["requested_age"]
+    value = row["values"][age]
+    entry = {
+        **{k: citation[k] for k in ("source_id", "start_offset", "end_offset")},
+        "citation": citation["label"], "statement": citation["quote"], "method": POLICY,
+        "measurements": [f'{value["value"]} MPa'], "study_design": None,
+        "context_verified": False, "status": "candidate",
+        "limitations": [f'{row["label"]}, {row["id"]}, logical row {row["row"]}, '
+                        f'column {value["column"]}: {row["specimen"]}, {age} days. '
+                        f'Fiber dose is {row["bulk_dose"]} by bulk volume.'],
+    }
+    return select_findings([entry, *(f for f in ranked if f["citation"] != citation["label"])],
+                           citations, diversify=False)
+
+
+def outcome_check(wanted, citations):
+    citation = _marked(citations)
+    if wanted is None or citation is None:
+        return None
+    row = citation["curing_table"]
+    selected = row["values"][wanted["age"]]
+    claimed = Decimal(wanted["value"])
+    alternatives = [(age, cell) for age, cell in row["values"].items()
+                    if age != wanted["age"] and Decimal(cell["value"]) == claimed]
+    if Decimal(selected["value"]) == claimed or len(alternatives) != 1:
+        return None
+    other_age, other = alternatives[0]
+    return {
+        "code": "verify_curing_age", "citations": [citation["label"]],
+        "observed": f'{row["label"]} reports {selected["value"]} MPa at {wanted["age"]} days '
+                    f'and {other["value"]} MPa at {other_age} days for {row["specimen"]}.',
+        "action": "Check whether the draft transferred the strength from a different curing age.",
+        "target": f'{row["id"]}, logical row {row["row"]}, columns {selected["column"]} and {other["column"]}',
+    }
