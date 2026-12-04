@@ -26,10 +26,10 @@ def archive(path, pmcid, doi):
     return record
 
 
-def replay(literature):
+def replay(literature, claim=CLAIM):
     buffer = BytesIO()
     pdf = Canvas(buffer, invariant=True)
-    pdf.drawString(30, 730, CLAIM)
+    pdf.drawString(30, 730, claim)
     pdf.save()
     original = buffer.getvalue()
     key = "f" * 40
@@ -49,10 +49,10 @@ def replay(literature):
             ).raise_for_status().json()["id"]
             route = root + "/sources/" + source
             draft = api.get(route + "/draft-excerpts").raise_for_status().json()
-            excerpt = next(item for item in draft["candidates"] if item["quote"] == CLAIM)
+            excerpt = next(item for item in draft["candidates"] if item["quote"] == claim)
             jobs = api.post(route + "/draft-batch", json={"external": False, "excerpts": [{
                 **{key: excerpt[key] for key in ("page", "start_offset", "end_offset")},
-                "source_digest": draft["source_digest"], "statement": CLAIM,
+                "source_digest": draft["source_digest"], "statement": claim,
                 "fingerprint": {
                     "subject": "PET masonry veneer", "outcome": "compressive strength", "units": "MPa",
                 },
@@ -71,6 +71,8 @@ def replay(literature):
                     for entry in report["citations"]
                 ),
                 "excluded_subject": report["retrieval"]["draft_exclusions"]["subject_unconfirmed"],
+                "outcome_check": next((step for step in report["evidence_next_steps"]
+                                       if step["code"] == "verify_reported_outcome"), None),
                 "original_intact": True, "findings_replay": True,
             }
 
@@ -79,14 +81,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--veneer", type=Path, required=True)
     parser.add_argument("--concrete", type=Path, required=True)
-    parser.add_argument("--expect", choices=("baseline", "patched"), required=True)
+    parser.add_argument("--expect", choices=("baseline", "patched", "outcome-check"), required=True)
     args = parser.parse_args()
     os.environ.update(ARES_LEXICAL_ONLY="1", ARES_ORCHESTRATION="langgraph")
-    result = replay((archive(args.veneer, "PMC10006951", TARGET),
-                     archive(args.concrete, "PMC11547433", CONTROL)))
+    literature = (archive(args.veneer, "PMC10006951", TARGET),
+                  archive(args.concrete, "PMC11547433", CONTROL))
+    result = replay(literature)
     print(json.dumps(result, indent=2))
     assert result["assessment"] == "inconclusive"
-    assert result["sources"] == ([TARGET] if args.expect == "patched" else [])
+    assert result["sources"] == ([] if args.expect == "baseline" else [TARGET])
+    if args.expect == "outcome-check":
+        assert result["paired_passage_cited"] and result["outcome_check"]["citations"]
+        for claim in (
+            "Optimized recycled PET masonry veneers had a flexural strength of 1.48 MPa.",
+            "Optimized recycled PET masonry veneers had a compressive strength of 3.96 MPa after 90 days.",
+        ):
+            control = replay(literature, claim)
+            assert control["assessment"] == "inconclusive" and control["outcome_check"] is None
+            print(json.dumps({"control": claim, **control}, indent=2))
+
 
 
 if __name__ == "__main__":

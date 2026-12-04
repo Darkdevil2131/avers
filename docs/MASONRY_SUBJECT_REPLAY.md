@@ -44,3 +44,19 @@ PYTHONPATH=. python scripts/masonry_subject_replay.py \
 Copy the runner into a disposable checkout of main at `ac53de7` and use
 `--expect baseline` for the before run. Do not use a preloaded replay as a
 measurement of autonomous article discovery.
+
+## Same-formulation measurement check
+
+The follow-up recovers only an exact, adjacent formulation-and-results
+span from an already represented, identity-matched open archive, within
+the existing citation budget. It does not join sentences across paragraphs
+or studies, turn a partial match into evidence, or remove qualifiers from a
+draft claim. An exact swap creates a reviewer action linked to that quote;
+the automated assessment stays inconclusive.
+
+Run the same command with `--expect outcome-check`. The authenticated
+replay cited the correct paper and both values, flagged 1.48 MPa assigned
+to compression, and did not flag the correct flexural claim or the
+unverified 90-day claim. The unrelated concrete paper stayed excluded.
+Original bytes and findings replay were verified. This is one preloaded
+archive case, not an independent accuracy score or proof of live discovery.
