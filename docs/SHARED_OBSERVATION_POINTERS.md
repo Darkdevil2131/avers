@@ -59,3 +59,21 @@ The replay also enters a researcher follow-up for that same edited,
 inconclusive claim. The note stays separate from quoted evidence and appears
 under the corresponding change in the revised PDF. A selected quotation does
 not remove the follow-up or turn the claim into a supported result.
+
+## Per-citation Critic disclosure
+
+For a selected claim with a recognized Space subject, the Critic records
+whether each cited paper has a matching publisher pointer or unverified
+observation independence. Repeated passages from the same study remain
+flagged separately. The workspace and combined review PDF show the caveat
+alongside the citation and its evidence review. A matching pointer calls for
+checking visit, exposure, and instrument in MAST. Differences in programme or
+observation numbers alone leave independence unverified.
+
+For a known-corpus comparison, fetch
+[PMC9946832](https://pmc.ncbi.nlm.nih.gov/articles/PMC9946832/) by the same OAI
+command as the first two papers and pass `--programme-only 9946832.xml` to the
+script. Its Data availability statement names programme 1366 without an
+observation number. The replay checks both disclosures in the saved review
+and combined PDF. The assessment remains inconclusive and the original
+draft remains byte-identical.

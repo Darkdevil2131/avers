@@ -4,11 +4,17 @@ import unicodedata
 from collections import Counter
 from typing import Literal, TypedDict
 
+from .observation_provenance import compare_observation_pointers
 from .study_identifiers import evidence_identity
 
 FINDING_POLICY = "space-observation-context-v1"
 
 Status = Literal["reported", "different", "unknown"]
+Independence = Literal["shared_publisher_pointer", "unknown"]
+_INDEPENDENCE_NOTES = {
+    "shared_publisher_pointer": "Publisher pointers share a JWST programme and observation number. Check the visit, exposure IDs, and instrument in MAST.",
+    "unknown": "Observation independence is unverified. Check the visit, exposure IDs, and instrument in the observing archive.",
+}
 _OBJECT = re.compile(r"\b(?:wasp\s+\d+[a-z]|trappist\s+\d+\s*[a-z]|toi\s+\d+(?:\s+[a-z])?)\b")
 _INSTRUMENTS = {
     "miri": ("miri", "mid infrared instrument"),
@@ -37,6 +43,8 @@ class CriticDecision(TypedDict):
     reused_study: bool
     decision: str
     reason: str
+    observation_independence: Independence
+    observation_independence_note: str
 
 
 def normalized(text: str) -> str:
@@ -125,6 +133,8 @@ def prioritize_observations(candidates: list[dict], ranked: list[dict], context:
 def review(citations: list[dict], reviewed_claim: dict | None) -> list[CriticDecision]:
     """Check exact reviewed links independently of the specialist's recognition."""
     studies = Counter(evidence_identity(c) for c in citations)
+    shared = {label for pointer in compare_observation_pointers(citations) for label in pointer["citations"]}
+    shared_sources = {c["source_id"] for c in citations if c["label"] in shared}
     decisions = []
     for citation in citations:
         observation = citation["space_observation"]
@@ -148,8 +158,11 @@ def review(citations: list[dict], reviewed_claim: dict | None) -> list[CriticDec
             decision = "insufficient_evidence"
             reason = ("Confirm " + ", ".join(missing) + " in the observation record and check the exact reported result."
                       if missing else "Review the reported result and its uncertainty before assigning direction.")
+        independence: Independence = "shared_publisher_pointer" if citation["source_id"] in shared_sources else "unknown"
         decisions.append({"citation": citation["label"], "study": study, "reused_study": studies[study] > 1,
-                          "decision": decision, "reason": reason})
+                          "decision": decision, "reason": reason,
+                          "observation_independence": independence,
+                          "observation_independence_note": _INDEPENDENCE_NOTES[independence]})
     return decisions
 
 

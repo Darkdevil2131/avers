@@ -1,4 +1,4 @@
-"""Replay two genuine, known-paper JATS archives through the local draft API."""
+"""Replay genuine, known-paper JATS archives through the local draft API."""
 import argparse
 import json
 from pathlib import Path
@@ -13,10 +13,12 @@ from ares.api import create_app
 from ares.documents import parse_pmc_record
 
 
-def main(first, second):
+def main(first, second, programme_only=None):
     actor = {"local-reviewer": "r" * 40}
-    articles = [parse_pmc_record(path.read_bytes(), pmcid) for path, pmcid in
-                [(first, "PMC9946830"), (second, "PMC9946835")]]
+    records = [(first, "PMC9946830"), (second, "PMC9946835")]
+    if programme_only:
+        records.append((programme_only, "PMC9946832"))
+    articles = [parse_pmc_record(path.read_bytes(), pmcid) for path, pmcid in records]
     stream = BytesIO()
     pdf = canvas.Canvas(stream)
     pdf.drawString(40, 740, "JWST detected carbon dioxide in the atmosphere of the exoplanet WASP-39b.")
@@ -37,6 +39,7 @@ def main(first, second):
             [excerpt] = excerpts["candidates"]
             pick = {key: excerpt[key] for key in ("page", "start_offset", "end_offset")}
             pick["source_digest"] = excerpts["source_digest"]
+            pick["fingerprint"] = {"subject": "WASP-39b"}
             api.post(path + "/draft-batch", json={"excerpts": [pick], "external": False}).raise_for_status()
             assert app.state.engine.run_once()
             packet = api.get(path + "/draft-packet").raise_for_status().json()
@@ -47,6 +50,15 @@ def main(first, second):
             assert (shared["programme"], shared["observation"]) == ("1366", "4")
             assert item["report"]["assessment"] == "inconclusive"
             assert "Shared publisher pointer:" in text and "instrument may differ" in text
+            decisions = {row["citation"]: row["observation_independence"]
+                         for row in item["report"]["space_observation_review"]}
+            assert all(decisions[label] == "shared_publisher_pointer" for label in shared["citations"])
+            assert "Check the visit, exposure IDs, and instrument in MAST." in text
+            if programme_only:
+                unverified = [citation["label"] for citation in item["report"]["citations"]
+                              if citation["url"].endswith("/PMC9946832/")]
+                assert unverified and all(decisions[label] == "unknown" for label in unverified)
+                assert "Observation independence is unverified." in text
             candidate = item["revision_candidates"][0]
             follow_up = ("Check the NIRSpec product identifiers and the transit epochs in MAST "
                          "before counting these as separate observations.")
@@ -63,6 +75,7 @@ def main(first, second):
             assert "Researcher follow-up: " + follow_up in changes
             assert api.get(path + "/original.pdf").raise_for_status().content == original
             print(json.dumps({"assessment": item["report"]["assessment"], "shared_pointer": shared,
+                              "observation_independence": decisions,
                               "archive_checksums": [a["document"]["original_sha256"] for a in articles],
                               "selected_claims": len(packet["items"]), "approved_pdf_retained_caveats": True,
                               "approved_pdf_retained_researcher_follow_up": True,
@@ -73,5 +86,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("first", type=Path, help="NCBI OAI XML of PMC9946830")
     parser.add_argument("second", type=Path, help="NCBI OAI XML of PMC9946835")
+    parser.add_argument("--programme-only", type=Path, help="NCBI OAI XML of PMC9946832")
     args = parser.parse_args()
-    main(args.first, args.second)
+    main(args.first, args.second, args.programme_only)

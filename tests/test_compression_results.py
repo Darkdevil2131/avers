@@ -1,5 +1,14 @@
 """Synthetic tests of exact passage selection and archive-only scope."""
+from io import BytesIO
+import json
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
 from ares import compression_results as results
+from ares.collection import EvidenceCollector, draft_counterevidence
+from ares.documents import UnsupportedLicense
+from ares.providers import EuropePMC, ProviderError
 from ares.retrieval import _backfill_compression_result
 
 QUESTION = "What compressive strength after 28 days is reported at 25% PET replacement of coarse aggregate?"
@@ -8,6 +17,8 @@ WRONG = "At 5% PET replacement, compressive strength was 20 MPa after 28 days."
 TEXT = WRONG + "\n\n" + MATCH
 PAPER = {"source_id": "a", "origin": "ncbi_oai_fulltext", "title": "Coarse aggregate replacement software fixture",
          "digest": "abc", "text": WRONG, "start_offset": 0, "end_offset": len(WRONG)}
+CONCRETE_QUESTION = QUESTION.removesuffix("?") + " in concrete?"
+DOI = "10.5555/software-fixture"
 
 
 class Archive:
@@ -42,3 +53,77 @@ def test_backfill_keeps_source_budget_and_ranking_requires_eligible_exact_span()
     assert finding["start_offset"] == len(WRONG) + 2
     assert results.rank_findings([{**citations[0], "origin": "crossref_abstract"}], QUESTION, []) == []
     assert _backfill_compression_result(None, [other], QUESTION, 2) == ([other], {})
+
+
+@pytest.mark.parametrize(("record", "expected"), [
+    ({"doi": DOI.upper(), "pmcid": "PMC123"}, "PMC123"),
+    ({"doi": "10.5555/wrong", "pmcid": "PMC123"}, None),
+    ({"errmsg": "not mapped"}, None),
+])
+def test_identifier_converter_requires_exact_returned_identity(record, expected):
+    class Opener:
+        def open(self, request, timeout):
+            target = urlsplit(request.full_url)
+            assert target.netloc == "pmc.ncbi.nlm.nih.gov" and timeout == 8
+            assert parse_qs(target.query)["ids"] == [DOI]
+            return BytesIO(json.dumps({"status": "ok", "records": [record]}).encode())
+
+    provider = EuropePMC()
+    provider.opener = Opener()
+    assert provider.resolve_pmcid(DOI) == expected
+
+
+def test_archive_first_retrieval_respects_authoritative_license_failure(monkeypatch):
+    provider = EuropePMC()
+    archive = {"study_id": DOI, "document": {}}
+    monkeypatch.setattr(provider, "pmc_record", lambda pmcid: archive)
+    monkeypatch.setattr(provider.opener, "open", lambda *args, **kwargs: pytest.fail("Unexpected fallback"))
+    assert provider.fulltext_from_archive("PMC123") is archive
+
+    def refuse(pmcid):
+        raise UnsupportedLicense("Software fixture")
+
+    monkeypatch.setattr(provider, "pmc_record", refuse)
+    with pytest.raises(ProviderError) as error:
+        provider.fulltext_from_archive("PMC123")
+    assert error.value.attempts == [{"provider": "NCBI PMC OAI", "reason": "unsupported_license"}]
+
+
+@pytest.mark.parametrize("archive_doi", [DOI, "10.5555/wrong", None])
+def test_discovered_identifier_uses_one_existing_slot_and_checks_archive_doi(archive_doi):
+    fetched = []
+    stored = []
+    events = []
+
+    class Provider:
+        def resolve_pmcid(self, doi):
+            assert doi == DOI
+            return "PMC1"
+
+        def fulltext(self, pmcid):
+            fetched.append(pmcid)
+            return {"study_id": archive_doi, "text": MATCH, "license_status": "fixture",
+                    "document": {"references": []}, "origin": "ncbi_oai_fulltext", "pmcid": pmcid}
+
+    def store(records):
+        stored.extend(records)
+        return [str(n) for n, _ in enumerate(records)]
+
+    records = [{"pmcid": f"PMC{n}", "is_open_access": True, "url": f"https://example.org/{n}"}
+               for n in range(2, 5)]
+    abstracts = [{"study_id": "10.5555/fine", "origin": "crossref_abstract",
+                  "title": "PET fine aggregate concrete", "text": MATCH},
+                 {"study_id": DOI, "origin": "crossref_abstract",
+                  "title": "PET coarse aggregate concrete", "text": MATCH}]
+    doi = results.preferred_abstract(abstracts, CONCRETE_QUESTION)
+    assert doi == DOI and results.preferred_abstract(abstracts, QUESTION) is None
+    collector = EvidenceCollector(Provider(), store, lambda stage, payload: events.append(stage),
+                                  lambda: False, True)
+    collector.collect("primary_evidence", CONCRETE_QUESTION, "Fixture", 2,
+                      discovery=lambda: (records, {}), preferred_doi=doi, retain_next_root=True)
+    assert fetched == ["PMC1", "PMC2"] and collector.references == [("PMC3", 0)]
+    assert collector.audit["archive_resolution"]["pmcid"] == "PMC1"
+    assert any(item.get("pmcid") == "PMC1" for item in stored) is (archive_doi == DOI)
+    assert "archive_resolution_completed" in events
+    _, contrary_query, _ = draft_counterevidence(CONCRETE_QUESTION)
+    assert all(term in contrary_query for term in ('"PET"', '"coarse aggregate"', '"compressive strength"', 'concrete'))

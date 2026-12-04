@@ -309,6 +309,10 @@ export function App() {
                 {report.collection && <section aria-label="Source collection"><h3>Source collection</h3>
                   <p>Status: {report.collection.status.replaceAll('_', ' ')} · {report.collection.metadata_records} metadata records · {report.collection.fulltext_stored} full texts stored</p>
                   {report.collection.crossref && <p>Crossref abstracts · {report.collection.crossref.status.replaceAll('_', ' ')} · {report.collection.abstracts_stored} stored</p>}
+                  {report.collection.archive_resolution && <div>
+                    <p>Full-text identifier lookup · {report.collection.archive_resolution.doi} · {report.collection.archive_resolution.pmcid || report.collection.archive_resolution.status.replaceAll('_', ' ')}</p>
+                    {report.collection.archive_resolution.attempts?.map((attempt, i) => <p key={i}>{attempt.provider}: {attempt.reason.replaceAll('_', ' ')}</p>)}
+                  </div>}
                   <p>{report.collection.scope}</p>
                   {report.collection.bounded && <p className="warning">The collection limit was reached. This search is incomplete.</p>}
                   {report.collection.errors.map((item,i)=><div className="warning" key={i}>

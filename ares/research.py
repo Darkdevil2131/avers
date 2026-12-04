@@ -132,6 +132,8 @@ class ResearchEngine:
             draft = draft_provenance(db, run["project_id"], run_selected_claim["id"]) if run_selected_claim else None
             excluded_draft = draft["digest"] if draft else None
             draft_context = json.loads(run_selected_claim["fingerprint"]) if draft else {}
+            compression_lookup = bool(draft and compression_results.scope(run["question"])
+                                      and compression_results.material_query(run["question"]))
             space_case = space_review.recognized_object(draft_context.get("subject", ""))
             space_ranking = space_review.can_rank_observations(draft_context)
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
@@ -139,6 +141,8 @@ class ResearchEngine:
             research_plan = plan(run["question"])
             research_plan["mode"] = "evidence_only" if evidence_only else "investigate"
             research_plan["budgets"]["crossref_searches"] = int(crossref)
+            if compression_lookup and crossref and claimed["external"]:
+                research_plan["budgets"]["archive_identifier_lookups"] = 1
             dbs.event(db, run_id, "plan", {"plan": research_plan, "attempt": claimed["attempts"],
                                          "mode": "deterministic", "max_sources": 10})
         try:
@@ -293,11 +297,16 @@ class ResearchEngine:
                         started = perf_counter()
                         initial = retrieve_passages()
                         timing["project_evidence"] = (started, perf_counter())
+                        preferred_doi = None
+                        if abstracts is not None and compression_lookup:
+                            collector.collect_abstracts(abstracts.result)
+                            preferred_doi = compression_results.preferred_abstract(collector.records, run["question"])
                         collector.collect("primary_evidence", run["question"],
                                           "Collect primary literature for the question.", 2,
                                           discovery=discovery.result,
-                                          retain_next_root=bool(draft_context.get("subject")))
-                        if abstracts is not None:
+                                          retain_next_root=bool(draft_context.get("subject")),
+                                          preferred_doi=preferred_doi)
+                        if abstracts is not None and not compression_lookup:
                             collector.collect_abstracts(abstracts.result)
                     remote_start, remote_end = timing["literature_discovery"]
                     local_start, local_end = timing["project_evidence"]
@@ -539,6 +548,12 @@ class ResearchEngine:
                 if 'crossref' in collection:
                     lines += [f"Crossref abstract search: {collection['crossref']['status']}; "
                               f"{collection['abstracts_stored']} licensed abstracts stored.", '']
+                if 'archive_resolution' in collection:
+                    resolution = collection['archive_resolution']
+                    lines += [f"Full-text identifier lookup ({resolution['provider']}): "
+                              f"{resolution['doi']} · {resolution.get('pmcid', resolution['status'])}.", '']
+                    for attempt in resolution.get("attempts", []):
+                        lines += [f"- {attempt['provider']}: {attempt['reason'].replace('_', ' ')}."]
                 for error in collection['errors']:
                     identifier = f" {error['pmcid']}" if error.get('pmcid') else ''
                     lines += [f"- {error['stage']}{identifier}: {error['message']}"]

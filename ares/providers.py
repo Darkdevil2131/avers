@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import re
 from .documents import DocumentIdentityError, DocumentLimitError, UnsupportedLicense, parse_jats,parse_bioc,parse_pmc_record
+from .study_identifiers import DOI, study_identifier
 import threading
 import time
 import urllib.error
@@ -14,12 +15,20 @@ import urllib.request
 from defusedxml.common import DefusedXmlException
 
 ENDPOINT = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+NCBI_DEFAULT_COOLDOWN = 15
+BIOC_TIMEOUT = 20
 
 
 class ProviderError(Exception):
     def __init__(self, message, *, attempts=None):
         super().__init__(message)
         self.attempts = attempts or []
+
+
+class NCBICooldown(ProviderError):
+    def __init__(self, remaining):
+        super().__init__("NCBI requested a pause before further requests")
+        self.remaining = remaining
 
 
 def retry_after_seconds(headers):
@@ -46,6 +55,8 @@ def fulltext_failure(provider, error):
         reason = 'identity_mismatch'
     elif isinstance(error, DocumentLimitError):
         reason = 'content_limit'
+    elif isinstance(error, NCBICooldown):
+        return {'provider': provider, 'reason': 'rate_limited', 'retry_after_seconds': error.remaining}
     elif isinstance(error, urllib.error.HTTPError):
         if error.code == 404:
             reason = 'not_found'
@@ -88,7 +99,9 @@ class EuropePMC:
         self.lock = threading.Lock()
         self.oai_lock = threading.Lock()
         self.pacing_lock = threading.Lock()
+        self.bioc_retry_lock = threading.Lock()
         self.last_request = {'europe': 0.0, 'ncbi': 0.0}
+        self.ncbi_resume = 0.0
         self.cache = {}
         self.opener = urllib.request.build_opener(NoRedirect())
 
@@ -96,10 +109,25 @@ class EuropePMC:
         # Serialize starts per provider, while allowing earlier requests to finish
         # independently. The collector bounds simultaneous document tasks.
         with self.pacing_lock:
-            delay = 1.0 - (time.monotonic() - self.last_request[provider])
+            now = time.monotonic()
+            if provider == 'ncbi' and now < self.ncbi_resume:
+                raise NCBICooldown(self.ncbi_resume - now)
+            delay = 1.0 - (now - self.last_request[provider])
             if delay > 0:
                 time.sleep(delay)
             self.last_request[provider] = time.monotonic()
+
+    def open_ncbi(self, request, timeout):
+        self.pace_request('ncbi')
+        try:
+            return self.opener.open(request, timeout=timeout)
+        except urllib.error.HTTPError as error:
+            delay = retry_after_seconds(error.headers) if error.code in {429, 503} else None
+            if error.code == 429 or delay is not None:
+                pause = NCBI_DEFAULT_COOLDOWN if delay is None else max(1, delay)
+                with self.pacing_lock:
+                    self.ncbi_resume = max(self.ncbi_resume, time.monotonic() + pause)
+            raise
 
     def search_titles(self, query):
         return self.search(query, require_titles=True)
@@ -164,29 +192,41 @@ class EuropePMC:
                 self.cache.pop(next(iter(self.cache)))
             return (results, {'provider': 'Europe PMC', 'fallback_used': False}) if with_provenance else results
 
-    def fulltext(self, pmcid):
+    def fulltext_from_archive(self, pmcid):
+        return self.fulltext(pmcid, archive_first=True)
+
+    def fulltext(self, pmcid, *, archive_first=False):
         if not isinstance(pmcid,str) or not re.fullmatch(r"PMC[0-9]{1,12}",pmcid):
             raise ProviderError("Invalid PMC identifier")
+        attempts = []
+        if archive_first:
+            try:
+                return self.pmc_record(pmcid)
+            except (OSError, http.client.HTTPException, ValueError, SyntaxError, DefusedXmlException, ProviderError) as error:
+                attempts.append(fulltext_failure('NCBI PMC OAI', error))
+                if attempts[-1]['reason'] in {'unsupported_license', 'identity_mismatch', 'content_limit'}:
+                    raise ProviderError('PMC archive did not meet the reuse or identity requirements.',
+                                        attempts=attempts) from error
         self.pace_request('europe')
         url="https://www.ebi.ac.uk/europepmc/webservices/rest/"+pmcid+"/fullTextXML"
         try:
             with self.opener.open(urllib.request.Request(url,headers={"User-Agent":"ARES/0.3"}),timeout=15) as response:
                 raw=response.read(4_000_001)
-            return parse_jats(raw,pmcid)
+            result = parse_jats(raw,pmcid)
+            if attempts:
+                result['document']['fulltext_attempts'] = attempts + [{'provider': 'Europe PMC', 'reason': 'collected'}]
+            return result
         except Exception as primary:
-            primary_attempt = fulltext_failure('Europe PMC', primary)
+            attempts.append(fulltext_failure('Europe PMC', primary))
             # An independent approved public API, not an arbitrary webpage scraper.
             try:
-                self.pace_request('ncbi')
-                request=urllib.request.Request('https://www.ncbi.nlm.nih.gov/research/bionlp/RESTful/pmcoa.cgi/BioC_json/'+pmcid+'/unicode',headers={'User-Agent':'ARES/0.4'})
-                with self.opener.open(request,timeout=20) as response:raw=response.read(4_000_001)
-                result=parse_bioc(raw,pmcid)
+                result = self.bioc_document(pmcid, attempts)
                 result['document']['primary_provider_error']=type(primary).__name__
-                result['document']['fulltext_attempts'] = [primary_attempt, {'provider':'NCBI BioC','reason':'collected'}]
+                result['document']['fulltext_attempts'] = attempts + [{'provider':'NCBI BioC','reason':'collected'}]
                 return result
             except Exception as fallback:
-                attempts = [primary_attempt, fulltext_failure('NCBI BioC', fallback)]
-                if attempts[-1]['reason'] in {'invalid_or_unreadable_content', 'not_found', 'identity_mismatch'}:
+                attempts.append(fulltext_failure('NCBI BioC', fallback))
+                if not archive_first and attempts[-1]['reason'] in {'invalid_or_unreadable_content', 'not_found', 'identity_mismatch'}:
                     try:
                         result = self.pmc_record(pmcid)
                     except (OSError, http.client.HTTPException, ValueError, SyntaxError, DefusedXmlException, ProviderError) as archive_error:
@@ -196,20 +236,72 @@ class EuropePMC:
                         return result
                 raise ProviderError('Full text could not be collected from the available providers.', attempts=attempts) from fallback
 
+    def bioc_document(self, pmcid, attempts):
+        request = urllib.request.Request('https://www.ncbi.nlm.nih.gov/research/bionlp/RESTful/pmcoa.cgi/BioC_json/'
+                                         + pmcid + '/unicode', headers={'User-Agent': 'ARES/0.4'})
+        deadline = time.monotonic() + BIOC_TIMEOUT
+        try:
+            with self.open_ncbi(request, BIOC_TIMEOUT) as response:
+                raw = response.read(4_000_001)
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or not self.bioc_retry_lock.acquire(blocking=False):
+                raise
+            try:
+                with self.pacing_lock:
+                    resume = self.ncbi_resume
+                if deadline - resume < 2:
+                    raise
+                attempts.append(fulltext_failure('NCBI BioC', error))
+                time.sleep(max(0, resume - time.monotonic()))
+                remaining = deadline - time.monotonic()
+                if remaining < 1:
+                    raise TimeoutError("BioC retry window expired")
+                with self.open_ncbi(request, remaining) as response:
+                    raw = response.read(4_000_001)
+            finally:
+                self.bioc_retry_lock.release()
+        return parse_bioc(raw, pmcid)
+
     def pmc_record(self, pmcid):
         params = urllib.parse.urlencode({'verb': 'GetRecord', 'metadataPrefix': 'pmc',
                                          'identifier': 'oai:pubmedcentral.nih.gov:' + pmcid[3:]})
         request = urllib.request.Request('https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?' + params,
                                          headers={'User-Agent': 'ARES/0.5', 'Accept-Encoding': 'gzip'})
         with self.oai_lock:
-            self.pace_request('ncbi')
-            with self.opener.open(request, timeout=12) as response:
+            with self.open_ncbi(request, timeout=12) as response:
                 if response.headers.get('Content-Encoding', '').casefold() == 'gzip':
                     with gzip.GzipFile(fileobj=response) as stream:
                         raw = stream.read(4_000_001)
                 else:
                     raw = response.read(4_000_001)
         return parse_pmc_record(raw, pmcid)
+
+    def resolve_pmcid(self, doi):
+        """Resolve one catalogue DOI through NCBI's official identifier converter."""
+        doi = study_identifier(doi)
+        if not doi or not DOI.fullmatch(doi) or len(doi) > 250 or ',' in doi:
+            return None
+        params = urllib.parse.urlencode({'ids': doi, 'idtype': 'doi', 'format': 'json', 'tool': 'ares'})
+        url = 'https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/?' + params
+        try:
+            with self.open_ncbi(urllib.request.Request(url, headers={'User-Agent': 'ARES/0.5'}), timeout=8) as response:
+                raw = response.read(65_537)
+            if len(raw) > 65_536:
+                raise ValueError('Identifier response over budget')
+            result = json.loads(raw)
+            records = result['records']
+            if result['status'] != 'ok' or not isinstance(records, list) or len(records) > 1:
+                raise ValueError('Invalid identifier response')
+        except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, ProviderError) as exc:
+            raise ProviderError('PMC identifier lookup unavailable',
+                                attempts=[fulltext_failure('NCBI PMC ID Converter', exc)]) from exc
+        if records and isinstance(records[0], dict):
+            record = records[0]
+            pmcid = record.get('pmcid')
+            returned_doi = record.get('doi')
+            if (isinstance(returned_doi, str) and study_identifier(returned_doi) == doi and isinstance(pmcid, str)
+                    and re.fullmatch(r'PMC[0-9]{1,12}', pmcid)):
+                return pmcid
 
     def ncbi_titles(self, query, limit):
         records = self.ncbi_search(query, limit)
@@ -220,8 +312,7 @@ class EuropePMC:
         request = urllib.request.Request('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?' + params,
                                          headers={'User-Agent': 'ARES/0.5'})
         try:
-            self.pace_request('ncbi')
-            with self.opener.open(request, timeout=10) as response:
+            with self.open_ncbi(request, timeout=10) as response:
                 raw = response.read(1_000_001)
             if len(raw) > 1_000_000:
                 raise ValueError('Title response too large')
@@ -234,15 +325,14 @@ class EuropePMC:
                     raise ValueError('Missing or mismatched title')
                 titles.append(dict(record, title=title.strip(), text=title.strip(), origin='ncbi_summary_metadata'))
             return titles
-        except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError) as exc:
+        except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, ProviderError) as exc:
             raise ProviderError('Literature title search is unavailable') from exc
 
     def ncbi_search(self,query,limit):
-        self.pace_request('ncbi')
         params=urllib.parse.urlencode({'db':'pmc','term':query+' AND open access[filter]','retmode':'json','retmax':min(limit,10)})
         try:
             request=urllib.request.Request('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?'+params,headers={'User-Agent':'ARES/0.4'})
-            with self.opener.open(request,timeout=20) as response:raw=response.read(1_000_001)
+            with self.open_ncbi(request,timeout=20) as response:raw=response.read(1_000_001)
             if len(raw)>1_000_000:raise ValueError('Search response over budget')
             identifiers=json.loads(raw)['esearchresult']['idlist']
             if not isinstance(identifiers,list):raise ValueError('Invalid identifier list')

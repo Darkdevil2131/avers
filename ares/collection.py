@@ -4,6 +4,7 @@ import re
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
+from .compression_results import material_query
 from .providers import ProviderError
 from .study_identifiers import compare_evidence, study_identifier
 
@@ -117,6 +118,11 @@ def draft_counterevidence(question):
         return ("counterevidence",
                 anchored + ' AND (comparison OR reanalysis OR variability OR "non-detection" OR independent OR constraints)',
                 "Look for comparative or contrary research on the planet and quantity named in the approved question.")
+    material = material_query(question)
+    if material:
+        return ("counterevidence",
+                material + ' AND (replication OR comparison OR "no effect" OR disagreement)',
+                "Look for comparisons or contrary results on the material and measurement named in the approved question.")
     tokens = question_keywords(question)
     if tokens:
         base = ' AND '.join(f'"{word}"' for word in tokens)
@@ -142,6 +148,7 @@ class EvidenceCollector:
         self.records = []
         self.seen = set()
         self.references = []
+        self.expected_dois = {}
 
     def discover(self, query):
         """Discover metadata without mutating the project or writing events."""
@@ -151,7 +158,7 @@ class EvidenceCollector:
             return list(found), provenance
         return list(self.provider.search(query)), {}
 
-    def collect(self, strategy, query, reason, fetch_limit, *, discovery=None, retain_next_root=False):
+    def collect(self, strategy, query, reason, fetch_limit, *, discovery=None, retain_next_root=False, preferred_doi=None):
         if self.stopped():
             self.audit['bounded'] = True
             return
@@ -195,6 +202,10 @@ class EvidenceCollector:
             self.audit['bounded'] = True
         if not callable(getattr(self.provider, 'fulltext', None)):
             return
+        if preferred_doi and not self.stopped():
+            preferred = self.resolve_preferred(preferred_doi, records)
+            if preferred and preferred not in self.seen:
+                roots = [preferred] + [pmcid for pmcid in roots if pmcid != preferred]
         # Reserve one slot for an open result discovered but not attempted in the first round.
         deferred = [entry for entry in self.references if entry[1] == 0]
         references = [entry for entry in self.references if entry[1] != 0]
@@ -203,6 +214,30 @@ class EvidenceCollector:
         self.fetch(frontier, fetch_limit)
         if retain_next_root and len(roots) > 2:
             self.references.insert(0, (roots[2], 0))
+
+    def resolve_preferred(self, doi, records):
+        # The DOI comes from the consented Crossref branch. Only an exact ID
+        # mapping can redirect one existing document slot to the PMC copy.
+        pmcid = next((record['pmcid'] for record in records
+                      if record.get('is_open_access') and record.get('pmcid')
+                      and study_identifier(record.get('study_id') or '') == doi), None)
+        resolution = {'doi': doi, 'status': 'not_mapped', 'provider': 'literature catalogue'}
+        resolver = getattr(self.provider, 'resolve_pmcid', None)
+        if pmcid is None and callable(resolver):
+            resolution['provider'] = 'NCBI PMC ID Converter'
+            try:
+                pmcid = resolver(doi)
+            except ProviderError as exc:
+                resolution['status'] = 'unavailable'
+                if exc.attempts:
+                    resolution['attempts'] = exc.attempts
+        if pmcid:
+            self.expected_dois[pmcid] = doi
+            resolution.update(status='mapped', pmcid=pmcid)
+        if not self.stopped():
+            self.audit['archive_resolution'] = resolution
+            self.event('archive_resolution_completed', resolution)
+        return pmcid
 
     def fetch(self, frontier, limit):
         width = 2 if getattr(self.provider, 'concurrent_fulltext', False) is True else 1
@@ -258,11 +293,17 @@ class EvidenceCollector:
 
     def download(self, pmcid):
         try:
+            archive_fetch = getattr(self.provider, 'fulltext_from_archive', None)
+            if pmcid in self.expected_dois and callable(archive_fetch):
+                return archive_fetch(pmcid)
             return self.provider.fulltext(pmcid)
         except ProviderError as exc:
             return exc
 
     def accept_document(self, frontier, pmcid, depth, document):
+        if not isinstance(document, ProviderError) and pmcid in self.expected_dois:
+            if study_identifier(document.get('study_id') or '') != self.expected_dois[pmcid]:
+                document = ProviderError('Retrieved archive did not confirm the catalogue DOI.')
         if isinstance(document, ProviderError):
             details = {'pmcid': pmcid, 'message': str(document)[:300]}
             if document.attempts:
