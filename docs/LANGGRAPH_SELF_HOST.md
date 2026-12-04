@@ -1,8 +1,13 @@
-# Local LangGraph rollout
+# Authenticated local LangGraph workflow
 
-Set `ARES_ORCHESTRATION=langgraph` for the existing research worker (including
-Docker Compose). The default remains `legacy` during the comparison; reverting
-the environment variable rolls it back without changing the database.
+All new research runs use one LangGraph workflow behind the existing API
+and worker, including Docker Compose. The API authenticates the user,
+checks project write access, and validates the request before creating a
+queued run. The worker claims that run before executing any agent stage.
+There is no direct public agent endpoint. An old
+`ARES_ORCHESTRATION=legacy` setting logs a warning and uses the same graph.
+Remove that setting when upgrading. To roll back the implementation, use a
+previous compatible release; historical reports remain readable.
 
 The graph runs separate gathering, extraction, critique, optional selected-claim
 screening and investigation, and report synthesis. See the
