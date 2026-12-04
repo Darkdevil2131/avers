@@ -102,7 +102,8 @@ def run_case(case, archive):
             assert packet.content.startswith(b"%PDF-")
             for query in report["collection"]["queries"]:
                 assert not any(v in query["query"].lower() for v in (DOI, PMC.lower(), "28.8", "30.0", "31.9"))
-            target = [s for s in report["source_manifest"] if s.get("study_id") == DOI]
+            target_ids = {c["source_id"] for c in report["citations"] if c["study_id"] == DOI}
+            target = [s for s in report["source_manifest"] if s["source_id"] in target_ids]
             for source in target:
                 if source.get("original"):
                     path = run + "/sources/" + source["source_id"] + "/original"
@@ -152,6 +153,8 @@ def main():
                 assert not table_rows and not actions
             else:
                 assert result["exact_28_day_first"] and len(table_rows) == 1
+                assert result["target_archive_in_report_manifest"]
+                assert table_rows[0]["archive_sha256"] == archive["document"]["original_sha256"]
                 assert table_rows[0]["values"]["28"] == {"value": "30.0", "column": 3}
                 assert table_rows[0]["values"]["90"] == {"value": "31.9", "column": 4}
                 assert bool(actions) == (case == "wrong_age")
