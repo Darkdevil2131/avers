@@ -30,10 +30,15 @@ def evidence_next_steps(comparison, critique, collection, reviewed_claim):
             "Open the cited methods and results; compare the outcome definition, population or material, "
             "conditions, units, and uncertainty before judging opposition.",
             [pair["left"], pair["right"]], "methods and uncertainty for both observations")
-    if collection["bounded"] or collection["errors"]:
-        add("incomplete_collection", "Source collection reached a limit or reported a failure.",
-            "Review the source log and rerun with another permitted source or attach the missing primary material.",
-            target="primary source omitted from the search")
+    if collection["errors"]:
+        add("source_collection_failed", "At least one source search or retrieval step failed. "
+            "This does not establish that relevant evidence is absent.",
+            "Check the source log, retry the failed step, or attach the permitted primary material.",
+            target="source not retrieved")
+    if collection["bounded"]:
+        add("collection_budget_reached", "Source collection reached a run limit; other sources may remain unchecked.",
+            "Review coverage and narrow the question or attach a permitted primary source.",
+            target="primary source outside this run's collection limits")
     if not reviewed_claim or reviewed_claim.get("assessment") == "inconclusive":
         add("claim_unresolved", "The report does not establish a scientific verdict.",
             "Review comparable supporting and opposing evidence before deciding whether to continue or revise.",

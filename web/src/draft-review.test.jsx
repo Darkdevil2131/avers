@@ -185,3 +185,46 @@ it('shows the saved Critic caveat beside the source without changing the assessm
   expect(screen.getByText('Critic · Review the measurement.')).toBeTruthy();
   expect(screen.getByText('Source paper')).toBeTruthy();
 });
+
+it('keeps unavailable passages, missing evidence and recorded contradiction distinct per claim',async()=>{
+  const common = {status:'completed',location:{page:2,start_offset:5,end_offset:43}};
+  const entries = [{
+    ...common,claim_id:'c1',statement:'Reworded claim',draft_quote:'Exact original wording',
+    report:{assessment:'inconclusive',summary:'Saved review',citations:[
+      {label:'S1',title:'Withheld passage',url:'https://example.org/paper',start_offset:7,end_offset:9,digest:'a'.repeat(64)},
+      {label:'S2',title:'Available passage',url:'https://example.org/open',start_offset:10,end_offset:22,quote:'An exact source quotation.'},
+    ],evidence_next_steps:[
+      {code:'source_collection_failed',observed:'One source could not be fetched.',action:'Attach the original paper.',citations:[]},
+      {code:'no_candidate',observed:'No qualifying observation was extracted in this run.',action:'Compare a repeat observation.',citations:['S2']},
+      {code:'collection_budget_reached',observed:'The collection limit was reached.',action:'Use a more focused question.',citations:[]},
+    ]},
+  },{
+    ...common,claim_id:'c2',statement:'Reviewed opposing evidence claim',
+    report:{assessment:'contradicted',summary:'Saved assessment',evidence_next_steps:[]},
+  },{
+    ...common,claim_id:'c3',statement:'Stale assessed claim',
+    report:{assessment:'supported',summary:'Previous report',review_links_changed:true},
+  }];
+  const api=vi.fn().mockResolvedValueOnce({source_digest:'version',pages:[2],candidates:[]})
+    .mockResolvedValueOnce({source_digest:'version',items:entries});
+  render(<DraftReview api={api} project={{id:'p1',role:'viewer'}} source={{id:'s1',title:'Draft'}}/>);
+  await screen.findByLabelText('PDF page');
+  fireEvent.click(screen.getByRole('button',{name:'View or refresh combined review'}));
+  const cards = await screen.findAllByRole('article');
+  expect(cards).toHaveLength(3);
+  expect(cards[0].textContent).toContain('Exact original wording');
+  expect(cards[0].textContent).toContain('Claim reviewed: Reworded claim');
+  expect(cards[0].textContent).toContain('Draft extracted characters 5–43');
+  expect(cards[0].textContent).toContain('Extracted characters 7–9');
+  expect(cards[0].textContent).toContain('An exact source quotation.');
+  expect(cards[0].textContent).toContain('Passage not available in this view.');
+  expect(cards[0].textContent).toContain('Some sources could not be collected');
+  expect(cards[0].textContent).toContain('Search limit reached');
+  expect(cards[0].textContent).toContain('No qualifying evidence identified in this run');
+  expect(cards[0].textContent).toContain('Next: Compare a repeat observation.');
+  expect(cards[0].textContent).not.toContain('opposes this claim');
+  expect(cards[1].textContent).toContain('Eligible reviewer-entered evidence opposes this claim');
+  expect(cards[2].textContent).toContain('Saved assessment');
+  expect(cards[2].textContent).toContain('Rerun this claim');
+  expect(cards[2].textContent).not.toContain('supports this claim');
+});

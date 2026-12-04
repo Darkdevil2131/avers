@@ -218,6 +218,15 @@ def run(args, credentials):
             save(result_path, result)
             return
         combined = review.get_by_role('region', name='Combined draft review')
+        if args.verify_evidence_cards:
+            cards = combined.get_by_role('article')
+            expect(cards).to_have_count(3)
+            selected_card = cards.filter(has_text=questions[claim])
+            expect(selected_card.get_by_text('Original draft claim:', exact=True)).to_be_visible()
+            expect(selected_card.get_by_role('list', name='Citations').get_by_text(candidate['quote'], exact=False).first).to_be_visible()
+            expect(selected_card.get_by_role('region', name='Evidence gaps and next checks')).to_be_visible()
+            selected_card.get_by_text('Reviewed evidence relationships', exact=True).click()
+            expect(selected_card.get_by_role('region', name='Supporting evidence')).to_contain_text('1 reviewed links')
         combined.locator('ol > li').filter(has_text=questions[claim]).get_by_role(
             'radio', name=candidate['quote'], exact=False).check()
         combined.locator('ol > li').filter(has_text=questions[GAP]).get_by_label(
@@ -232,6 +241,9 @@ def run(args, credentials):
         assert claim in text.split('Change record', 1)[1] and GAP in text and NEXT in text
         if claim == VALUE:
             assert TREND_NEXT in text
+        if args.verify_evidence_cards:
+            assert 'Evidence note: The report does not establish a scientific verdict.' in text
+            result['evidence_cards_verified'] = True
         approved_source = next(c for c in reviewed['citations']
                                if c['digest'] == candidate['digest'] and c['url'] == candidate['url']
                                and c['start_offset'] <= candidate['start_offset'] < candidate['end_offset'] <= c['end_offset'])
@@ -254,6 +266,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--api', default='http://127.0.0.1:3014')
     parser.add_argument('--chromium', default='/usr/bin/chromium')
+    parser.add_argument('--verify-evidence-cards', action='store_true', help='Check the current build’s claim cards and PDF evidence notes')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--diagnostic-record', type=Path, help='Preload this checked OAI record in a disposable local project')
     parser.add_argument('--diagnostic-database', type=Path, help='SQLite database used by the disposable API and worker')

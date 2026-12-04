@@ -1,17 +1,10 @@
-import DataLocations from './DataLocations';
+import DraftEvidenceCard from './DraftEvidenceCard';
 import React, {useEffect, useRef, useState} from 'react';
 import {fields as contextFields} from './Evidence.jsx';
 
 const ACTIVE = new Set(['queued', 'running']);
 const REFRESH_MS = 5000;
 const WATCH_MS = 120000;
-
-function citationUrl(value) {
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
-  } catch { return null; }
-}
 
 export default function DraftReview({api, project, source, onClaim, onDownload}) {
   const [page,setPage]=useState(''),[draft,setDraft]=useState(null);
@@ -175,66 +168,8 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
         </li>)}</ul>
       </details>}
       {!packet.items.length&&<p>No claims have been saved yet.</p>}
-      <ol>{packet.items.map(item=><li key={item.claim_id}><strong>{item.status.replaceAll('_',' ')} · Page {item.location.page||'unknown'}</strong>
-        <p>{item.statement}</p>
-        {item.draft_quote && item.draft_quote !== item.statement && <blockquote>{item.draft_quote}</blockquote>}
-        {item.report&&<><p>Assessment: {item.report.assessment}</p><p>{item.report.summary}</p>
-          {(item.report.outdated_sources?.length > 0 || item.report.review_links_changed) ?
-            <p>Evidence or review records changed. Rerun this claim before relying on the assessment.</p> : null}
-          {item.report.reviewed_evidence && <details>
-            <summary>Reviewed evidence relationships</summary>
-            <p>{item.report.reviewed_evidence.scope}</p>
-            {item.report.reviewed_evidence.snapshot_truncated &&
-              <p>The saved evidence snapshot was capped; counts reflect only its included links.</p>}
-            {[['supports','Supporting evidence'], ['contradicts','Opposing evidence']].map(([stance,label]) => {
-              const group = item.report.reviewed_evidence.groups[stance];
-              return <section key={stance} aria-label={label}>
-                <strong>{label}: {group.count} reviewed links (showing {group.items.length})</strong>
-                {group.items.length > 0 && <ul>{group.items.map((row, index) => {
-                  const url = citationUrl(row.url);
-                  return <li key={index}>
-                    {url ? <a href={url} target="_blank" rel="noreferrer">{row.title}</a> : row.title}
-                    {' · Extracted characters '+row.start_offset+'–'+row.end_offset}
-                    <p>Source text SHA-256: {row.digest}</p>
-                  </li>;
-                })}</ul>}
-              </section>;
-            })}
-          </details>}
-          {item.report.citations?.length > 0 && <ul aria-label="Citations">
-            {item.report.citations.map(c => {
-              const url = citationUrl(c.url);
-              const decision = item.report.space_observation_review?.find(check => check.citation === c.label);
-              return <li key={c.label}>[{c.label}] {url ?
-                <a href={url} target="_blank" rel="noreferrer">{c.title}</a> : c.title}
-                {' · Characters '+c.start_offset+'–'+c.end_offset}
-                {c.license_status && <p>{c.license_status}</p>}
-                {c.quote && <blockquote>{c.quote}</blockquote>}
-                <DataLocations locations={c.data_locations}/>
-                {c.space_observation && <p>Observation context · {Object.entries(c.space_observation)
-                  .map(([field,state])=>field+' '+state).join(' · ')}</p>}
-                {decision && <p>Critic · {decision.reason}
-                  {decision.reused_study && ' Other passages reuse the same study.'}</p>}
-                {decision?.observation_independence_note && <p>{decision.observation_independence_note}</p>}
-                {c.draft_context && !c.space_observation && <p>Literal context check · {Object.entries(c.draft_context)
-                  .map(([field,state])=>field.replaceAll('_',' ')+' '+state).join(' · ')}</p>}</li>;
-            })}
-          </ul>}
-          {item.report.shared_observation_pointers?.length > 0 && <ul aria-label="Shared publisher data pointers">
-            {item.report.shared_observation_pointers.map(shared => <li key={shared.programme+':'+shared.observation}>
-              <strong>Shared publisher pointer</strong>
-              {' · '+shared.citations.map(label=>'['+label+']').join(' ')}
-              {' · JWST programme '+shared.programme+', observation '+shared.observation}
-              <p>{shared.note}</p>
-            </li>)}
-          </ul>}
-          {item.report.evidence_next_steps?.length > 0 && <ul aria-label="Next steps">
-            {item.report.evidence_next_steps.map((step, index) => <li key={index}>
-              <p>{step.observed} {step.citations.map(label => '['+label+']').join(' ')}</p>
-              <p>Next: {step.action}</p>
-            </li>)}
-          </ul>}
-        </>}
+      <ol className="draft-claim-cards">{packet.items.map((item, index)=><li key={item.claim_id}>
+        <DraftEvidenceCard item={item} ordinal={index + 1}/>
         {project.role !== 'viewer' && item.report?.assessment === 'inconclusive' &&
           <label>Researcher follow-up for PDF
             <textarea maxLength={600} value={followUps[item.claim_id] || ''} disabled={busy}

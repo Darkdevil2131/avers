@@ -253,7 +253,7 @@ export function App() {
     <main inert={!user || !!modal}>
       {user && <RuntimeStatus token={token}/>}
       <header><span>Workspace <span className="slash">/</span> {project?.name || 'Research'}</span><div className="header-right"><span className="status-light"/> {user?.mode || 'Research workspace'} <button className="quiet" onClick={() => setReduced(!reduced)} aria-pressed={reduced}>2D view</button></div></header>
-      {error && <div className="error" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss error">×</button></div>}
+      {user && !modal && error && <div className="error" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss error">×</button></div>}
       {streamError && run && <button className="secondary" onClick={() => {
         setError(''); setStreamError(false); setEvents([]); setStreamAttempt(value => value + 1);
       }}>Reconnect to run</button>}
@@ -384,7 +384,7 @@ export function App() {
         <BuildInfo backend={user?.build_revision}/>
       </div>
     </main>
-    {!user && <div className="overlay"><form className="modal login" onSubmit={login}><div className="brand-mark">A</div><p className="eyebrow">PRIVATE RESEARCH WORKSPACE</p><h2>Welcome to ARES.</h2><p>Use the access token configured in your hosted environment.</p><label htmlFor="token">Access token</label><input id="token" type="password" autoComplete="off" value={entry} onChange={event => setEntry(event.target.value)} required minLength={32}/><button className="primary" disabled={busy}>Open workspace ↗</button>{error && <p className="error" role="alert">{error}</p>}</form></div>}
+    {!user && <div className="overlay"><form className="modal login" role="dialog" aria-modal="true" aria-labelledby="login-heading" onSubmit={login}><div className="brand-mark">A</div><p className="eyebrow">PRIVATE RESEARCH WORKSPACE</p><h2 id="login-heading">Welcome to ARES.</h2><p>Use the access token configured in your hosted environment.</p><label htmlFor="token">Access token</label><input id="token" type="password" autoComplete="off" value={entry} onChange={event => setEntry(event.target.value)} required minLength={32}/><button className="primary" disabled={busy}>Open workspace ↗</button>{error && <p className="error" role="alert">{error}</p>}</form></div>}
     {user && modal && <div className="overlay" onClick={event => { if (event.target === event.currentTarget) setModal(null); }}><div className="modal" role="dialog" aria-modal="true" aria-label={modal.type}><button className="close" aria-label="Close dialog" onClick={() => setModal(null)}>×</button>
       {error && <p role="alert" className="error">{error}</p>}
       {modal.type === 'projects' && <><h2>Projects</h2><div className="project-options">{projects.map(item => <button key={item.id} onClick={() => { setProject(item); setModal(null); }}>{item.name}<small>{item.role}</small></button>)}</div><form onSubmit={createProject}><label htmlFor="project-name">New project</label><input id="project-name" name="name" placeholder="Materials research" required maxLength={200}/><button className="primary" disabled={busy}>Create project</button></form></>}

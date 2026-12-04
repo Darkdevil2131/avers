@@ -57,8 +57,10 @@ def _saved_review_notes(report):
     if report['outdated_sources'] or report['review_links_changed']:
         lines.append('Evidence or review records changed. Rerun this claim before relying on the assessment.')
         return lines
-    if report['evidence_next_steps']:
-        lines.append('Next: ' + report['evidence_next_steps'][0]['action'])
+    for step in report['evidence_next_steps']:
+        refs = ' '.join(f"[{label}]" for label in step.get('citations', []))
+        lines.append('Evidence note: ' + step['observed'] + (f' {refs}' if refs else ''))
+        lines.append('Next: ' + step['action'])
     citations = {entry['label']: entry for entry in report.get('citations', [])}
     for shared in report.get('shared_observation_pointers', []):
         labels = shared['citations']
@@ -87,6 +89,7 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, re
         previous_end = end
     version = hashlib.sha256(json.dumps({
         'draft': source_digest, 'changes': ordered, 'review': review_items, 'truncated': truncated,
+        'render_policy': 'complete-saved-evidence-notes-v2',
     }, sort_keys=True).encode()).hexdigest()
     lines = [
         '# ARES proposed research draft', '',
