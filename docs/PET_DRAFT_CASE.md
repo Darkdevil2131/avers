@@ -87,7 +87,7 @@ When a consented, draft-linked compression question names a single PET substitut
 
 Run the existing Chromium command above on the updated build. Use the same current script against baseline for a new baseline comparison. The known-corpus command downloads one licensed archive and starts a fresh project with discovery off. The case is development evidence and remains outside the frozen holdout.
 
-| Measure | #79 main, prior live control | #79 main, prior live miss | Updated live run | Updated provided corpus |
+| Measure | #79 comparison, prior live control | #79 comparison, prior patched live run | Updated live run | Updated provided corpus |
 | --- | ---: | ---: | ---: | ---: |
 | Correct suggestions / annotated | 2/3 | 2/3 | 3/3 | 3/3 |
 | Extra suggestions | 1 | 1 | 1 | 1 |
