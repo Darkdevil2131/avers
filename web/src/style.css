@@ -22,3 +22,15 @@
 .research-mode input {width:auto;accent-color:#68957c;margin:.2rem 0}
 .research-mode small {display:block;font-size:.78rem;font-weight:400;margin-top:.22rem}
 .passage-preview small {font-variant-numeric:tabular-nums}
+
+.draft-claim-cards{padding-left:0;list-style:none}
+.draft-claim-cards>li{border:1px solid #344962;background:#142131;border-radius:8px;padding:16px;margin-block:12px;min-width:0}
+.draft-evidence-card{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.draft-evidence-card h4,.draft-evidence-card h5{margin:0 0 8px;color:#dce9f9}
+.draft-evidence-card h4{font-size:18px}
+.draft-evidence-card h5{font-size:14px}
+.draft-evidence-card section,.draft-evidence-card details{margin-block:14px}
+.draft-evidence-card blockquote{margin:0 0 10px;padding:9px 12px;border-inline-start:2px solid #7098c7;background:#182a3d;color:#d0dff1;white-space:pre-wrap}
+.draft-source-passages{padding-left:20px}
+.draft-source-passages>li{margin-block:12px}
+.draft-evidence-digest code{overflow-wrap:anywhere}
