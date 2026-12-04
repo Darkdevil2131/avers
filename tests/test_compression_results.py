@@ -127,3 +127,37 @@ def test_discovered_identifier_uses_one_existing_slot_and_checks_archive_doi(arc
     assert "archive_resolution_completed" in events
     _, contrary_query, _ = draft_counterevidence(CONCRETE_QUESTION)
     assert all(term in contrary_query for term in ('"PET"', '"coarse aggregate"', '"compressive strength"', 'concrete'))
+
+
+def test_dose_trend_backfill_is_exact_and_cannot_answer_a_timed_claim():
+    # Synthetic fixture, not an assertion about actual concrete.
+    question = ("Shredded PET coarse aggregate replacement effect on "
+                "compressive strength of unreinforced concrete.")
+    statement = ("The compressive strength results showed an increase in strength "
+                 "as the percentage of PET replacement increased.")
+    timed = question + " After 90 days of curing."
+    source = {**PAPER, "title": "Shredded PET coarse aggregate replacement in concrete"}
+
+    class TrendArchive(Archive):
+        def fetchone(self):
+            return (WRONG + "\n\n" + statement,)
+
+    assert results.trend_scope(question)
+    for unfit in (timed, question + " At ninety days.", question.replace("coarse", "fine"),
+                  question.replace("Shredded", "Pelletized"), question + " At 25% replacement.",
+                  question + " Does the weaker result remain?"):
+        assert not results.trend_scope(unfit)
+    assert not results.matching_trend_span(statement.replace("showed", "are expected to show"))
+    unrelated = {**source, "source_id": "b", "title": "PET concrete made with fine aggregate"}
+    candidates, audit = _backfill_compression_result(TrendArchive(), [source, unrelated], question, 2)
+    first, second = candidates
+    assert second == unrelated and len(candidates) == 2
+    assert first["text"] == statement and first["start_offset"] == len(WRONG) + 2
+    assert audit == {"compression_result_backfill": results.TREND_POLICY}
+    assert _backfill_compression_result(None, [source, unrelated], timed, 2) == ([source, unrelated], {})
+    citation = {**first, "label": "S1", "quote": statement}
+    finding, = results.rank_trend_findings([citation], question, [])
+    assert finding["statement"] == statement and finding["status"] == "candidate"
+    assert finding["method"] == results.TREND_POLICY
+    assert results.rank_trend_findings([citation], timed, []) == []
+    assert results.rank_trend_findings([{**citation, "origin": "crossref_abstract"}], question, []) == []

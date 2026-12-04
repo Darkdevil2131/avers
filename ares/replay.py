@@ -118,6 +118,10 @@ def verify_findings(bundle):
         if not compression_results.scope(report["question"]):
             raise ValueError("Archived compression query is missing its test conditions.")
         rerun = compression_results.rank_findings(report["citations"], report["question"], rerun)
+    elif postprocessor == compression_results.TREND_POLICY:
+        if not compression_results.trend_scope(report["question"]):
+            raise ValueError("Archived compression trend query is outside the supported scope.")
+        rerun = compression_results.rank_trend_findings(report["citations"], report["question"], rerun)
     elif postprocessor is not None:
         from . import space_review
         if postprocessor != space_review.FINDING_POLICY:
