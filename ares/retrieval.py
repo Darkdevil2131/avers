@@ -5,9 +5,9 @@ import re
 from pathlib import Path
 import threading
 
-from . import compression_results
+from . import compression_results, veneer_measurements
 from .study_identifiers import diversify_evidence, evidence_identity
-from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE
+from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE, screen_draft_citation
 
 MODEL='sentence-transformers/all-MiniLM-L6-v2'
 RERANKER_MODEL='Xenova/ms-marco-MiniLM-L-6-v2'
@@ -315,6 +315,36 @@ def _backfill_compression_result(db, passages, question, limit):
     return passages, {}
 
 
+def _backfill_veneer_pair(db, passages, question):
+    if not veneer_measurements.scope(question):
+        return passages, {}
+    replacements = {}
+    represented = set()
+    for passage in passages:
+        source = passage["source_id"]
+        if (source in represented or passage["origin"] != "ncbi_oai_fulltext"
+                or screen_draft_citation({"title": passage["title"], "quote": ""},
+                                        {"subject": "PET masonry veneer"})["subject"] != "present"):
+            continue
+        represented.add(source)
+        stored = db.execute("""SELECT s.text, d.metadata FROM sources s
+                             JOIN documents d ON d.source_id=s.id WHERE s.id=?""", (source,)).fetchone()
+        if not stored or json.loads(stored[1]).get("identity_status") != "matched":
+            continue
+        original = stored[0]
+        span = veneer_measurements.paired_span(original)
+        if span:
+            start, end, _ = span
+            replacements[id(passage)] = dict(
+                passage, start_offset=start, end_offset=end, text=original[start:end],
+                veneer_measurement_pair=veneer_measurements.POLICY,
+            )
+    if not replacements:
+        return passages, {}
+    return ([replacements.get(id(p), p) for p in passages],
+            {"veneer_measurement_backfill": veneer_measurements.POLICY})
+
+
 def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False, exclude_digest=None, exclude_draft_inputs=False):
     passages,details=_hybrid_search(storage,db,project_id,question,limit,diversify=diversify,backfill_sparse=backfill_sparse,exclude_digest=exclude_digest,
                                     exclude_draft_inputs=exclude_draft_inputs)
@@ -325,5 +355,7 @@ def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, ba
         expanded, backfill = _backfill_lab_test(storage, db, project_id, question, expanded, limit, exclude_digest)
         details.update(backfill)
         expanded, backfill = _backfill_compression_result(db, expanded, question, limit)
+        details.update(backfill)
+        expanded, backfill = _backfill_veneer_pair(db, expanded, question)
         details.update(backfill)
     return expanded, dict(details, passage_boundaries='bounded-sentence-expansion-v1')

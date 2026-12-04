@@ -326,3 +326,19 @@ def test_opt_in_measurement_uses_exact_authenticated_batch_route(tmp_path, monke
     [item] = api.get(path + '/draft-packet').raise_for_status().json()['items']
     assert item['draft_quote'] == quote and item['statement'] == excerpt['statement']
     assert api.get(path + '/original.pdf').raise_for_status().content == raw
+
+def test_full_pet_veneer_subject_accepts_published_title_order_without_fuzzy_matches():
+    from ares.draft_review import screen_draft_citation
+
+    # Actual headings from PMC10006951 and PMC11547433.
+    paper = "Optimization of Compression and Flexural Properties of Masonry Veneers with Recycled PET-1"
+    other = ("Assessing the Impact of Shredded Polyethylene Terephthalate (PET) Post-Consumer "
+             "Plastic as a Partial Replacement for Coarse Aggregates in Unreinforced Concrete")
+    for subject in ("PET masonry veneer", "recycled PET masonry veneers"):
+        fingerprint = {"subject": subject, "measurement": "four point"}
+        assert screen_draft_citation({"title": paper, "quote": "Published measurement"}, fingerprint) == {
+            "subject": "present", "measurement": "unconfirmed",
+        }
+        for title, quote in ((other, "Compressive strength of unreinforced concrete"),
+                             ("Masonry Veneers with Recycled", "PET"), ("Masonry Veneers with Recycled HDPE", "")):
+            assert screen_draft_citation({"title": title, "quote": quote}, fingerprint)["subject"] == "unconfirmed"

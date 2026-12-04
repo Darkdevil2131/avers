@@ -8,7 +8,7 @@ from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
-from . import compression_results
+from . import compression_results, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
 from .retrieval import hybrid_search
 from . import space_review
@@ -477,6 +477,8 @@ class ResearchEngine:
                         "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
                     })
                 next_steps = evidence_next_steps(comparison, criticism, collection, reviewed_claim)
+                if draft and (measurement_check := veneer_measurements.mismatch(run["question"], citations)):
+                    next_steps.insert(0, measurement_check)
                 if space_case and assessment == "inconclusive":
                     next_steps.insert(0, space_review.needed_observation(draft_context))
                 report = {
