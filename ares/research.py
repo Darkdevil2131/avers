@@ -256,6 +256,8 @@ class ResearchEngine:
                     return space_review.rank_observation_findings(citations, run["question"], ranked, draft_context)
                 if excluded_draft and compression_results.scope(run["question"]):
                     return compression_results.rank_findings(citations, run["question"], ranked)
+                if excluded_draft and compression_results.trend_scope(run["question"]):
+                    return compression_results.rank_trend_findings(citations, run["question"], ranked)
                 return ranked
 
             def review_findings(retrieved, findings):
@@ -523,6 +525,8 @@ class ResearchEngine:
                     report["execution"]["finding_postprocessor"] = space_review.FINDING_POLICY
                 elif excluded_draft and compression_results.scope(run["question"]):
                     report["execution"]["finding_postprocessor"] = compression_results.POLICY
+                elif excluded_draft and compression_results.trend_scope(run["question"]):
+                    report["execution"]["finding_postprocessor"] = compression_results.TREND_POLICY
                 if self.selector:
                     report['execution']['selector_sha256'] = self.selector[1]()[1]
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):

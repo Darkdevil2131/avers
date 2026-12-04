@@ -283,19 +283,25 @@ def _backfill_lab_test(storage, db, project_id, question, passages, limit, exclu
 
 def _backfill_compression_result(db, passages, question, limit):
     context = compression_results.scope(question)
-    if context is None:
+    if context is not None:
+        eligible, match = compression_results.eligible_source, lambda text: compression_results.matching_span(text, context)
+        policy = compression_results.POLICY
+    elif compression_results.trend_scope(question):
+        eligible, match = compression_results.eligible_trend_source, compression_results.matching_trend_span
+        policy = compression_results.TREND_POLICY
+    else:
         return passages, {}
     seen = set()
     for passage in passages:
         source_id = passage["source_id"]
-        if source_id in seen or not compression_results.eligible_source(passage):
+        if source_id in seen or not eligible(passage):
             continue
         seen.add(source_id)
         archived = db.execute("SELECT text FROM sources WHERE id=?", (source_id,)).fetchone()
         if archived is None:
             continue
         original = archived[0]
-        span = compression_results.matching_span(original, context)
+        span = match(original)
         if span is None:
             continue
         start, end = span
@@ -305,7 +311,7 @@ def _backfill_compression_result(db, passages, question, limit):
         # represented study's passage, preserving its original rank.
         result = [dict(passage, start_offset=start, end_offset=end, text=original[start:end])
                   if p is passage else p for p in passages]
-        return result[:limit], {"compression_result_backfill": compression_results.POLICY}
+        return result[:limit], {"compression_result_backfill": policy}
     return passages, {}
 
 
