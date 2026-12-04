@@ -37,6 +37,12 @@ _NON_RESULT = re.compile(
     r"\b(?:may|might|could|would|will|expected to|aims? to|hypothesi[sz]e[sd]?|"
     r"propos(?:e|ed|es) to|planned to|we plan to)\b", re.I
 )
+_TIMED_STRENGTH_RESULT = re.compile(
+    r"^(?:the\s+)?strength (?:data|results) show that .+?\b"
+    r"(?:remain(?:s|ed)?|was|were)\s+(?:weaker|stronger)\s+"
+    r"(?:after|at)\s+\d+(?:[.,]\d+)?\s+(?:hours?|days?|weeks?|months?|years?)\b",
+    re.I,
+)
 
 
 _COMPACT_MEASUREMENT = re.compile(
@@ -55,11 +61,14 @@ def compact_measurement(text: str) -> bool:
 
 
 def _quantitative_comparison(text: str) -> bool:
-    # A numeric comparison is a triage lead, not a finding. Do not promote
-    # future work, planned thresholds or a single bare value without a ratio.
-    return (not _NON_RESULT.search(text)
-            and bool(_COMPARISON.search(text))
-            and (bool(_RATIO.search(text)) or len(set(_QUANTITY.findall(text))) >= 2))
+    # A reported strength comparison can be tied to a test age even when
+    # both measured values are absent from the sentence.
+    return not _NON_RESULT.search(text) and (
+        bool(_TIMED_STRENGTH_RESULT.search(text)) or (
+            bool(_COMPARISON.search(text))
+            and (bool(_RATIO.search(text)) or len(set(_QUANTITY.findall(text))) >= 2)
+        )
+    )
 
 
 def suggest_claims(excerpts, *, quantitative=False):

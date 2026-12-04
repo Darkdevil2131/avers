@@ -96,11 +96,19 @@ def packet_markdown(items, truncated=False, coverage=None):
                     lines += [f"- {row['title']}{locator}",
                               f"  Extracted characters {row['start_offset']}–{row['end_offset']}; "
                               f"source text SHA-256 {row['digest']}."]
+        decisions = {item["citation"]: item for item in report.get("space_observation_review", [])}
         shown_data_pointers = set()
         for citation in report["citations"]:
             lines += [f"[{citation['label']}] {citation['title']} · {citation['url']}",
                       f"Extracted characters {citation['start_offset']}–{citation['end_offset']}; "
                       f"source text SHA-256 {citation['digest']}."]
+            decision = decisions.get(citation["label"])
+            if decision:
+                lines.append("Critic · " + decision["reason"])
+                if decision.get("reused_study"):
+                    lines.append("Other passages use the same study.")
+                if decision.get("observation_independence_note"):
+                    lines.append(decision["observation_independence_note"])
             for entry in citation.get("data_locations", []):
                 key = (entry.get("archived_article_sha256") or citation["url"], entry["url"],
                        entry.get("programme"), entry.get("observation"), entry.get("section_id"), entry["paragraph"])

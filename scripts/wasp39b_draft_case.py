@@ -52,9 +52,9 @@ def request(api, method, path, **kwargs):
     return api.request(method, path, **kwargs).raise_for_status()
 
 
-def wait_for_report(api, project, run):
+def wait_for_report(api, project, run, *, timeout=150):
     path = f'{project}/runs/{run}'
-    deadline = time.monotonic() + 150
+    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         status = request(api, 'GET', path).json()['status']
         if status == 'completed':

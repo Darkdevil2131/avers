@@ -64,3 +64,20 @@ PR #50 builds on merged #49 (main `acdc7640e1a8074102b3fa5725d854eca2c9c42c`). E
 In the merged #47 screening run, the reference cohort missed nine of twelve annotated refutations and falsely suggested opposition for one supported pair. The additional cohort missed both annotated refutations and falsely suggested opposition for one supported pair. Eight unannotated controls received no directional suggestion after the topic check. Public unannotated controls are not established scientific negatives.
 
 Evidence sources are [merged verification](https://github.com/Darkdevil2131/avers/actions/runs/46908628453), [merged claim-screening results](https://github.com/Darkdevil2131/avers/actions/runs/46908628541), and [the new per-case rationale comparison](study-ranker-v2.json). The ranking cohorts have already been inspected during development. Their small improvements cannot establish the full release criteria.
+
+## Archive and provenance follow-up from main after PR #79
+
+The [PET development case](PET_DRAFT_CASE.md#archive-lookup-and-claim-coverage-follow-up)
+now offers all three annotated claims in quantitative opt-in mode on the case draft.
+One of the three still needs a matched 90-day experiment. The consented source
+route can resolve a discovered DOI into a licensed full-text candidate under the
+existing four-document limit. The [WASP-39b provenance replay](SHARED_OBSERVATION_POINTERS.md#per-citation-critic-disclosure)
+shows shared publisher pointers and unknown independence in the workspace and
+combined review PDF. Zero exposures were verified as independent in that replay.
+
+All four gates remain open. General scientific claim coverage, qualified domain
+specialists and independent evidence discovery still need validation. The frozen
+Space, Medicine and Technology cohort and independent adjudication are pending.
+Disposable PostgreSQL backup and restore verifies software and permissions.
+The intended ₹0 host, real sustained local inference, recovery, and rollback on
+that host still require verification.

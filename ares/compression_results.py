@@ -12,10 +12,27 @@ _MEASURED = re.compile(r"\b(?:was|were|achieved|measured|recorded)\b", re.I)
 _PROSPECTIVE = re.compile(r"\b(?:expected|simulated|predicted|would|target)\b", re.I)
 _AGE = re.compile(r"\bafter (\d{1,3}) days?\b", re.I)
 _COARSE = re.compile(r"\bcoarse aggregates?\b", re.I)
+_PET = re.compile(r"\b(?:PET|polyethylene terephthalate)\b", re.I)
+_CONCRETE = re.compile(r"\bconcrete\b", re.I)
 
 
 def eligible_source(source):
     return source["origin"] in ORIGINS and bool(_COARSE.search(source["title"]))
+
+
+def material_query(question):
+    if all(term.search(question) for term in (_PET, _COARSE, _COMPRESSIVE, _CONCRETE)):
+        return '"PET" AND "coarse aggregate" AND "compressive strength" AND concrete'
+
+
+def preferred_abstract(records, question):
+    """Pick at most one discovered publisher record to check for a PMC copy."""
+    if not (scope(question) and material_query(question)):
+        return None
+    return next((record["study_id"] for record in records
+                 if record["origin"] == "crossref_abstract"
+                 and all(term.search(record["title"]) for term in (_PET, _COARSE, _CONCRETE))
+                 and _COMPRESSIVE.search(record["text"])), None)
 
 
 def scope(question):

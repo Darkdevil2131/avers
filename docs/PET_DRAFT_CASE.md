@@ -76,3 +76,27 @@ The follow-up starts at `f1d691dbdd5e07efa441aa48052bd50a9292c5d8`. Use the curr
 Both live runs checked that the original bytes were preserved. The baseline located the CC BY article's full text and completed Chromium approval and export after researcher review. The patched live run had only that article's abstract among the shortlisted citations for the numeric claim. It produced no approved revision. This live pair leaves acquisition and ranking effects confounded. Neither run matched the trend or found comparable 90-day evidence, and both required manual selection of the 90-day claim. The next check for that claim is a 90-day compression test with a matched control under the same mix and curing conditions.
 
 In a controlled recovery check, the original discovery archive from the preceding section already contained BioC full text for the numeric claim. Holding its eight source candidates fixed, the earlier excerpts omitted the result, and the patch surfaced it first, at BioC offsets 20874–21070, with all eight citations retained. A separate known-corpus LangGraph diagnostic using the JATS record also ranked the exact sentence first, and findings replay matched. These checks isolate local recovery and ranking. Live full-text access, cross-domain validation and independent corroboration remain unproved. The tests used local lexical retrieval, Chromium, and no model API.
+
+## Archive lookup and claim coverage follow-up
+
+Baseline `5cec5afa02b0719af0455da6aff0da9407849ba6` includes PR #79. In its paired #79 runs the numeric job never requested PMC11547433 itself. The successful control used the full text acquired by the earlier trend job. In the other project that trend job timed out at Europe PMC and hit an NCBI BioC rate limit. The 90-day job acquired the paper later.
+
+Quantitative opt-in now surfaces the reported comparison with an explicit curing duration. The browser case selects the numeric claim first, assigns each claim its own curing context, and gives a serial batch time to finish. It saves replay bundles and verifies that findings match. The prior workflow selected the previously missed 90-day text manually. Default suggestions are unchanged.
+
+When a consented, draft-linked compression question names a single PET substitution percentage and test age, ARES can promote one compatible Crossref abstract to a full-text attempt. The DOI comes from the live search. Metadata or the official PMC ID Converter maps that DOI to a PMCID. The mapped PMC OAI record is tried first. The worker requires the archive DOI to match and applies the usual source identity and reuse checks before storage. One lookup and one existing document slot cover that path. Counterevidence queries keep the PET, coarse aggregate, concrete and compressive-strength terms. The exact dose and test age are checked locally against the cited result. The worker records provider failures, honors NCBI cooldown, and can retry BioC once only if the wait fits the existing request window.
+
+Run the existing Chromium command above on the updated build. Use the same current script against baseline for a new baseline comparison. The known-corpus command downloads one licensed archive and starts a fresh project with discovery off. The case is development evidence and remains outside the frozen holdout.
+
+| Measure | #79 main, prior live control | #79 main, prior live miss | Updated live run | Updated provided corpus |
+| --- | ---: | ---: | ---: | ---: |
+| Correct suggestions / annotated | 2/3 | 2/3 | 3/3 | 3/3 |
+| Extra suggestions | 1 | 1 | 1 | 1 |
+| Selected and completed | 3/3 | 3/3 | 3/3 | 3/3 |
+| Exact first / any among the two positive targets | 1/2 / 1/2 | 0/2 / 0/2 | 1/2 / 1/2 | 1/2 / 1/2 |
+| Wrong-paper / wrong-passage findings on positive targets | 4 / 1 | 3 / 3 | 1 / 4 | 0 / 5 |
+| Initial abstentions / false contradictions | 3 / 0 | 3 / 0 | 3 / 0 | 3 / 0 |
+| Approved revised PDF | Yes | No | Yes | Yes |
+
+The browser started with an empty project. The numeric job discovered the DOI in Crossref, resolved PMC11547433, and fetched the CC BY archive directly before the trend job ran. Its rank-one candidate was the exact 7.1 (±1) MPa result at extracted offsets 20552–20748. All three findings replays matched. An intermediate attempt still encountered upstream throttling. Provider order and conditions differed across live runs, so these are observations from the case rather than estimates of retrieval reliability.
+
+The trend review found the right article but still missed the annotated directional passage. The 90-day review found no matched comparison and encountered one collection failure. Both stayed inconclusive with their researcher follow-ups in the revised PDF. No independent corroboration was verified. After the browser approval the check initially requested the archive from the wrong run. The rerun cited another version of the article, so the run-scoped endpoint correctly denied that combination. Reopening the saved live project verified the approved PDF, both source snapshots against their respective report manifests, outsider denial and the byte-identical upload. The updated runner checks each archive using its own run. The provided-corpus browser case verifies the same workflow with discovery disabled.

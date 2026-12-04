@@ -168,3 +168,20 @@ it('keeps reviewed support and opposition separate from raw citations',async()=>
   expect(screen.getByRole('link',{name:'Opposing paper'}).getAttribute('href')).toBe(locator.url);
   expect(screen.getByText('Source text SHA-256: '+locator.digest)).toBeTruthy();
 });
+
+it('shows the saved Critic caveat beside the source without changing the assessment',async()=>{
+  const entry = {claim_id:'claim',statement:'Observation claim',status:'completed',location:{page:1},
+    report:{assessment:'inconclusive',summary:'Saved review',
+      citations:[{label:'S1',title:'Source paper',url:'https://example.org/paper',start_offset:0,end_offset:75}],
+      space_observation_review:[{citation:'S1',reason:'Review the measurement.',
+        observation_independence:'unknown',observation_independence_note:'Observation independence is unverified.'}],
+    }};
+  const api=vi.fn().mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[]})
+    .mockResolvedValueOnce({source_digest:'version',items:[entry]});
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
+  await screen.findByLabelText('PDF page');
+  fireEvent.click(screen.getByRole('button',{name:'View or refresh combined review'}));
+  expect(await screen.findByText('Observation independence is unverified.')).toBeTruthy();
+  expect(screen.getByText('Critic · Review the measurement.')).toBeTruthy();
+  expect(screen.getByText('Source paper')).toBeTruthy();
+});

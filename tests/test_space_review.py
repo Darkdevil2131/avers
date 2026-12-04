@@ -28,6 +28,25 @@ def test_space_context_and_critic_require_a_reviewed_direction_and_group_one_stu
     assert decisions[0]['decision'] == 'reviewed_opposition'
     assert decisions[1]['decision'] == 'context_mismatch'
     assert all(entry['reused_study'] for entry in decisions)
+    assert all(entry['observation_independence'] == 'unknown' for entry in decisions)
+
+
+def test_critic_separates_shared_publisher_pointers_from_unknown_independence():
+    quote = 'MIRI reports SO₂ in the transmission spectrum of WASP-39b.'
+    pointer = {'archive': 'MAST', 'programme': '1366', 'observation': '4'}
+    citations = [
+        {**passage(label, quote), 'source_id': label, 'study_id': '10.1234/' + label,
+         'data_locations': [{**pointer, 'observation': observation, 'archived_article_sha256': digest * 64}]}
+        for label, observation, digest in [('S1', '4', 'a'), ('S2', '04', 'b'),
+                                           ('S3', '3', 'c'), ('S4', None, 'd')]
+    ]
+    citations.append({**citations[1], 'label': 'S5'})
+    decisions = review(citations, None)
+    assert [entry['observation_independence'] for entry in decisions] == [
+        'shared_publisher_pointer', 'shared_publisher_pointer', 'unknown', 'unknown', 'shared_publisher_pointer',
+    ]
+    assert all(entry['decision'] == 'insufficient_evidence' for entry in decisions)
+    assert [entry['citation'] for entry in decisions if entry['reused_study']] == ['S2', 'S5']
 
 
 def test_queued_space_context_ranker_replays_exact_findings(tmp_path, monkeypatch):

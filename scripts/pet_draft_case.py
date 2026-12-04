@@ -1,5 +1,6 @@
 """Browser development case for compact measured claims in an unseeded PET draft."""
 import argparse
+from hashlib import sha256
 from io import BytesIO
 import json
 import os
@@ -10,6 +11,7 @@ import httpx
 from playwright.sync_api import expect, sync_playwright
 from reportlab.pdfgen.canvas import Canvas
 
+from ares.replay import verify_findings
 from scripts.wasp39b_draft_case import text_of, wait_for_report
 
 TREND = 'The concrete experiment reports lower compressive strength as shredded PET replaces more coarse aggregate.'
@@ -38,6 +40,9 @@ CONTEXT = {
 
 VALUE_CONTEXT = {**CONTEXT, 'conditions': '25% coarse aggregate replacement with shredded PET',
                  'outcome': '28-day compressive strength', 'timeframe': '28 days curing'}
+GAP_CONTEXT = {**CONTEXT, 'outcome': '90-day compressive strength versus PET-free control',
+               'timeframe': '90 days curing'}
+CLAIM_CONTEXT = {TREND: CONTEXT, VALUE: VALUE_CONTEXT, GAP: GAP_CONTEXT}
 
 
 def original_pdf():
@@ -60,14 +65,19 @@ def save(path, result):
     path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + '\n')
 
 
+def cited_archive(api, root, report, citation):
+    entry = next(item for item in report['source_manifest'] if item['source_id'] == citation['source_id'])
+    original = api.get(f"{root}/runs/{report['run_id']}/sources/{entry['source_id']}/original").raise_for_status().content
+    assert sha256(original).hexdigest() == entry['original']['sha256']
+    return original
+
+
 def run(args, credentials):
     headers = {'Authorization': 'Bearer ' + credentials['fixture']}
     original = original_pdf()
     args.output.mkdir(parents=True, exist_ok=True)
     result_path = args.output / 'result.json'
-    questions = dict(QUESTIONS)
-    if args.diagnostic_record:
-        questions[VALUE] = 'Compressive strength and uncertainty after 28 days at 25% PET replacement.'
+    questions = QUESTIONS
     with httpx.Client(base_url=args.api, headers=headers, timeout=20) as api, sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=args.chromium)
         page = browser.new_page(accept_downloads=True, reduced_motion='reduce')
@@ -109,7 +119,9 @@ def run(args, credentials):
         }
         save(result_path, result)
         review.locator('li.citation').filter(has_text=CONTROL).get_by_role('button', name='Skip suggestion').click()
-        for claim in QUESTIONS:
+        # Submit the numeric review first so a preceding claim cannot supply
+        # its target full text from the project library.
+        for claim in (VALUE, TREND, GAP):
             if claim == GAP and claim not in matched:
                 review.get_by_label('PDF page').select_option('2')
                 review.get_by_text('Recover a claim from page text').click()
@@ -123,9 +135,8 @@ def run(args, credentials):
             row = review.locator('li.citation').filter(has_text=claim)
             row.get_by_text('Edit claim or add context').click()
             row.get_by_label('Claim wording').fill(questions[claim])
-            if claim in EXPECTED:
-                for key, value in (VALUE_CONTEXT if claim == VALUE else CONTEXT).items():
-                    row.get_by_label(key.replace('_', ' '), exact=True).fill(value)
+            for key, value in CLAIM_CONTEXT[claim].items():
+                row.get_by_label(key.replace('_', ' '), exact=True).fill(value)
             row.get_by_role('checkbox', name='Add excerpt to batch').check()
         assert [s['id'] for s in get(api, root + '/sources')] == [source['id']]
         if args.diagnostic_record:
@@ -143,16 +154,21 @@ def run(args, credentials):
         expect(review.get_by_text('Combined draft review', exact=True)).to_be_visible()
         packet = get(api, path + '/draft-packet')
         result['selected'] = len(packet['items'])
+        save(result_path, result)
         supported = None
         for item in packet['items']:
             claim = item['draft_quote']
-            report = wait_for_report(api, root, item['run_id'])
+            report = wait_for_report(api, root, item['run_id'], timeout=200 * len(packet['items']))
+            replay = get(api, f"{root}/runs/{item['run_id']}/replay.json")
+            assert verify_findings(replay)['match']
+            save(args.output / f"replay-{item['run_id']}.json", replay)
             citations = {c['label']: c for c in report['citations']}
             hits = [citations[f['citation']]['study_id'] == DOI and EXPECTED.get(claim, '\0') in f['statement']
                     for f in report['findings']]
             matched_citations = [c for c in citations.values()
                                  if c['study_id'] == DOI and EXPECTED.get(claim, '\0') in c['quote']]
             result['reports'][claim] = {
+                'run_id': item['run_id'],
                 'status': report['assessment'], 'first': bool(hits and hits[0]), 'any': any(hits),
                 'exact_passage_retrieved': bool(matched_citations),
                 'distractor_findings': ({
@@ -163,7 +179,7 @@ def run(args, credentials):
                 'citations': list(citations.values()), 'findings': report['findings'],
                 'collection': report['collection'], 'critique': report['critique'],
             }
-            if any(hits) and supported is None:
+            if any(hits) and (claim == VALUE or supported is None):
                 finding = next(f for f, hit in zip(report['findings'], hits, strict=True) if hit)
                 supported = (claim, item, citations[finding['citation']], finding['start_offset'], finding['end_offset'])
             save(result_path, result)
@@ -177,9 +193,13 @@ def run(args, credentials):
             print('No exact supporting finding. Approval and revised export were not attempted.')
             return
         claim, item, passage, start, end = supported
+        discovered = get(api, f"{root}/runs/{item['run_id']}/report")
+        archive = cited_archive(api, root, discovered, passage)
+        if args.diagnostic_record:
+            assert archive == args.diagnostic_record.read_bytes()
         updated = api.post(f"{root}/claims/{item['claim_id']}/evidence", json={
             'source_id': passage['source_id'], 'start_offset': start, 'end_offset': end,
-            'stance': 'supports', 'fingerprint': VALUE_CONTEXT if claim == VALUE else CONTEXT,
+            'stance': 'supports', 'fingerprint': CLAIM_CONTEXT[claim],
             'rationale': 'The primary experiment reports the concrete compression result under the specified test conditions.',
         }).raise_for_status()
         assert updated.json()['assessment'] == 'supported'
@@ -212,15 +232,18 @@ def run(args, credentials):
         assert claim in text.split('Change record', 1)[1] and GAP in text and NEXT in text
         if claim == VALUE:
             assert TREND_NEXT in text
-        archive = api.get(f"{root}/runs/{run_id}/sources/{passage['source_id']}/original").raise_for_status()
-        if args.diagnostic_record:
-            assert archive.content == args.diagnostic_record.read_bytes()
+        approved_source = next(c for c in reviewed['citations']
+                               if c['digest'] == candidate['digest'] and c['url'] == candidate['url']
+                               and c['start_offset'] <= candidate['start_offset'] < candidate['end_offset'] <= c['end_offset'])
+        approved_archive = cited_archive(api, root, reviewed, approved_source)
         if 'outsider' in credentials:
             assert api.get(path + '/original.pdf', headers={'Authorization': 'Bearer ' + credentials['outsider']}).status_code == 404
         assert api.get(path + '/original.pdf').raise_for_status().content == original
         (args.output / 'revised.pdf').write_bytes(pdf)
         (args.output / 'original.pdf').write_bytes(original)
-        (args.output / 'primary-source.archive').write_bytes(archive.content)
+        (args.output / 'primary-source.archive').write_bytes(archive)
+        (args.output / 'approved-source.archive').write_bytes(approved_archive)
+        result['archives_verified'] = 2
         result['revised_export'] = True
         result['approved_claim'] = claim
         save(result_path, result)

@@ -1,6 +1,8 @@
 import io
 import json
 import urllib.error
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 import pytest
 from ares.providers import EuropePMC, ProviderError
 from ares.collection import evidence_signals, follow_up
@@ -44,6 +46,78 @@ def test_fulltext_fallback_records_license_failure_without_raw_payload(monkeypat
         {'provider': 'Europe PMC', 'reason': 'unsupported_license'},
         {'provider': 'NCBI BioC', 'reason': 'collected'},
     ]
+
+
+@pytest.mark.parametrize('retry_after, pause, succeeds', [(None, 15, True), ('4', 4, True), ('4', 4, False)])
+def test_fulltext_retries_bioc_once_within_existing_timeout(monkeypatch, retry_after, pause, succeeds):
+    import ares.providers as providers
+
+    clock = [100.0]
+    calls = []
+    def open_request(request, timeout):
+        provider = 'Europe PMC' if 'europepmc' in request.full_url else 'NCBI BioC'
+        calls.append((provider, clock[0], timeout))
+        if provider == 'Europe PMC':
+            raise TimeoutError()
+        if len(calls) == 2 or not succeeds:
+            headers = {'Retry-After': retry_after} if retry_after is not None else {}
+            raise urllib.error.HTTPError(request.full_url, 429, 'private response', headers, None)
+        return io.BytesIO(b'fixture')
+
+    monkeypatch.setattr(providers.time, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(providers.time, 'sleep', lambda duration: clock.__setitem__(0, clock[0] + duration))
+    monkeypatch.setattr(providers, 'parse_bioc', lambda raw, pmcid: {'document': {}})
+    provider = EuropePMC()
+    monkeypatch.setattr(provider.opener, 'open', open_request)
+    limited = {'provider': 'NCBI BioC', 'reason': 'rate_limited',
+               **({'retry_after_seconds': pause} if retry_after is not None else {})}
+    attempts = [
+        {'provider': 'Europe PMC', 'reason': 'timeout'},
+        limited,
+    ]
+    if succeeds:
+        document = provider.fulltext('PMC123')
+        assert document['document']['fulltext_attempts'] == attempts + [{'provider': 'NCBI BioC', 'reason': 'collected'}]
+    else:
+        with pytest.raises(ProviderError) as error:
+            provider.fulltext('PMC123')
+        assert error.value.attempts == attempts + [limited]
+    assert calls == [('Europe PMC', 100, 15), ('NCBI BioC', 100, 20),
+                     ('NCBI BioC', 100 + pause, 20 - pause)]
+
+
+def test_long_ncbi_http_date_cooldown_skips_retry_and_other_ncbi_endpoints(monkeypatch):
+    import ares.providers as providers
+
+    now = datetime(2026, 12, 3, tzinfo=timezone.utc)
+    class FixedDate(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    clock = [100.0]
+    calls = []
+    def open_request(request, timeout):
+        calls.append(request.full_url)
+        if 'europepmc' in request.full_url:
+            raise TimeoutError()
+        headers = {'Retry-After': format_datetime(now + timedelta(seconds=90), usegmt=True)}
+        raise urllib.error.HTTPError(request.full_url, 429, 'private response', headers, None)
+
+    monkeypatch.setattr(providers, 'datetime', FixedDate)
+    monkeypatch.setattr(providers.time, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(providers.time, 'sleep', lambda duration: clock.__setitem__(0, clock[0] + duration))
+    provider = EuropePMC()
+    monkeypatch.setattr(provider.opener, 'open', open_request)
+    for identifier in ('PMC123', 'PMC456'):
+        with pytest.raises(ProviderError) as error:
+            provider.fulltext(identifier)
+        assert error.value.attempts[-1]['reason'] == 'rate_limited'
+        assert error.value.attempts[-1]['retry_after_seconds'] >= 89
+    with pytest.raises(ProviderError):
+        provider.ncbi_search('fixture', 1)
+    assert len(calls) == 3 and sum('BioC_json' in url for url in calls) == 1
+    assert clock[0] == 101
 
 
 def test_provider_failure_details_reach_report_and_export(tmp_path):

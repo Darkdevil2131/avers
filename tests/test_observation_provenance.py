@@ -33,6 +33,11 @@ def test_combined_markdown_uses_projected_citations_without_source_id():
     report = {"assessment": "inconclusive", "summary": "No verdict", "outdated_sources": [],
               "review_links_changed": False, "evidence_next_steps": [],
               "citations": [first, second, third],
+              "space_observation_review": [
+                  {"citation": "S1", "reason": "Review the measurement.",
+                   "observation_independence_note": "Check the exposure IDs."},
+                  {"citation": "S3", "reason": "Check the exact result."},
+              ],
               "shared_observation_pointers": compare_observation_pointers([first, second, third])}
     markdown = packet_markdown([{"statement": "Software fixture", "run_id": "test",
                                  "status": "completed", "location": {"page":1, "start_offset":0, "end_offset":16},
@@ -40,3 +45,5 @@ def test_combined_markdown_uses_projected_citations_without_source_id():
     assert markdown.count("Publisher data pointer:") == 2
     assert markdown.count("Shared publisher pointer:") == 1
     assert "[S1] [S2]" in markdown and "Assessment: inconclusive" in markdown
+    assert "Critic · Review the measurement.\nCheck the exposure IDs." in markdown
+    assert "Critic · Check the exact result." in markdown

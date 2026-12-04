@@ -1,4 +1,4 @@
-from ares.draft_review import DRAFT_RATIONALE, draft_excerpts
+from ares.draft_review import DRAFT_RATIONALE, draft_excerpts, suggest_claims
 from test_research import KEYS, client, project
 
 
@@ -111,8 +111,6 @@ def check_project_drafts_are_not_independent(api):
 
 
 def test_compact_measurement_is_opt_in_and_leaves_planned_targets_unflagged():
-    from ares.draft_review import suggest_claims
-
     measured = "Test group A: 2.5 MPa."
     target = "Planned target: 2.5 MPa."
     property_name = "Compressive strength"
@@ -125,3 +123,22 @@ def test_compact_measurement_is_opt_in_and_leaves_planned_targets_unflagged():
     assert row["quote"] == text[row["start_offset"]:row["end_offset"]] == measured
     assert row["suggestion_reason"] == "compact_measurement"
     assert row["suggested_claim"]
+
+
+def test_timed_strength_result_is_suggested_with_opt_in_only():
+    reported = "The strength data show that the PET mixes remain weaker\nafter 90 days of curing."
+    without_age = "The strength data show that the PET mixes remain weaker."
+    forecast = "The strength data show that the PET mixes may remain weaker after 90 days."
+    unrelated = "The planning data show that the final batch was catalogued after 90 days."
+    text = "\n\n".join((reported, without_age, forecast, unrelated))
+    page = [{"page": 1, "start": 0, "end": len(text), "method": "text_layer"}]
+
+    excerpts, capped = draft_excerpts(text, page)
+    assert len(excerpts) == 4 and not capped
+    assert not any(row["suggested_claim"] for row in suggest_claims(excerpts))
+
+    suggested = suggest_claims(excerpts, quantitative=True)
+    [match] = [row for row in suggested if row["suggested_claim"]]
+    assert match["quote"] == text[match["start_offset"]:match["end_offset"]] == reported
+    assert match["page"] == 1
+    assert match["suggestion_reason"] == "quantitative_comparison"

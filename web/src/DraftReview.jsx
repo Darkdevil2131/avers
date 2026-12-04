@@ -215,6 +215,7 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
                   .map(([field,state])=>field+' '+state).join(' · ')}</p>}
                 {decision && <p>Critic · {decision.reason}
                   {decision.reused_study && ' Other passages reuse the same study.'}</p>}
+                {decision?.observation_independence_note && <p>{decision.observation_independence_note}</p>}
                 {c.draft_context && !c.space_observation && <p>Literal context check · {Object.entries(c.draft_context)
                   .map(([field,state])=>field.replaceAll('_',' ')+' '+state).join(' · ')}</p>}</li>;
             })}
