@@ -6,6 +6,13 @@ from .text_spans import sentence_spans
 
 _WASP_TARGET = re.compile(r"\bwasp ([0-9]{1,6}) ?([b-z])\b")
 
+# A bounded materials alias, not fuzzy matching. Accept only the complete
+# material + specimen phrase; keep the material and specimen in one field.
+_PET_VENEER_SUBJECT = re.compile(r"(?:recycled )?pet masonry veneers?")
+_PET_VENEER_MENTION = re.compile(
+    r"\b(?:pet masonry veneers?|masonry veneers? with (?:recycled )?pet)\b"
+)
+
 DRAFT_RATIONALE = "Author draft excerpt; records the claim under review, not independent evidence."
 # Used only against source aliases s/d already scoped to the authorized project.
 DRAFT_INPUT_EXISTS = """(coalesce(d.origin,'')='user_pdf' AND EXISTS (
@@ -109,13 +116,19 @@ def screen_draft_citation(citation, fingerprint):
     # Publishers format this catalogue suffix either attached or separated.
     # Compare the complete number and letter in one field, never fuzzy-match
     # a host-star mention, a sibling planet or words across title and passage.
-    subject = _WASP_TARGET.fullmatch(normalized(fingerprint.get("subject", "")).strip())
-    if subject:
-        target = subject.groups()
+    subject = normalized(fingerprint.get("subject", "")).strip()
+    wasp_target = _WASP_TARGET.fullmatch(subject)
+    if wasp_target:
+        target = wasp_target.groups()
         context["subject"] = "present" if any(
             found.groups() == target
             for field in ("title", "quote")
             for found in _WASP_TARGET.finditer(normalized(citation[field]))
+        ) else "unconfirmed"
+    elif _PET_VENEER_SUBJECT.fullmatch(subject):
+        context["subject"] = "present" if any(
+            _PET_VENEER_MENTION.search(normalized(citation[field]))
+            for field in ("title", "quote")
         ) else "unconfirmed"
     return context
 
