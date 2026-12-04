@@ -22,6 +22,10 @@ inference. Do not put user data or the only copy of an artifact on it.
 | LangGraph worker | No attached public domain. Run `python -m ares.cli worker`. Claims the same database queue; reports inspected stage output and fences stale attempts. No agent endpoint. |
 | PostgreSQL | Private durable service. Run migrations with a separate administrator, then use restricted app and worker roles and DSNs. Do not expose Postgres or an admin DSN to the browser. |
 
+Railway API startup defaults to database-queued mode and rejects an explicit
+inline override. It also requires an explicit shared database setting, so an
+unconfigured service cannot silently run agents or fall back to a local database.
+
 Follow [deployment setup](DEPLOYMENT.md) for migrations, fencing and health
 checks. Put secrets only in the authorized service settings. For the first
 pilot, use the lightweight evidence-only workflow and explicitly record

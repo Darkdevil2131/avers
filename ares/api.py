@@ -882,9 +882,12 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
     return app
 def app_factory():
     credentials = json.loads(os.environ.get("ARES_CREDENTIALS", "{}"))
-    mode = os.environ.get("ARES_QUEUE_MODE", "inline")
+    railway = bool(os.environ.get("RAILWAY_ENVIRONMENT_ID"))
+    mode = os.environ.get("ARES_QUEUE_MODE", "db" if railway else "inline")
     if mode not in {"inline", "db"}:
         raise ValueError("ARES_QUEUE_MODE must be inline or db")
+    if railway and mode != "db":
+        raise ValueError("Railway requires ARES_QUEUE_MODE=db and a separate worker")
     database = os.environ.get("ARES_DATABASE") or os.environ.get("ARES_APP_DATABASE")
     if not database and os.environ.get("DATABASE_URL"):
         raise ValueError("Configure ARES_DATABASE with the restricted application DSN and ARES_WORKER_DATABASE for the worker")

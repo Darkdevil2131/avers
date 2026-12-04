@@ -78,7 +78,7 @@ def test_inline_readiness_and_private_database_error(tmp_path, monkeypatch):
 
 
 def clear_config(monkeypatch):
-    for name in ('ARES_DATABASE', 'ARES_APP_DATABASE', 'ARES_WORKER_DATABASE', 'ARES_QUEUE_MODE', 'DATABASE_URL'):
+    for name in ('ARES_DATABASE', 'ARES_APP_DATABASE', 'ARES_WORKER_DATABASE', 'ARES_QUEUE_MODE', 'DATABASE_URL', 'RAILWAY_ENVIRONMENT_ID'):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv('ARES_CREDENTIALS', json.dumps({'fixture': TOKEN}))
 
@@ -97,6 +97,30 @@ def test_host_configuration_cannot_silently_select_another_database(tmp_path, mo
     monkeypatch.setenv('ARES_QUEUE_MODE', 'typo')
     with pytest.raises(ValueError, match='inline or db'):
         app_factory()
+
+
+@pytest.mark.parametrize("configured_mode", [None, "inline", "db"])
+def test_railway_cannot_run_agents_in_the_api(tmp_path, monkeypatch, configured_mode):
+    clear_config(monkeypatch)
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_ID", "test-railway-environment")
+    if configured_mode is not None:
+        monkeypatch.setenv("ARES_QUEUE_MODE", configured_mode)
+    if configured_mode == "inline":
+        with pytest.raises(ValueError, match="requires ARES_QUEUE_MODE=db"):
+            app_factory()
+        return
+    with pytest.raises(ValueError, match="requires ARES_DATABASE or ARES_APP_DATABASE"):
+        app_factory()
+    monkeypatch.setenv("ARES_DATABASE", str(tmp_path / "shared.db"))
+    app = app_factory()
+    assert app.state.storage.path == tmp_path / "shared.db"
+    monkeypatch.setattr(app.state.engine, "execute", lambda *_: pytest.fail("API ran the graph"))
+    with TestClient(app, headers={"Authorization": "Bearer " + TOKEN}) as api:
+        assert api.get("/session").json()["mode"] == "worker-managed"
+        project = api.post("/projects", json={"name": "Railway queue"}).raise_for_status().json()
+        run = api.post(f"/projects/{project['id']}/runs", json={"question": "What is the test result?"})
+        assert run.status_code == 201 and run.json()["status"] == "queued"
+        assert api.get("/ready").status_code == 503
 
 
 def test_worker_requires_explicit_database(monkeypatch):
