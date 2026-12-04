@@ -1,0 +1,40 @@
+# Pervious concrete: distinguish curing ages in the same specimen
+
+Public development transfer check for the code at the merge of PR #87 (`f0e6672`).
+Not an independent or expert-reviewed release score.
+
+**Primary evidence:** [Publisher article and Table 3](https://doi.org/10.3390/ma17143408);
+[NCBI PMC11277989](https://pmc.ncbi.nlm.nih.gov/articles/PMC11277989/), CC BY 4.0.
+The CC BY archive is downloaded from the official NCBI endpoint and is not committed.
+
+| Probe | What the primary table actually reports |
+| --- | --- |
+| 30.0 MPa at 28 days, 0.2% fibers, no silica fume or fly ash | Correct: PC_FPP_0.2%, absolute compressive strength, 28-day column. Section 3.2 also reports this result in prose. |
+| 31.9 MPa at 28 days, same mix | Wrong curing age: 31.9 belongs to 90 days, not 28. A 30.0 MPa, 28-day citation rebuts that number; the complete correction must also point to the 90-day cell. |
+| 28.8 MPa at 90 days, reference mix without fibers | Not established by this paper: 28.8 is the 28-day value and the 90-day cell is marked n.a. Do not transfer the fiber-mix value to its control. |
+
+## Reproduce
+
+From the checkout root with the locked dependencies installed:
+
+```sh
+curl --fail --location --max-time 60 \
+  'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A11277989' \
+  -o /tmp/ares-pervious.xml
+python -m scripts.pervious_curing_case --archive /tmp/ares-pervious.xml --output /tmp/ares-pervious-archive.json
+python -m scripts.pervious_curing_case --output /tmp/ares-pervious-live.json correct
+```
+
+The first run isolates passage selection after ingestion. The second checks discovery in a fresh project with no DOI, PMC ID, or gold numbers in collection queries. It depends on the upstream catalogs and is not a PR CI gate. For a fresh run of each control, omit the trailing case name. The draft is an authored probe about published results, not a second scientific source. The runner checks original-byte preservation, digest of any downloaded target archive, outsider denial, and exact report replay. Lexical evidence-only mode does not measure model inference.
+
+## Observed baseline
+
+Provided-archive mode: the intended full text was loaded and cited for all three probes. Neither of the two evidence-bearing probes selected the explicit 28-day result (first: 0/2, anywhere in findings: 0/2), and the report did not flag the wrong-age value. The 90-day reference control stayed inconclusive. All three replay, original-byte and outsider checks passed.
+
+A separate fresh discovery probe for the correct 28-day claim found the original article and put the exact result inside citation S1; none of the selected findings contained that result. Collection reported partial coverage. The two other cases in this note are archive results, not fresh discovery results.
+
+The evidence metric matches the exact 28-day prose, not a free-standing number or an independently selected table cell. In this baseline, no returned finding cited the relevant Table 3 row either. A table-aware metric must verify study identity, archived representation, sample row, absolute strength unit, age column, and source cell coordinates; it must not count a nearby normalized value or another specimen.
+
+## Follow-up
+
+The archive already preserves the physical Table 3 cells with two header rows and span attributes. The 28-day prose is present in the ingested full text. This is not simply an unavailable-paper failure. Build condition-bound table evidence for exact mix rows and curing-age headers, preserve the original text and source archive, and expose the exact cell path in evidence cards and report replay. Treat the reference mix's missing value as a gap. Do not certify a broader gain until the behavior also works on a different, untouched paper.
