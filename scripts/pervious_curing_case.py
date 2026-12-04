@@ -1,0 +1,146 @@
+"""Measure reference-paper discovery and exact curing-age evidence separately.
+
+This is a public development transfer case, not release acceptance.
+"""
+import argparse
+from hashlib import sha256
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+
+from fastapi.testclient import TestClient
+from reportlab.pdfgen.canvas import Canvas
+
+from ares.api import create_app
+from ares.documents import parse_pmc_record
+from ares.replay import verify_findings
+
+DOI = "10.3390/ma17143408"
+PMC = "PMC11277989"
+QUESTION = "Pervious concrete waste plastic fibers bulk volume cube compressive strength curing without silica fume or fly ash"
+MIX = "Pervious concrete with 0.2% plastic fibers and no silica fume or fly ash"
+CONTROL = "Pervious concrete control mix without plastic fibers, silica fume or fly ash"
+CLAIMS = {
+    "correct": (MIX, 28, "30.0"),
+    "wrong_age": (MIX, 28, "31.9"),
+    "unmeasured": (CONTROL, 90, "28.8"),
+}
+
+
+def expected_span(text, case):
+    """Count exact 28-day prose; do not count a stand-alone number or abstract."""
+    if case == "unmeasured":
+        return False
+    text = " ".join(text.casefold().split())
+    exact_28d = (
+        re.search(r"\b28\s+days\b", text)
+        and "compressive strength" in text
+        and re.search(r"\b30\.0\s*mpa\s+for\s+the\s+mix\s+with\s+plastic\s+fibers\s+pc_fpp_0\.2\s*%", text)
+    )
+    # For the wrong-age claim count an exact 28-day counterexample;
+    # report whether a finding also binds 31.9 MPa to 90 days separately.
+    return bool(exact_28d)
+
+
+def authored_note(statement):
+    stream = BytesIO()
+    pdf = Canvas(stream, invariant=True)
+    pdf.setFont("Helvetica", 9)
+    pdf.drawString(20, 715, statement)
+    pdf.save()
+    return stream.getvalue()
+
+
+def run_case(case, archive):
+    material, age, value = CLAIMS[case]
+    original = authored_note(f"{material} had a compressive strength of {value} MPa at {age} days.")
+    key, second_key = "a" * 40, "b" * 40
+    with TemporaryDirectory() as directory:
+        app = create_app(Path(directory) / "ares.sqlite", {"researcher": key, "outsider": second_key},
+                         auto_process=False)
+        with TestClient(app, headers={"Authorization": "Bearer " + key}) as api:
+            def get(path):
+                return api.get(path).raise_for_status().json()
+
+            def post(path, **kwargs):
+                return api.post(path, **kwargs).raise_for_status().json()
+
+            pid = post("/projects", json={"name": "Open pervious concrete development transfer"})["id"]
+            project = f"/projects/{pid}"
+            assert not get(project + "/sources")
+            upload = post(project + "/sources/pdf", content=original,
+                          headers={"Content-Type": "application/pdf"},
+                          params={"title": "Curing review", "license_status": "CC0 development note"})
+            draft = project + "/sources/" + upload["id"]
+            preview = get(draft + "/draft-excerpts")
+            assert len(preview["candidates"]) == 1
+            excerpt = preview["candidates"][0]
+            assert [row["id"] for row in get(project + "/sources")] == [upload["id"]]
+            if archive:
+                with app.state.storage.connect() as db:
+                    app.state.storage.add_source(db, pid, archive, "fixture")
+            claim = post(draft + "/draft-claims", json={
+                **{k: excerpt[k] for k in ("page", "start_offset", "end_offset")},
+                "source_digest": preview["source_digest"],
+                "fingerprint": {"subject": "pervious concrete", "outcome": "compressive strength",
+                                "conditions": material, "units": "MPa", "timeframe": f"{age} days"},
+            })
+            job = post(project + "/runs", json={"claim_id": claim["id"], "mode": "evidence_only",
+                                               "question": QUESTION, "external": archive is None,
+                                               "crossref": archive is None})
+            assert job["status"] == "queued" and app.state.engine.run_once()
+            run = project + "/runs/" + job["id"]
+            report = get(run + "/report")
+            assert verify_findings(get(run + "/replay.json"))["match"]
+            assert api.get(draft + "/original.pdf").raise_for_status().content == original
+            outsider = api.get(draft + "/original.pdf", headers={"Authorization": "Bearer " + second_key})
+            assert outsider.status_code == 404
+            for query in report["collection"]["queries"]:
+                assert not any(v in query["query"].lower() for v in (DOI, PMC.lower(), "28.8", "30.0", "31.9"))
+            target = [s for s in report["source_manifest"] if s.get("study_id") == DOI]
+            for source in target:
+                if source.get("original"):
+                    path = run + "/sources/" + source["source_id"] + "/original"
+                    assert sha256(api.get(path).raise_for_status().content).hexdigest() == source["original"]["sha256"]
+            citations = {c["label"]: c for c in report["citations"]}
+            findings = report["findings"]
+            hits = [citations[f["citation"]]["study_id"] == DOI and expected_span(f["statement"], case)
+                    for f in findings]
+            return {"case": case, "mode": "provided_archive" if archive else "discovery",
+                    "target_in_report_manifest": bool(target),
+                    "target_archive_in_report_manifest": any(s.get("original") for s in target),
+                    "target_origins_in_project": [s["origin"] for s in get(project + "/sources")
+                                                  if DOI in s["url"] or PMC in s["url"]],
+                    "assessment": report["assessment"], "exact_28_day_first": bool(hits and hits[0]),
+                    "exact_28_day_any": any(hits), "observations": findings, "citations": list(citations.values()),
+                    "reviewer_actions": report["evidence_next_steps"], "collection": report["collection"],
+                    "original_preserved": True, "outsider_denied": True, "replay_match": True}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("cases", nargs="*", metavar="CASE")
+    args = parser.parse_args()
+    if any(case not in CLAIMS for case in args.cases):
+        parser.error("Choose from: " + ", ".join(CLAIMS))
+    os.environ["ARES_LEXICAL_ONLY"] = "1"
+    archive = parse_pmc_record(args.archive.read_bytes(), PMC) if args.archive else None
+    if archive:
+        assert archive["study_id"] == DOI and archive["document"]["identity_status"] == "matched"
+        assert archive["license_status"] == "https://creativecommons.org/licenses/by/4.0/"
+    reports = []
+    for case in args.cases or CLAIMS:
+        reports.append(run_case(case, archive))
+        args.output.write_text(json.dumps(reports, ensure_ascii=False, indent=2) + "\n")
+        print({k: v for k, v in reports[-1].items()
+               if k in ("case", "mode", "target_origins_in_project", "assessment",
+                        "exact_28_day_first", "exact_28_day_any")}, flush=True)
+
+
+if __name__ == "__main__":
+    main()
