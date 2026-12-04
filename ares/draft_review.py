@@ -198,7 +198,7 @@ def draft_review_coverage(text, metadata, items, packet_truncated):
 
 def draft_provenance(db, project_id, claim_id):
     return db.execute("""
-        SELECT s.digest, d.study_id FROM evidence_links e JOIN sources s ON s.id=e.source_id
+        SELECT s.digest, d.study_id, e.quote FROM evidence_links e JOIN sources s ON s.id=e.source_id
         JOIN source_details d ON d.source_id=s.id
         WHERE e.claim_id=? AND s.project_id=? AND e.stance='neutral' AND e.rationale=?
           AND d.origin='user_pdf'

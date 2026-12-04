@@ -190,7 +190,7 @@ def _article_document(raw, pmcid, root):
     refs=[]
     for node in root.findall('.//ref//pub-id'):
         if node.get('pub-id-type')=='pmcid' and re.fullmatch(r'PMC\d+',text(node)):refs.append(text(node))
-    tables, tables_bounded = _jats_tables(parts)
+    tables, tables_bounded = _jats_tables(parts + root.findall("./floats-group"))
     data_locations = _mast_data_locations(root)
     return {'title':title,'text':'\n\n'.join(chunks),'url':f'https://europepmc.org/articles/{pmcid}',
             'study_id':doi or pmcid,'license_status':license_url,'origin':'europepmc_fulltext',

@@ -149,6 +149,7 @@ class EvidenceCollector:
         self.seen = set()
         self.references = []
         self.expected_dois = {}
+        self.resolved_archive_source = None
 
     def discover(self, query):
         """Discover metadata without mutating the project or writing events."""
@@ -322,6 +323,8 @@ class EvidenceCollector:
             self.audit['bounded'] = True
             return
         source_id, = source_ids
+        if pmcid in self.expected_dois:
+            self.resolved_archive_source = source_id
         self.audit['fulltext_stored'] += 1
         details = {'source_id': source_id, 'pmcid': pmcid,
                    'characters': len(document['text']), 'license': document['license_status']}

@@ -113,7 +113,7 @@ def verify_findings(bundle):
                         include_reported=policy in {'study-diverse-lexical-v3', 'study-diverse-lexical-v4'},
                         weight_passages=policy == 'study-diverse-lexical-v4')
     postprocessor = execution.get("finding_postprocessor")
-    from . import compression_results
+    from . import compression_results, measurement_audit
     if postprocessor == compression_results.POLICY:
         if not compression_results.scope(report["question"]):
             raise ValueError("Archived compression query is missing its test conditions.")
@@ -122,6 +122,8 @@ def verify_findings(bundle):
         if not compression_results.trend_scope(report["question"]):
             raise ValueError("Archived compression trend query is outside the supported scope.")
         rerun = compression_results.rank_trend_findings(report["citations"], report["question"], rerun)
+    elif postprocessor == measurement_audit.POLICY:
+        rerun = measurement_audit.rank_findings(report["citations"], rerun)
     elif postprocessor is not None:
         from . import space_review
         if postprocessor != space_review.FINDING_POLICY:

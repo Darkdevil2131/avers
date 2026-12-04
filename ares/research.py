@@ -8,7 +8,7 @@ from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
-from . import compression_results, veneer_measurements
+from . import compression_results, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
 from .retrieval import hybrid_search
 from . import space_review
@@ -137,8 +137,10 @@ class ResearchEngine:
             draft = draft_provenance(db, run["project_id"], run_selected_claim["id"]) if run_selected_claim else None
             excluded_draft = draft["digest"] if draft else None
             draft_context = json.loads(run_selected_claim["fingerprint"]) if draft else {}
+            measurement_request = measurement_audit.request(draft["quote"], draft_context) if draft else None
             compression_lookup = bool(draft and compression_results.scope(run["question"])
                                       and compression_results.material_query(run["question"]))
+            archive_lookup = compression_lookup or measurement_request is not None
             space_case = space_review.recognized_object(draft_context.get("subject", ""))
             space_ranking = space_review.can_rank_observations(draft_context)
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
@@ -146,7 +148,7 @@ class ResearchEngine:
             research_plan = plan(run["question"])
             research_plan["mode"] = "evidence_only" if evidence_only else "investigate"
             research_plan["budgets"]["crossref_searches"] = int(crossref)
-            if compression_lookup and crossref and claimed["external"]:
+            if archive_lookup and crossref and claimed["external"]:
                 research_plan["budgets"]["archive_identifier_lookups"] = 1
             dbs.event(db, run_id, "plan", {"plan": research_plan, "attempt": claimed["attempts"],
                                          "mode": "deterministic", "max_sources": 10})
@@ -193,6 +195,11 @@ class ResearchEngine:
                     passages,retrieval = hybrid_search(dbs, db, run["project_id"], run["question"], diversify=True,
                                                        backfill_sparse=self.passage_backfill,
                                                        **({"exclude_digest": excluded_draft, "exclude_draft_inputs": True} if excluded_draft else {}))
+                    if measurement_request:
+                        passages = measurement_audit.recover(
+                            db, run["project_id"], passages, measurement_request,
+                            resolved_source=collector.resolved_archive_source,
+                        )
                     if excluded_draft:
                         retrieval["draft_snapshot_excluded"] = True
                         retrieval["project_draft_inputs_excluded"] = True
@@ -263,6 +270,8 @@ class ResearchEngine:
                     return compression_results.rank_findings(citations, run["question"], ranked)
                 if excluded_draft and compression_results.trend_scope(run["question"]):
                     return compression_results.rank_trend_findings(citations, run["question"], ranked)
+                if measurement_request:
+                    return measurement_audit.rank_findings(citations, ranked)
                 return ranked
 
             def review_findings(retrieved, findings):
@@ -305,15 +314,19 @@ class ResearchEngine:
                         initial = retrieve_passages()
                         timing["project_evidence"] = (started, perf_counter())
                         preferred_doi = None
-                        if abstracts is not None and compression_lookup:
+                        if abstracts is not None and archive_lookup:
                             collector.collect_abstracts(abstracts.result)
-                            preferred_doi = compression_results.preferred_abstract(collector.records, run["question"])
+                            if compression_lookup:
+                                preferred_doi = compression_results.preferred_abstract(collector.records, run["question"])
+                            elif measurement_request:
+                                preferred_doi = measurement_audit.preferred_abstract(
+                                    collector.records, run["question"], measurement_request)
                         collector.collect("primary_evidence", run["question"],
                                           "Collect primary literature for the question.", 2,
                                           discovery=discovery.result,
                                           retain_next_root=bool(draft_context.get("subject")),
                                           preferred_doi=preferred_doi)
-                        if abstracts is not None and not compression_lookup:
+                        if abstracts is not None and not archive_lookup:
                             collector.collect_abstracts(abstracts.result)
                     remote_start, remote_end = timing["literature_discovery"]
                     local_start, local_end = timing["project_evidence"]
@@ -479,6 +492,11 @@ class ResearchEngine:
                 next_steps = evidence_next_steps(comparison, criticism, collection, reviewed_claim)
                 if draft and (measurement_check := veneer_measurements.mismatch(run["question"], citations)):
                     next_steps.insert(0, measurement_check)
+                if measurement_request and (row_check := measurement_audit.outcome_check(measurement_request, citations)):
+                    next_steps.insert(0, row_check)
+                if draft and assessment == "inconclusive" and (
+                        condition := measurement_audit.unmatched_condition(draft["quote"], draft_context)):
+                    next_steps.insert(0, condition)
                 if space_case and assessment == "inconclusive":
                     next_steps.insert(0, space_review.needed_observation(draft_context))
                 report = {
@@ -520,6 +538,8 @@ class ResearchEngine:
                     report["execution"]["finding_postprocessor"] = compression_results.POLICY
                 elif excluded_draft and compression_results.trend_scope(run["question"]):
                     report["execution"]["finding_postprocessor"] = compression_results.TREND_POLICY
+                elif any(finding["method"] == measurement_audit.POLICY for finding in findings):
+                    report["execution"]["finding_postprocessor"] = measurement_audit.POLICY
                 if self.selector:
                     report['execution']['selector_sha256'] = self.selector[1]()[1]
                 if any(f['method'] == 'context-weighted-sentence-reranker-v2' for f in findings):
