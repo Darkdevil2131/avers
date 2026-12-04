@@ -47,7 +47,6 @@ services:
       ARES_WORKER_DATABASE: ${ARES_WORKER_DATABASE:?Set the ares_worker DSN}
       ARES_REASONER_MODEL: ${ARES_REASONER_MODEL:-}
       ARES_CLAIM_REVIEW: ${ARES_CLAIM_REVIEW:-off}
-      ARES_ORCHESTRATION: ${ARES_ORCHESTRATION:-legacy}
       ARES_FINDING_SELECTOR: ${ARES_FINDING_SELECTOR:-scifact-study-v2}
       ARES_EVIDENCE_CRITIC: ${ARES_EVIDENCE_CRITIC:-lexical-v1}
     volumes: [model-data:/app/state]

@@ -22,8 +22,9 @@ They are emitted by the worker and only while its attempt owns the job. The earl
 investigation milestone means the stage returned a result, not that a hypothesis was
 accepted or even that an inference model was configured; consult the report's reasoner
 status for that distinction. Final publication and memory remain atomic outside graph
-nodes. `ARES_ORCHESTRATION=legacy` is still the default and rollback. No migration or
-model/API/hosting change is required.
+nodes. New runs use LangGraph on both queued and inline processing. The
+historical `legacy` setting no longer selects a separate execution path.
+No migration or model/API/hosting change is required.
 
 All four [launch gates](REMAINING_ACCEPTANCE.md) remain open. The known-paper
 [WASP-39b case](WASP39B_DRAFT_CASE.md) validates workflow behavior, not autonomous

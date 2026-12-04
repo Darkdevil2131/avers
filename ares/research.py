@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 import time
@@ -108,9 +109,13 @@ class ResearchEngine:
         self.finding_policy = os.environ.get("ARES_FINDING_SELECTOR", study_ranker.POLICY)
         if self.finding_policy not in {rationale_ranker.BASELINE, *study_ranker.SELECTORS}:
             raise ValueError("Unknown ARES_FINDING_SELECTOR")
-        self.orchestration = os.environ.get("ARES_ORCHESTRATION", "legacy")
-        if self.orchestration not in {"legacy", "langgraph"}:
+        configured = os.environ.get("ARES_ORCHESTRATION", "langgraph")
+        if configured not in {"legacy", "langgraph"}:
             raise ValueError("Unknown ARES_ORCHESTRATION")
+        if configured == "legacy":
+            logging.getLogger(__name__).warning(
+                "ARES_ORCHESTRATION=legacy is deprecated; running the authenticated LangGraph workflow."
+            )
         self.selector = study_ranker.SELECTORS.get(self.finding_policy)
         if self.selector:
             self.selector[1]()
@@ -432,32 +437,19 @@ class ResearchEngine:
                 summary = summarize_evidence(comparison, findings, criticism)
                 return {"comparison": comparison, "summary": summary}
 
-            if self.orchestration == "langgraph":
-                from .workflow import run_evidence_workflow
-                result = run_evidence_workflow(
-                    gather_evidence, extract_passages, review_findings, adapt, external=external,
-                    owned=lambda: not no_longer_owned(), record=record_stage,
-                    screen=screen_claim if selected_claim is not None else None,
-                    ready=publish_evidence_ready, discover=investigate, synthesize=synthesize,
-                    evidence_only=evidence_only,
-                )
-                if result is None:
-                    return False
-                evidence = result["evidence"]
-                screening = result.get("screening")
-                investigation, synthesis = result["discovery"], result["synthesis"]
-            else:
-                gathered = gather_evidence()
-                evidence = assess_passages(gathered) if gathered is not None else None
-                if evidence is not None and external:
-                    evidence = adapt(evidence)
-                if evidence is None:
-                    return False
-                if not publish_evidence_ready(evidence):
-                    return False
-                screening = screen_claim(evidence) if selected_claim is not None else None
-                investigation = investigate(evidence)
-                synthesis = synthesize(evidence, investigation)
+            from .workflow import run_evidence_workflow
+            result = run_evidence_workflow(
+                gather_evidence, extract_passages, review_findings, adapt, external=external,
+                owned=lambda: not no_longer_owned(), record=record_stage,
+                screen=screen_claim if selected_claim is not None else None,
+                ready=publish_evidence_ready, discover=investigate, synthesize=synthesize,
+                evidence_only=evidence_only,
+            )
+            if result is None:
+                return False
+            evidence = result["evidence"]
+            screening = result.get("screening")
+            investigation, synthesis = result["discovery"], result["synthesis"]
             citations, retrieval, findings, criticism = evidence
             inference, proposals, rejected = (investigation[k] for k in ("inference", "proposals", "rejected"))
             comparison, summary = synthesis["comparison"], synthesis["summary"]
@@ -515,10 +507,9 @@ class ResearchEngine:
                     "finding_selection": self.finding_policy, "evidence_critic": self.critic_policy,
                     "parallel_work": parallel_work,
                 }
-                if self.orchestration == "langgraph":
-                    from .workflow import POLICY
-                    report["execution"]["orchestration_policy"] = POLICY
-                    report["execution"]["orchestration_stages"] = orchestration_stages
+                from .workflow import POLICY
+                report["execution"]["orchestration_policy"] = POLICY
+                report["execution"]["orchestration_stages"] = orchestration_stages
                 if space_ranking:
                     report["execution"]["finding_postprocessor"] = space_review.FINDING_POLICY
                 elif excluded_draft and compression_results.scope(run["question"]):

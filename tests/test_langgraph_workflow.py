@@ -93,3 +93,43 @@ def test_interrupted_discovery_cannot_emit_stale_events_or_publish(tmp_path, mon
     stages = {e["stage"] for e in c.get(f"{route}/{rid}/events").raise_for_status().json()}
     assert {"evidence_ready", "reasoner_started"} <= stages
     assert not stages & {"late_test_event", "workflow_investigate_hypotheses", "workflow_synthesize_report", "report"}
+
+
+@pytest.mark.parametrize("configured", [None, "legacy", "langgraph"])
+def test_all_configurations_use_one_authenticated_queue(tmp_path, monkeypatch, configured):
+    from ares import api as api_module
+    from test_research import KEYS
+
+    if configured is None:
+        monkeypatch.delenv("ARES_ORCHESTRATION", raising=False)
+    else:
+        monkeypatch.setenv("ARES_ORCHESTRATION", configured)
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
+    c = client(tmp_path, auto=False)
+    pid = project(c)
+    root = f"/projects/{pid}"
+    source(c, pid)
+    packet = {"question": "How does humidity affect coating stability?", "mode": "evidence_only"}
+    outside = {"Authorization": "Bearer " + KEYS["bob"]}
+    assert c.post(root + "/runs", headers={"Authorization": ""}, json=packet).status_code == 401
+    assert c.post(root + "/runs", headers=outside, json=packet).status_code == 404
+    assert c.post(root + "/runs", json={**packet, "question": ""}).status_code == 422
+
+    # A valid user outside the project must not trigger PDF parsing or agent work.
+    def unexpected_parser(*unused):
+        pytest.fail("An outsider's document reached the parser")
+
+    monkeypatch.setattr(api_module, "parse_pdf", unexpected_parser)
+    assert c.post(root + "/sources/pdf", params={"license_status": "fixture"}, content=b"%PDF-fixture",
+                  headers={**outside, "Content-Type": "application/pdf"}).status_code == 404
+    engine = c.app.state.engine
+    assert not engine.run_once()
+
+    run_id = c.post(root + "/runs", json=packet).raise_for_status().json()["id"]
+    prefix = f"{root}/runs/{run_id}"
+    assert c.get(prefix).raise_for_status().json()["status"] == "queued"
+    assert engine.run_once()
+    report = c.get(prefix + "/report").raise_for_status().json()
+    assert report["execution"]["orchestration_policy"] == POLICY
+    assert report["execution"]["orchestration_stages"] == [
+        "gather_evidence", "extract_findings", "critique_evidence", "synthesize_report"]
