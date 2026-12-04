@@ -226,3 +226,17 @@ test('shows preliminary evidence and resumes a long run from its last event', as
  expect(await screen.findByText('Final recorded report')).toBeTruthy();
  expect(fetcher.mock.calls.filter(([url])=>url.endsWith('/stream?after=10'))).toHaveLength(1);
 });
+
+test('login failure renders only one error inside the named login dialog',async()=>{
+ const user=userEvent.setup();
+ const fetcher=vi.spyOn(globalThis,'fetch').mockResolvedValue(
+  new Response(JSON.stringify({detail:'Valid bearer credentials required'}),{status:401}));
+ render(<App/>);
+ const login=screen.getByRole('dialog',{name:'Welcome to ARES.'});
+ await user.type(screen.getByLabelText('Access token'),'x'.repeat(32));
+ await user.click(screen.getByRole('button',{name:/Open workspace/}));
+ const message=await screen.findByRole('alert');
+ expect(message.textContent).toBe('Valid bearer credentials required');
+ expect(login.contains(message)).toBe(true);
+ expect(fetcher.mock.calls.map(([path])=>path)).toEqual(['/session']);
+});

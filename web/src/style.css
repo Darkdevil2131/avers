@@ -34,3 +34,8 @@
 .draft-source-passages{padding-left:20px}
 .draft-source-passages>li{margin-block:12px}
 .draft-evidence-digest code{overflow-wrap:anywhere}
+
+@media (max-width:760px){
+  .app-sidebar{grid-template-columns:auto minmax(0,1fr)}
+  .app-sidebar nav{flex-wrap:wrap;justify-content:flex-start;gap:4px 8px}
+}
