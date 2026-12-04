@@ -17,6 +17,7 @@ from defusedxml.common import DefusedXmlException
 ENDPOINT = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 NCBI_DEFAULT_COOLDOWN = 15
 BIOC_TIMEOUT = 20
+DOI_INDEX_TIMEOUT = 12
 
 
 class ProviderError(Exception):
@@ -302,6 +303,56 @@ class EuropePMC:
             if (isinstance(returned_doi, str) and study_identifier(returned_doi) == doi and isinstance(pmcid, str)
                     and re.fullmatch(r'PMC[0-9]{1,12}', pmcid)):
                 return pmcid
+
+    def resolve_pmcid_with_provenance(self, doi, *, stopped):
+        """Resolve one DOI with at most one alternative catalogue transport."""
+        primary = 'NCBI PMC ID Converter'
+        secondary = 'Europe PMC DOI index'
+        try:
+            pmcid = self.resolve_pmcid(doi)
+        except ProviderError as error:
+            doi = study_identifier(doi)
+            # Quoted query syntax is fixed. Unusual DOI suffixes stay on the
+            # official ID converter path; no query operators are interpolated.
+            if (stopped() or not re.fullmatch(r"10\.[0-9]{4,9}/[a-z0-9._;()/:-]+", doi)
+                    or len(doi) > 250 or not error.attempts
+                    or 'retry_after_seconds' in error.attempts[-1]
+                    or error.attempts[-1]['reason'] not in {'timeout', 'network_error', 'upstream_unavailable'}):
+                raise
+            try:
+                pmcid = self.europe_pmc_id(doi)
+            except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, ProviderError) as fallback:
+                attempts = error.attempts + [fulltext_failure(secondary, fallback)]
+                raise ProviderError('PMC identifier lookup unavailable', attempts=attempts) from fallback
+            attempts = error.attempts + [{'provider': secondary, 'reason': 'mapped' if pmcid else 'not_mapped'}]
+            return pmcid, {'provider': secondary, 'attempts': attempts}
+        return pmcid, {'provider': primary}
+
+    def europe_pmc_id(self, doi):
+        """Accept a unique, open-access PMCID from an exact DOI metadata query."""
+        params = urllib.parse.urlencode({'query': f'DOI:"{doi}"', 'format': 'json',
+                                         'pageSize': 3, 'resultType': 'lite'})
+        request = urllib.request.Request(ENDPOINT + '?' + params, headers={'User-Agent': 'ARES/0.5'})
+        self.pace_request('europe')
+        with self.opener.open(request, timeout=DOI_INDEX_TIMEOUT) as response:
+            raw = response.read(65_537)
+        if len(raw) > 65_536:
+            raise ValueError('Identifier response over budget')
+        result = json.loads(raw)
+        records = result['resultList']['result']
+        hits = result['hitCount']
+        if (type(hits) is not int or not isinstance(records, list) or hits != len(records)
+                or len(records) > 3 or any(not isinstance(record, dict) for record in records)):
+            raise ValueError('Incomplete or invalid DOI metadata response')
+        matches = []
+        for record in records:
+            returned_doi, pmcid = record.get('doi'), record.get('pmcid')
+            if (isinstance(returned_doi, str) and study_identifier(returned_doi) == doi
+                    and isinstance(pmcid, str) and re.fullmatch(r'PMC[0-9]{1,12}', pmcid)):
+                matches.append((pmcid, record.get('isOpenAccess') == 'Y'))
+        ids = {pmcid for pmcid, _ in matches}
+        if len(ids) == 1 and any(is_open for _, is_open in matches):
+            return next(iter(ids))
 
     def ncbi_titles(self, query, limit):
         records = self.ncbi_search(query, limit)

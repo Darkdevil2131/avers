@@ -223,13 +223,19 @@ class EvidenceCollector:
                       and study_identifier(record.get('study_id') or '') == doi), None)
         resolution = {'doi': doi, 'status': 'not_mapped', 'provider': 'literature catalogue'}
         resolver = getattr(self.provider, 'resolve_pmcid', None)
-        if pmcid is None and callable(resolver):
+        resolver_with_provenance = getattr(self.provider, 'resolve_pmcid_with_provenance', None)
+        if pmcid is None and (callable(resolver_with_provenance) or callable(resolver)):
             resolution['provider'] = 'NCBI PMC ID Converter'
             try:
-                pmcid = resolver(doi)
+                if callable(resolver_with_provenance):
+                    pmcid, provenance = resolver_with_provenance(doi, stopped=self.stopped)
+                    resolution.update(provenance)
+                else:
+                    pmcid = resolver(doi)
             except ProviderError as exc:
                 resolution['status'] = 'unavailable'
                 if exc.attempts:
+                    resolution['provider'] = exc.attempts[-1]['provider']
                     resolution['attempts'] = exc.attempts
         if pmcid:
             self.expected_dois[pmcid] = doi
