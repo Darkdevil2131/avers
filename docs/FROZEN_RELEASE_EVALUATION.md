@@ -17,6 +17,10 @@ Archive only source snapshots whose terms allow reuse; otherwise link to the
 original and record how reviewers verified it. Hash the exact UTF-8 bytes
 of each sorted, versioned manifest and preserve a read-only copy.
 
+Use the [private review and adjudication handoff](INDEPENDENT_REVIEW_HANDOFF.md)
+to distribute separate blind packets and export only explicitly adjudicated
+decisions. Do not commit packets, reviewer identities, or unreleased labels.
+
 ## Manifest and run records
 
 - **inputs.jsonl:** case ID, domain (`space`, `medicine`, `technology`), claim,

@@ -41,6 +41,13 @@ def response_schema(ids):
     return {**SCHEMA, 'properties': fields, 'required': list(fields)}
 
 
+def reasoner_threads(value):
+    """An operator can size local threads without increasing generation timeout."""
+    if value not in {"1", "2", "3", "4"}:
+        raise ValueError("ARES_REASONER_CPU_THREADS must be 1, 2, 3, or 4")
+    return int(value)
+
+
 def suggest(question,citations, *, retry_opposition=False, timeout_seconds=90):
     path=os.environ.get('ARES_REASONER_MODEL')
     if not path or not Path(path).is_file():return {'status':'unavailable','reason':'No local reasoning model configured','proposals':[]}
@@ -57,8 +64,10 @@ def suggest(question,citations, *, retry_opposition=False, timeout_seconds=90):
                     'grounding_policy': policy, 'proposals': []}
         payload.update(grounding_policy=policy, evidence=[{'id': key, 'text': span['text']} for key, span in spans.items()])
     environment={k:v for k,v in os.environ.items() if k in {'PATH','LD_LIBRARY_PATH','PYTHONPATH','SYSTEMROOT'}}
-    environment.update({'ORT_DISABLE_TELEMETRY':'1','HF_HUB_DISABLE_TELEMETRY':'1','DO_NOT_TRACK':'1'})
-    generation = {'grounding_policy': policy} if spans else {}
+    threads = reasoner_threads(os.environ.get("ARES_REASONER_CPU_THREADS", "2"))
+    environment.update({'ORT_DISABLE_TELEMETRY':'1','HF_HUB_DISABLE_TELEMETRY':'1','DO_NOT_TRACK':'1',
+                        'ARES_REASONER_CPU_THREADS':str(threads)})
+    generation = {'grounding_policy': policy, 'cpu_threads': threads} if spans else {'cpu_threads': threads}
     try:
         output=subprocess.run([sys.executable,'-m','ares.local_reasoner',str(Path(path).resolve())],
           input=json.dumps(payload),capture_output=True,text=True,timeout=min(90,max(1,timeout_seconds)),env=environment)
@@ -128,7 +137,7 @@ def completion_payload(result):
 def main():
     from llama_cpp import Llama
     path=Path(sys.argv[1]);payload=json.load(sys.stdin)
-    model=Llama(model_path=str(path),n_ctx=4096,n_threads=2,n_batch=128,verbose=False,seed=42)
+    model=Llama(model_path=str(path),n_ctx=4096,n_threads=reasoner_threads(os.environ.get("ARES_REASONER_CPU_THREADS", "2")),n_batch=128,verbose=False,seed=42)
     review_instruction = (' The previous proposal was rejected because its direction appeared to oppose its cited observation. Review the supplied evidence carefully and propose a neutral replication question if uncertain.' if payload.pop('retry_opposition', False) else '')
     schema = SCHEMA
     grounding_instruction = 'Return one testable candidate anchored to an EXACT verbatim quote and its citation label from the evidence.'
