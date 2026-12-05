@@ -5,6 +5,7 @@ on:
     paths:
       - 'ares/claim_review.py'
       - 'ares/source_trace.py'
+      - 'ares/pdf_documents.py'
       - 'scripts/local_screening_development_case.py'
       - 'ares/research.py'
       - 'ares/rationale_ranker.py'
@@ -30,6 +31,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.lock
+      - name: Install system tools for the authenticated PDF probe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils util-linux
+          command -v pdfinfo pdftotext prlimit
       - name: Prepare verified CPU model
         id: model
         run: python scripts/prepare_claim_review.py
