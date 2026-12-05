@@ -35,3 +35,24 @@ def test_refuses_ambiguous_sample_wrong_unit_and_unlabeled_average():
     native = tables()
     native[0]["rows"][3][0]["text"] = "R6"
     assert average_cells(native, "r6") == []
+
+
+def test_comparison_needs_a_labeled_control_in_the_same_column_and_shared_method():
+    from ares.sample_table import comparison_cells, wants_control_comparison
+
+    label = "The traditional product (marked as WP) was the reference."
+    method = "Thermal conductivity for the traditional product and modified samples used a plate apparatus."
+    native = tables()
+    native[0]["rows"][3][0]["text"] = "WP"
+    verified = {"text": label + "\n" + method, "document": {"tables": native, "locations": [
+        {"kind": "p", "start": 0, "end": len(label)},
+        {"kind": "p", "start": len(label) + 1, "end": len(label) + 1 + len(method)},
+    ]}}
+    primary, = average_cells(native, "r6")
+    assert wants_control_comparison("", "R6 had higher average thermal conductivity than the control.")
+    pair = comparison_cells(verified, primary)
+    assert pair["control"]["value"] == "0.22" and pair["relation"] == "higher"
+    wrong_table = dict(primary, table_id="t2")
+    assert comparison_cells(verified, wrong_table) is None
+    verified["document"]["locations"].pop()
+    assert comparison_cells(verified, primary) is None

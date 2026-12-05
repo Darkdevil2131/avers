@@ -524,7 +524,10 @@ class ResearchEngine:
             inference, proposals, rejected = (investigation[k] for k in ("inference", "proposals", "rejected"))
             comparison, summary = synthesis["comparison"], synthesis["summary"]
             count = comparison["study_identifiers"]
-            sample_cell = sample_table.review_action(sample_request, citations, sample_table_documents)
+            sample_statement = draft["quote"] if draft else ""
+            sample_cell = sample_table.review_action(
+                sample_request, citations, sample_table_documents, statement=sample_statement,
+                compare_control=sample_table.wants_control_comparison(run["question"], sample_statement))
 
             with dbs.connect() as db:
                 db.execute("BEGIN IMMEDIATE")

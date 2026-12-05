@@ -28,3 +28,14 @@ Omitting the archive starts a fresh project and puts no paper ID or answer
 in each external query. The live report records an exact cell match or a
 miss separately. It still checks inconclusive assessment and unchanged
 draft bytes. A result from one published paper is not independent acceptance.
+
+When the draft asks for a control comparison, the worker additionally
+requires the paper's explicit designation of the control, a single
+paragraph describing the shared test method, and a second cell in the
+same original table and average column. The known case pairs row 10
+(1P30, 0.249) with row 2 (WP, 0.528). The saved pointers contain the
+exact offsets of the control designation and shared method in the
+normalized text of the checksum-verified original. The report gives
+the direction only for those specimens in that experiment, and can
+flag clearly reversed draft wording without assigning an automatic
+verdict. Add `--reversed-claim` to replay that control check.
