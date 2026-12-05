@@ -193,6 +193,16 @@ class EuropePMC:
                 self.cache.pop(next(iter(self.cache)))
             return (results, {'provider': 'Europe PMC', 'fallback_used': False}) if with_provenance else results
 
+    def table_archive(self, pmcid):
+        """Fetch one canonical XML original, never falling back to another text copy."""
+        if not isinstance(pmcid, str) or not re.fullmatch(r"PMC[0-9]{1,12}", pmcid):
+            raise ProviderError("Invalid PMC identifier")
+        try:
+            return self.pmc_record(pmcid)
+        except (OSError, http.client.HTTPException, ValueError, SyntaxError, DefusedXmlException, ProviderError) as error:
+            raise ProviderError("Structured article archive unavailable.",
+                                attempts=[fulltext_failure("NCBI PMC OAI", error)]) from error
+
     def fulltext_from_archive(self, pmcid):
         return self.fulltext(pmcid, archive_first=True)
 
