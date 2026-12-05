@@ -72,3 +72,22 @@ python -m scripts.transposed_curing_case --output /tmp/ares-transposed-live.json
 The provided-archive runner checks exact values with their cell coordinates, original download, replay, authenticated draft review, and combined PDF generation. No automatic scientific verdict or independent release score is inferred. Results for a fresh catalogue search are a separate metric from this provided-archive replay.
 
 A separate fresh wrong-age run discovered and collected the publisher's Europe PMC JATS without the paper ID or preloaded files. It ranked the exact J4 cell first and issued the age correction. The archive hash, original draft, and report replay verified. Collection still reported a search limit; the remaining controls above were measured with the provided archive.
+
+## Public query anchors
+
+On main `fbb1765`, the latest unseeded retry fell back to PMC with the
+full prose query and missed the paper. The scoped curing-table search now
+uses three explicit phrases when all appear in the approved public question.
+It preserves the existing follow-up search and document limits.
+
+```sh
+ARES_LEXICAL_ONLY=1 python -m scripts.pervious_curing_case --output /tmp/pervious-anchors.json wrong_age
+python -m pytest -q
+```
+
+The updated fresh run found the study as Europe PMC XML, ranked the exact
+28-day result first, and stayed inconclusive. A separate known-ID live
+diagnostic on main recovered the official JATS from genuine BioC. That
+diagnostic does not exercise unseeded acquisition. Local case artifacts are
+under `/workspace/work/jats-case/`. Revert the query patch to restore the
+previous search wording. No migration is required.

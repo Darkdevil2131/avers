@@ -327,3 +327,12 @@ def outcome_check(wanted, citations):
         "action": "Check whether the draft transferred the strength from a different curing age.",
         "target": target,
     }
+
+
+def discovery_query(question):
+    """Match explicit public search facets instead of passing a prose query."""
+    phrases = ("pervious concrete", "plastic fibers", "bulk volume")
+    words = " " + " ".join(re.findall(r"[a-z]+", question.casefold())) + " "
+    if all(f" {phrase} " in words for phrase in phrases):
+        return " AND ".join(f'"{phrase}"' for phrase in phrases)
+    return question

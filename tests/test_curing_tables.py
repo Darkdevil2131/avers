@@ -71,3 +71,10 @@ def test_abstains_without_matching_archive_conditions_or_prose():
         ti, rr, cc = position
         changed["source"][1]["tables"][ti]["rows"][rr][cc].update(new)
         assert tables.annotate(citations, wanted("81.0"), changed) == citations
+
+
+def test_discovery_query_uses_only_explicit_public_facets():
+    question = "Pervious concrete with plastic fibers by bulk volume, compressive strength"
+    assert tables.discovery_query(question) == '"pervious concrete" AND "plastic fibers" AND "bulk volume"'
+    for shorter in ("pervious concrete with plastic fibers", "concrete with plastic fibers by bulk volume"):
+        assert tables.discovery_query(shorter) == shorter
