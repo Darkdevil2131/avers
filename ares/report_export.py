@@ -1,6 +1,20 @@
 """Read-time disclosures without changing the immutable saved report."""
 
 
+def curing_table_lines(table):
+    heading = f'{table["label"]} ({table["id"]}): {table["specimen"].upper()}'
+    if table.get("row"):
+        heading += f', logical row {table["row"]}'
+    lines = [heading + "."]
+    if table.get("bulk_dose"):
+        lines.append(f'Fiber dose: {table["bulk_dose"]} by bulk volume.')
+    for age, cell in sorted(table["values"].items(), key=lambda pair: int(pair[0])):
+        location = f'row {cell["row"]}, ' if cell.get("row") else ""
+        lines.append(f'  {age} days: {cell["value"]} MPa, {location}column {cell["column"]}.')
+    lines.append(f'Archived article XML SHA-256: {table["archive_sha256"]}.')
+    return lines
+
+
 def export_markdown(saved, payload, changed, review_links_changed=False, *, reclassified=()):
     lines=[]
     if changed:
@@ -23,6 +37,11 @@ def export_markdown(saved, payload, changed, review_links_changed=False, *, recl
                          + (" Discovery context only until the original is verified."
                             if kind in {'abstract_only', 'catalogue_record', 'original_unverified'} else ""))
         lines += ['']
+    tables = [citation for citation in payload.get('citations', []) if citation.get('curing_table')]
+    if tables:
+        lines += ['## Archived table evidence', '']
+        for citation in tables:
+            lines += [f"[{citation['label']}] {citation['url']}", *curing_table_lines(citation['curing_table']), '']
     steps = payload.get('evidence_next_steps', [])
     if steps:
         lines += ['## Evidence gaps and next actions', '']

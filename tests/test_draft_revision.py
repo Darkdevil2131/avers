@@ -1,4 +1,6 @@
+from base64 import b64encode
 from copy import deepcopy
+from hashlib import sha256
 from io import BytesIO
 from subprocess import check_output
 
@@ -114,6 +116,74 @@ def test_authorized_revision_reflows_draft_and_preserves_the_original(tmp_path, 
     assert api.get(source+'/original.pdf').raise_for_status().content == raw
     api.post(root+'/sources/'+saved['id']+'/review', json={'status':'retracted','reason':'Software test withdrawal.'}).raise_for_status()
     assert api.post(path, json=body).status_code == 409
+
+
+def test_curing_table_locator_survives_review_and_approved_export(tmp_path, monkeypatch):
+    from ares.replay import replay_markdown, verify_findings
+    from test_curing_tables import fixture, wanted
+
+    monkeypatch.setenv('ARES_LEXICAL_ONLY', '1')
+    monkeypatch.setenv('ARES_ORCHESTRATION', 'langgraph')
+    api = client(tmp_path, auto=False)
+    pid = project(api)
+    root = '/projects/' + pid
+    claim = wanted('81.0')
+    draft = BytesIO()
+    pdf = canvas.Canvas(draft)
+    pdf.setFont('Helvetica', 8)
+    pdf.drawString(20, 740, claim.string)
+    pdf.save()
+    uploaded = draft.getvalue()
+    source = api.post(root+'/sources/pdf', content=uploaded, headers={'Content-Type':'application/pdf'},
+                      params={'license_status':'Software test fixture'}).raise_for_status().json()
+    path = root + '/sources/' + source['id']
+    snapshot = api.get(path+'/draft-excerpts').raise_for_status().json()
+    [span] = snapshot['candidates']
+    assert span['quote'] == claim.string
+    selection = {key: span[key] for key in ('page','start_offset','end_offset')}
+    selection.update(source_digest=snapshot['source_digest'], fingerprint={
+        'units':'MPa', 'outcome':'compressive strength', 'timeframe':'28 days', 'conditions':claim['material'],
+    })
+    [run] = api.post(path+'/draft-batch', json={'excerpts':[selection]}).raise_for_status().json()['runs']
+    _, sources = fixture()
+    source_text, document = sources['source']
+    # Model an already parsed provider cache entry using harmless software-fixture bytes.
+    xml = b'<article>Archived table software fixture</article>'
+    document.update(license=LICENSE, original_format='oai_pmh_jats', envelope_identity='matched',
+                    original_sha256=sha256(xml).hexdigest(), original_xml_base64=b64encode(xml).decode())
+    with api.app.state.storage.connect() as db:
+        saved = api.app.state.storage.add_source(db, pid, {
+            'title':'Pervious concrete compressive strength software fixture',
+            'url':'https://pmc.ncbi.nlm.nih.gov/articles/PMC1/', 'text':source_text,
+            'license_status':LICENSE, 'origin':'ncbi_oai_fulltext', 'document':document,
+        }, 'alice')
+    assert api.app.state.engine.run_once()
+    [item] = api.get(path+'/draft-packet').raise_for_status().json()['items']
+    [citation] = item['report']['citations']
+    run_path = root+f'/runs/{run["run_id"]}'
+    replay = api.get(run_path+'/replay.json').raise_for_status().json()
+    assert verify_findings(replay)['match']
+    assert citation['curing_table'] == replay['report']['citations'][0]['curing_table']
+    assert citation['curing_table']['archive_sha256'] == document['original_sha256']
+    archive_path = run_path+f'/sources/{saved["id"]}/original'
+    assert api.get(archive_path).raise_for_status().content == xml
+
+    def extracted(response):
+        return ' '.join(check_output(['pdftotext','-','-'], input=response.raise_for_status().content).decode().split())
+
+    combined = extracted(api.get(path+'/draft-packet.pdf'))
+    [candidate] = item['revision_candidates']
+    revision = extracted(api.post(path+'/draft-revision.pdf', json={
+        'source_digest':snapshot['source_digest'],
+        'changes':[{'claim_id':item['claim_id'], 'candidate_id':candidate['id']}],
+    }))
+    markdown = api.get(run_path+'/report.md').raise_for_status().text
+    for exported in (combined, revision, markdown, replay_markdown(replay)):
+        assert 'Table 3 (results): PC_FPP_0.5%, logical row 4.' in exported
+        assert '28 days: 80.0 MPa, column 2.' in exported and '90 days: 81.0 MPa, column 3.' in exported
+        assert document['original_sha256'] in exported
+    assert 'Wording approval does not change the saved evidence assessment.' in revision
+    assert api.get(path+'/original.pdf').raise_for_status().content == uploaded
 
 
 def test_draft_context_cannot_turn_another_copy_of_the_same_study_into_support(tmp_path, monkeypatch):

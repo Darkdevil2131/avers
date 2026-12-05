@@ -59,7 +59,8 @@ it('updates queued drafts automatically and shows cited evidence and next steps'
       citations:[
         {label:'S1',title:'Source record',url:'https://example.org/paper',start_offset:12,end_offset:48,
          quote:'The recorded source passage.',license_status:'https://creativecommons.org/licenses/by/4.0/',
-         curing_table:{label:'Table 3',specimen:'fixture',row:4,values:{28:{value:'80.0',column:2},90:{value:'81.0',column:3}}}},
+         curing_table:{label:'Table 3',id:'results',specimen:'fixture',row:4,archive_sha256:'a'.repeat(64),
+           values:{28:{value:'80.0',column:2},90:{value:'81.0',column:3}}}},
         {label:'S2',title:'Unlinked record',url:'file:///example',start_offset:50,end_offset:72},
       ],
       shared_observation_pointers:[{programme:'1366',observation:'4',citations:['S1','S2'],
@@ -81,6 +82,8 @@ it('updates queued drafts automatically and shows cited evidence and next steps'
     expect(screen.queryByRole('link',{name:'Unlinked record'})).toBeNull();
     expect(screen.getByText('The recorded source passage.')).toBeTruthy();
     expect(screen.getByRole('table',{name:'Measured compressive strength by curing age'}).textContent).toContain('90 days81.0 MPa3');
+    expect(screen.getByText('Table 3 (results) · FIXTURE · logical row 4')).toBeTruthy();
+    expect(screen.getByText('a'.repeat(64))).toBeTruthy();
     expect(screen.getByText('Next: Check the target population.')).toBeTruthy();
     expect(screen.getByText(/Rerun this claim/)).toBeTruthy();
     await act(async()=>vi.advanceTimersByTimeAsync(15000));

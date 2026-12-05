@@ -4,6 +4,7 @@ import json
 import re
 from urllib.parse import urlsplit
 
+from .report_export import curing_table_lines
 from .study_identifiers import evidence_identity, study_identifier
 
 _REUSABLE = re.compile(r'https://creativecommons.org/(?:licenses/by/[134]\.0|publicdomain/zero/1\.0)/?', re.I)
@@ -62,6 +63,10 @@ def _saved_review_notes(report):
         lines.append('Evidence note: ' + step['observed'] + (f' {refs}' if refs else ''))
         lines.append('Next: ' + step['action'])
     citations = {entry['label']: entry for entry in report.get('citations', [])}
+    for label, source in citations.items():
+        if table := source.get('curing_table'):
+            lines.append(f'Table evidence [{label}]: {source["title"]} · {source["url"]}')
+            lines.extend(curing_table_lines(table))
     for shared in report.get('shared_observation_pointers', []):
         labels = shared['citations']
         refs = ' '.join(f'[{label}]' for label in labels)
