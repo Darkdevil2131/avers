@@ -54,8 +54,9 @@ def authored_note(statement):
     return stream.getvalue()
 
 
-def run_case(case, archive):
-    material, age, value = CLAIMS[case]
+def run_case(case, archive, *, claims=CLAIMS, question=QUESTION, doi=DOI, pmc=PMC,
+             gold_numbers=("28.8", "30.0", "31.9"), matches=None):
+    material, age, value = claims[case]
     original = authored_note(f"{material} had a compressive strength of {value} MPa at {age} days.")
     key, second_key = "a" * 40, "b" * 40
     with TemporaryDirectory() as directory:
@@ -89,7 +90,7 @@ def run_case(case, archive):
                                 "conditions": material, "units": "MPa", "timeframe": f"{age} days"},
             })
             job = post(project + "/runs", json={"claim_id": claim["id"], "mode": "evidence_only",
-                                               "question": QUESTION, "external": archive is None,
+                                               "question": question, "external": archive is None,
                                                "crossref": archive is None})
             assert job["status"] == "queued" and app.state.engine.run_once()
             run = project + "/runs/" + job["id"]
@@ -101,8 +102,8 @@ def run_case(case, archive):
             packet = api.get(draft + "/draft-packet.pdf").raise_for_status()
             assert packet.content.startswith(b"%PDF-")
             for query in report["collection"]["queries"]:
-                assert not any(v in query["query"].lower() for v in (DOI, PMC.lower(), "28.8", "30.0", "31.9"))
-            target_ids = {c["source_id"] for c in report["citations"] if c["study_id"] == DOI}
+                assert not any(v in query["query"].lower() for v in (doi, pmc.lower(), *gold_numbers))
+            target_ids = {c["source_id"] for c in report["citations"] if c["study_id"] == doi}
             target = [s for s in report["source_manifest"] if s["source_id"] in target_ids]
             for source in target:
                 if source.get("original"):
@@ -110,13 +111,14 @@ def run_case(case, archive):
                     assert sha256(api.get(path).raise_for_status().content).hexdigest() == source["original"]["sha256"]
             citations = {c["label"]: c for c in report["citations"]}
             findings = report["findings"]
-            hits = [citations[f["citation"]]["study_id"] == DOI and expected_span(f["statement"], case)
-                    for f in findings]
+            hits = [citations[f["citation"]]["study_id"] == doi and (
+                matches(f, citations[f["citation"]], case) if matches else expected_span(f["statement"], case))
+                for f in findings]
             return {"case": case, "mode": "provided_archive" if archive else "discovery",
                     "target_in_report_manifest": bool(target),
                     "target_archive_in_report_manifest": any(s.get("original") for s in target),
                     "target_origins_in_project": [s["origin"] for s in get(project + "/sources")
-                                                  if DOI in s["url"] or PMC in s["url"]],
+                                                  if doi in s["url"] or pmc in s["url"]],
                     "assessment": report["assessment"], "exact_28_day_first": bool(hits and hits[0]),
                     "exact_28_day_any": any(hits), "observations": findings, "citations": list(citations.values()),
                     "reviewer_actions": report["evidence_next_steps"], "collection": report["collection"],

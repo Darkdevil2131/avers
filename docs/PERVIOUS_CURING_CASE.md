@@ -54,3 +54,21 @@ In an authenticated transport replay using the actual published BioC and OAI fil
 A separate provided-archive comparison against [PMC10419802](https://doi.org/10.3390/ma16155222), Table 6, checked specimen J4 (21.1 MPa at 28 days; 23.2 MPa at 56 days). ARES cited the correct article, but did not surface the exact table-backed result for this different layout. The current matcher is narrow; this result does not establish transfer across table layouts or scientific acceptance.
 
 Fresh unseeded wrong-age probe on this implementation: public search found the study, the collected BioC representation triggered one NCBI OAI request, and the verified XML was retained. The exact 28-day evidence ranked first and the report noted that 31.9 MPa belongs to 90 days. Original-source download and report replay passed. Collection was still partial: an auxiliary paper failed with an upstream timeout and rate limit. This is a development regression, not a release score.
+
+## Transposed table: ages in rows and mixes in columns
+
+[PMC10419802](https://doi.org/10.3390/ma16155222) uses another layout: Table 4 identifies the formulation and Table 6 keeps specimen J4 in column 6 while changing the curing age by row. ARES now cross-checks the mix ID, recycled-aggregate and polymer-fiber composition, and the absolute MPa header before binding these cells. Its exact prose quotation points at the table; the numeric evidence is the separately labeled original table cell, not a reconstructed quote. On the provided archive, exact cells ranked first for both the correct and wrong-age probes. The 28-day value is 21.1 MPa (row 4), while 23.2 MPa is the 56-day value (row 5). The missing 90-day condition and wrong-mix control did not inherit either result. The two original archives remain separate studies.
+
+Reproduce in a checkout with the locked dependencies:
+
+```sh
+curl --fail --location --max-time 60 \
+  'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A10419802' \
+  -o /tmp/ares-transposed.xml
+python -m scripts.transposed_curing_case --archive /tmp/ares-transposed.xml --output /tmp/ares-transposed.json
+python -m scripts.transposed_curing_case --output /tmp/ares-transposed-live.json wrong_age
+```
+
+The provided-archive runner checks exact values with their cell coordinates, original download, replay, authenticated draft review, and combined PDF generation. No automatic scientific verdict or independent release score is inferred. Results for a fresh catalogue search are a separate metric from this provided-archive replay.
+
+A separate fresh wrong-age run discovered and collected the publisher's Europe PMC JATS without the paper ID or preloaded files. It ranked the exact J4 cell first and issued the age correction. The archive hash, original draft, and report replay verified. Collection still reported a search limit; the remaining controls above were measured with the provided archive.

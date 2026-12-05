@@ -10,6 +10,13 @@ _NUM = r"[0-9]{1,5}(?:\.[0-9]{1,5})?"
 _CLAIM = re.compile(
     rf"(?P<material>Pervious concrete with (?P<dose>{_NUM})% plastic fibers and no silica fume or fly ash)"
     rf" had a compressive strength of (?P<value>{_NUM}) MPa at (?P<age>[0-9]{{1,3}}) days\.", re.I)
+_MIX_CLAIM = re.compile(
+    rf"(?P<material>Pervious concrete mix (?P<mix>J[1-9][0-9]?) with recycled coarse aggregate and polymer fibers)"
+    rf" had a compressive strength of (?P<value>{_NUM}) MPa at (?P<age>[0-9]{{1,3}}) days\.", re.I)
+_AGE = re.compile(r"([1-9][0-9]{0,2}) days", re.I)
+_TABLE_POINTER = re.compile(
+    r"The results of the (?P<ages>[0-9, and]{3,45}) days compressive strength tests, summarized in "
+    r"(?P<label>Table [1-9][0-9]{0,2})", re.I)
 _SAMPLE = re.compile(r"pc_fpp_([0-9]{1,5}(?:\.[0-9]{1,5})?)%", re.I)
 _QUOTE = re.compile(
     rf"at (?P<age>[0-9]{{1,3}}) days, where the compressive strength values closely aligned \("
@@ -23,7 +30,7 @@ def _normal(value):
 
 
 def request(statement, fingerprint):
-    match = _CLAIM.fullmatch(statement.strip())
+    match = _CLAIM.fullmatch(statement.strip()) or _MIX_CLAIM.fullmatch(statement.strip())
     if not match or fingerprint.get("units") != "MPa":
         return None
     if (_normal(fingerprint.get("outcome", "")) != "compressive strength"
@@ -116,8 +123,71 @@ def _tables(tables, wanted):
     return matches[0] if len(matches) == 1 else None
 
 
+def _mix_columns(tables, wanted):
+    """Bind explicit sample ID to composition, then absolute MPa cells."""
+    sample = _normal(wanted["mix"])
+    formulations, results = [], []
+    for table in tables:
+        if not table.get("id") or not table.get("label"):
+            continue
+        matrix = _grid(table)
+        if not matrix:
+            continue
+        heading, mix_ids = ([c[0] for c in row] for row in matrix[:2])
+        if mix_ids[0] != "mix id" or mix_ids.count(sample) != 1:
+            continue
+        c = mix_ids.index(sample)
+        if c < 1 or heading[c] != "recycled aggregate" or matrix[1][c][1:] != (1, c):
+            continue
+        rows = matrix[2:]
+        if mix_ids[1] != "mix id":
+            material = {}
+            for r, row in enumerate(rows, 2):
+                tag = row[0][0]
+                if tag not in {"rca (8/31.5 mm)", "pf (54 mm)", "rwa (2/5 mm)"}:
+                    continue
+                if tag in material or row[0][1:] != (r, 0) or row[c][1:] != (r, c):
+                    break
+                material[tag] = row[c][0]
+            else:
+                if (set(material) == {"rca (8/31.5 mm)", "pf (54 mm)", "rwa (2/5 mm)"}
+                        and all(re.fullmatch(_NUM, material[tag]) and Decimal(material[tag]) > 0
+                                for tag in ("rca (8/31.5 mm)", "pf (54 mm)"))
+                        and material["rwa (2/5 mm)"] in {"-", "0"}):
+                    formulations.append({"id": table["id"], "label": table["label"], "column": c + 1})
+            continue
+        if c < 2:
+            continue
+        ages = set()
+        values = {}
+        for r, row in enumerate(rows, 2):
+            if not re.fullmatch(r"compressive strength(?: fcm)? \[mpa\]", row[0][0]):
+                continue
+            age = _AGE.fullmatch(row[1][0])
+            if not age or age[1] in ages or row[1][1:] != (r, 1):
+                break
+            ages.add(age[1])
+            value = row[c][0]
+            if row[c][1:] == (r, c) and re.fullmatch(_NUM, value):
+                values[age[1]] = {"value": value, "row": r + 1, "column": c + 1}
+        else:
+            if wanted["age"] in values and len(values) >= 2:
+                results.append((table, values, ages))
+    if len(formulations) != 1 or len(results) != 1:
+        return None
+    table, values, ages = results[0]
+    return {"id": table["id"], "label": table["label"], "specimen": wanted["mix"].upper(),
+            "values": values, "requested_age": wanted["age"], "layout": "specimen_columns",
+            "formulation_table": formulations[0]}, ages
+
+
 def matching_prose(statement, wanted):
     """A collected copy must mention the requested mix and age, not the draft value."""
+    if wanted.groupdict().get("mix"):
+        normal = _normal(statement)
+        if not all(part in normal for part in ("pervious concrete", "recycled coarse aggregate", "polymer fibers")):
+            return []
+        return [m for m in _TABLE_POINTER.finditer(statement) if wanted["age"] in re.findall(r"\d+", m["ages"])]
     return [match for match in _QUOTE.finditer(statement)
             if match["age"] == wanted["age"]
             and Decimal(_SAMPLE.fullmatch(match["sample"])[1]) == Decimal(wanted["dose"])]
@@ -128,6 +198,21 @@ def binding(text, document, wanted):
     if (document.get("tables_bounded") or len(text) > 250_000
             or not re.fullmatch(r"[a-f0-9]{64}", digest)):
         return None
+    if wanted.groupdict().get("mix"):
+        matched = _mix_columns(document.get("tables", []), wanted)
+        if not matched:
+            return None
+        bound, ages = matched
+        anchors = [m for m in matching_prose(text, wanted)
+                   if _normal(m["label"]) == _normal(bound["label"])
+                   and set(re.findall(r"\d+", m["ages"])) == ages]
+        if len(anchors) != 1:
+            return None
+        anchor, = anchors
+        end = text.find(".", anchor.end(), min(len(text), anchor.end() + 220))
+        if end < 0:
+            return None
+        return anchor.start(), end + 1, {**bound, "policy": POLICY, "archive_sha256": digest}
     bound = _tables(document.get("tables", []), wanted)
     if not bound:
         return None
@@ -201,14 +286,19 @@ def rank_findings(citations, ranked):
     row = citation["curing_table"]
     age = row["requested_age"]
     value = row["values"][age]
+    if row.get("layout") == "specimen_columns":
+        locator = (f'{row["label"]}, {row["id"]}, row {value["row"]}, column {value["column"]}: '
+                   f'{row["specimen"]}, {age} days. The quotation points to the table; the value is in the source cell.')
+    else:
+        locator = (f'{row["label"]}, {row["id"]}, logical row {row["row"]}, '
+                   f'column {value["column"]}: {row["specimen"]}, {age} days. '
+                   f'Fiber dose is {row["bulk_dose"]} by bulk volume.')
     entry = {
         **{k: citation[k] for k in ("source_id", "start_offset", "end_offset")},
         "citation": citation["label"], "statement": citation["quote"], "method": POLICY,
         "measurements": [f'{value["value"]} MPa'], "study_design": None,
         "context_verified": False, "status": "candidate",
-        "limitations": [f'{row["label"]}, {row["id"]}, logical row {row["row"]}, '
-                        f'column {value["column"]}: {row["specimen"]}, {age} days. '
-                        f'Fiber dose is {row["bulk_dose"]} by bulk volume.'],
+        "limitations": [locator],
     }
     return select_findings([entry, *(f for f in ranked if f["citation"] != citation["label"])],
                            citations, diversify=False)
@@ -226,10 +316,14 @@ def outcome_check(wanted, citations):
     if Decimal(selected["value"]) == claimed or len(alternatives) != 1:
         return None
     other_age, other = alternatives[0]
+    if row.get("layout") == "specimen_columns":
+        target = f'{row["id"]}, rows {selected["row"]} and {other["row"]}, column {selected["column"]}'
+    else:
+        target = f'{row["id"]}, logical row {row["row"]}, columns {selected["column"]} and {other["column"]}'
     return {
         "code": "verify_curing_age", "citations": [citation["label"]],
         "observed": f'{row["label"]} reports {selected["value"]} MPa at {wanted["age"]} days '
                     f'and {other["value"]} MPa at {other_age} days for {row["specimen"]}.',
         "action": "Check whether the draft transferred the strength from a different curing age.",
-        "target": f'{row["id"]}, logical row {row["row"]}, columns {selected["column"]} and {other["column"]}',
+        "target": target,
     }

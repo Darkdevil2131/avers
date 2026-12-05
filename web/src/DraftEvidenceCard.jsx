@@ -68,11 +68,11 @@ export default function DraftEvidenceCard({item, ordinal}) {
             {c.quote ? <blockquote>{c.quote}</blockquote> :
               <p>Passage not available in this view. {url ? 'Open the linked source to inspect it.' : 'No source link is available to open.'}</p>}
             {c.curing_table?.values && <table aria-label="Measured compressive strength by curing age">
-              <caption>{c.curing_table.label} · {c.curing_table.specimen.toUpperCase()} · row {c.curing_table.row}
+              <caption>{c.curing_table.label} · {c.curing_table.specimen.toUpperCase()}{c.curing_table.row && ' · row ' + c.curing_table.row}
                 {c.curing_table.bulk_dose && ' · ' + c.curing_table.bulk_dose + ' fibers by bulk volume'}</caption>
-              <thead><tr><th scope="col">Curing age</th><th scope="col">Strength</th><th scope="col">Column</th></tr></thead>
+              <thead><tr><th scope="col">Curing age</th><th scope="col">Strength</th>{c.curing_table.layout === 'specimen_columns' && <th scope="col">Row</th>}<th scope="col">Column</th></tr></thead>
               <tbody>{Object.entries(c.curing_table.values).map(([age, cell]) =>
-                <tr key={age}><th scope="row">{age} days</th><td>{cell.value} MPa</td><td>{cell.column}</td></tr>)}</tbody>
+                <tr key={age}><th scope="row">{age} days</th><td>{cell.value} MPa</td>{cell.row && <td>{cell.row}</td>}<td>{cell.column}</td></tr>)}</tbody>
             </table>}
             <DataLocations locations={c.data_locations}/>
             {c.space_observation && <p>Observation context · {Object.entries(c.space_observation)
