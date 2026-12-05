@@ -71,3 +71,61 @@ Keep provider IDs, credentials, database URLs, private material, and raw
 tenant logs out of public artifacts. Record failed and skipped checks
 separately. An architecture check, green GitHub tests, or a provider plan
 page cannot substitute for this host evidence.
+
+## Check a sanitized measurement packet offline
+
+`scripts/check_intended_host.py` is a read-only consistency check. It
+does not contact the provider or the app, change anything, authenticate
+evidence, or certify production. It rejects incomplete records rather
+than promoting a development/CI run. Prepare the packet only after the
+authorized intended host actually runs, and have a custodian compare
+receipts against the account, deployment, worker logs, and recovery
+evidence. No host has passed this checklist at this writing.
+
+1. Freeze a plan **before** measurement and record its SHA-256 separately.
+   It contains `schema: "ares-intended-host-v1"`,
+   `target_kind: "intended_host"`, a sanitized `host_alias`,
+   `app_sha256`, `model_sha256`, ISO-offset `frozen_at`, and integer
+   `limits`: `max_queue_ms`, `max_inference_ms`, `max_restore_ms`,
+   `max_rollback_ms`, `max_data_loss_seconds`, and
+   `min_backup_retention_seconds`.
+2. The measured record repeats the schema, kind, alias, app/model hashes,
+   binds `plan_sha256`, and records ISO-offset `measured_from` and
+   `measured_to`. It has these measured sections:
+
+   | Section | Required fields |
+   | --- | --- |
+   | `cost` | `plan_eligible`, `paid_or_trial`, `budget_stop_verified`, `architecture_verified`, `charged_minor_units`, `currency` |
+   | `resources` | `memory_peak_bytes`, `memory_limit_bytes`, `disk_peak_bytes`, `disk_limit_bytes`, `peak_cpu_millicores`, `cpu_limit_millicores`, `worker_private`, `database_private`, `db_backend` |
+   | `workload` | `verified_real_public_sources`, `mode`, `jobs`; each of 30 different jobs has `job_alias`, `state`, `local_inference_status`, `fallback`, `source_citations_verified`, `queue_ms`, `generation_ms` |
+   | `isolation` | `distinct_test_tenants`, `authenticated_browser`, `outsider_denied_before_and_after_restore`, `artifact_downloads_checked` |
+   | `recovery` | `backup_sha256`, `separate_restore_target`, `backup_digest_verified`, `roles_and_artifacts_verified`, `backup_retention_seconds`, `restore_ms`, `data_loss_seconds` |
+   | `rollback` | `previous_app_sha256`, `isolated_restore_copy`, `schema_compatible`, `workload_and_isolation_rechecked`, `rollback_ms` |
+
+3. Each section supplies `receipt_sha256` of a separately kept sanitized
+   receipt file named `<sha256>.json`. A receipt contains `kind` set to
+   its section, the same `host_alias`, `app_sha256`, and `plan_sha256`,
+   an ISO-offset `observed_at` inside the recorded measurement window,
+   and the section's measured fields as a `measurement` object without
+   `receipt_sha256`. Save the record hash separately after measurement.
+
+```sh
+python -m scripts.check_intended_host \
+  --plan /private/plan.json --plan-sha256 "$RECORDED_PLAN_SHA256" \
+  --record /private/record.json --record-sha256 "$RECORDED_RECORD_SHA256" \
+  --receipts /private/receipts
+```
+
+A match proves only that the submitted record, receipts and precommitted
+limits agree structurally and that their bytes match the recorded hashes.
+It does not make a short cost observation a permanent price guarantee,
+prove that the signer ran the checks, or authenticate any cited source,
+archive, backup, model, image or provider. Keep all evidence private until
+sanitized and separately reviewed; do not switch on billing to run this check.
+
+For a normalized workload receipt, record `local_inference_status: "generated"`
+only when the actual worker report has `reasoner.status: "completed"` and
+its pinned-model attempt record verifies that a generation occurred with
+no fallback. A completed queue job, configured model path, or retained
+candidate count is not enough on its own. Preserve the private original
+workload export so the normalized receipt can be audited.

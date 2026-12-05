@@ -44,3 +44,15 @@ immutable evidence results and exposed the explicitly approved revision in the
 known-corpus workflow. Pending memory used existing staging without demonstrating
 a learning gain. The [PET case](PET_DRAFT_CASE.md) adds no validated Technology
 specialist, independent Critic evaluation, inference capacity or learning result.
+
+## Bounded domain and provenance stages
+
+For draft claims with an explicit recognized astronomy target, ordinary materials
+subject, or supported nonclinical observational-health outcome and study design,
+the graph now runs a candidate domain check after any follow-up retrieval. A
+separate provenance Critic then cross-checks exact cited offsets, verified open
+original bytes, same-study or identical-text reuse, and shared publisher observation
+pointers. Both outputs are available in report JSON and Markdown, and both stages
+are fenced against a cancelled or superseded worker attempt. Other scopes do not
+invoke these stages. Context flags are not scientific verdicts or expert validation.
+A source not sharing any known identifier still has unverified independence.

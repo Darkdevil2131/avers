@@ -1,4 +1,5 @@
 import DataLocations from './DataLocations';
+import DomainChecks from './DomainChecks';
 import Calculations from './Calculations';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReviewedClaim from './ReviewedClaim';
@@ -339,6 +340,7 @@ export function App() {
                     <p>{step.action}</p>{step.target && <p>Look for: {step.target}.</p>}
                   </li>)}</ol>
                 </section>}
+                <DomainChecks specialist={report.domain_specialist} critic={report.domain_provenance_critic}/>
                 {report.critique && <details><summary>Evidence critic decision</summary><p>{report.critique.reason}</p>{report.critique.missing_checks.map(x=><p key={x}>{x}</p>)}{report.critique.potential_disagreements.map((pair,i)=><DisagreementReview key={i} pair={pair}/>)}{report.critique.comparison_notes?.map((note,i)=><p key={'context'+i}>[{note.left}] / [{note.right}] · {note.reason.replaceAll('_',' ')}</p>)}{report.critique.rejected_proposals?.map((r,i)=><p key={'rejected'+i}>Rejected model proposal: {r.check.reasons.join('; ')}</p>)}</details>}
                 {report.hypotheses?.map((h,i)=><article className="citation" key={'h'+i}><h3>Follow-up proposal · requires review</h3><p>{h.statement}</p>{h.evidence_id && <small>Model-selected sentence {h.evidence_id} · characters {h.start_offset}–{h.end_offset}</small>}{!h.evidence_refs?.length && <blockquote>{h.basis_quote}</blockquote>}<p>{h.mechanism}</p><p>Falsification: {h.falsification}</p><ExperimentPlan plan={h.experiment_plan} evidence={h.evidence_refs}/><PriorArt screen={h.prior_art}/>{h.kind !== 'exposure_comparison_candidate' && <ProposalReview check={h.consistency_check}/>}<p>No experiment has been executed. Novelty has not been established.</p></article>)}
                 {report.source_manifest?.length > 0 && <section aria-label="Original evidence sources">

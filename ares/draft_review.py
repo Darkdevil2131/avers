@@ -168,12 +168,32 @@ def draft_review_coverage(text, metadata, items, packet_truncated):
             if not report["outdated_sources"] and not report["review_links_changed"]:
                 current.add(key)
     by_page = {location["page"]: location for location in metadata["locations"]}
-    pages = []
+    pages, suggestions = [], []
     for page in range(1, metadata["page_count"] + 1):
         loc = by_page.get(page)
         offered, capped = draft_excerpts(text, [loc]) if loc else ([], False)
         spans = {(page, row["start_offset"], row["end_offset"]) for row in offered}
         outside = {span for span in selected if span[0] == page} - spans
+        quantitative_offered, quantitative_capped = (
+            draft_excerpts(text, [loc], quantitative=True) if loc else ([], False))
+        suggestion_modes = {"page": page}
+        for mode, candidates, mode_cap in (
+            ("standard", offered, capped), ("quantitative", quantitative_offered, quantitative_capped),
+        ):
+            suggested = {
+                (page, row["start_offset"], row["end_offset"])
+                for row in suggest_claims(candidates, quantitative=mode == "quantitative")
+                if row["suggested_claim"]
+            }
+            suggestion_modes[mode] = {
+                "suggested": len(suggested),
+                "selected": len(suggested & selected),
+                "completed": len(suggested & complete),
+                "current": len(suggested & current),
+                "not_in_packet": len(suggested - selected),
+                "offer_capped": mode_cap,
+            }
+        suggestions.append(suggestion_modes)
         pages.append({
             "page": page,
             "extraction": loc["method"] if loc else None,
@@ -187,6 +207,12 @@ def draft_review_coverage(text, metadata, items, packet_truncated):
         })
     return {
         "pages": pages,
+        "suggestions": suggestions,
+        "suggestions_scope": (
+            "Counts exact extracted passages flagged by each suggestion mode. "
+            "Not in this packet does not mean never reviewed if the packet is truncated. "
+            "Suggestions are not a count of true claims or a measure of claim recall."
+        ),
         "packet_truncated": packet_truncated,
         "scope": (
             "Counts unique exact passages offered by the default text extraction rules and reports in this packet. "
