@@ -100,3 +100,52 @@ underlying extracted text. Numeric thresholds alone do not grant release
 acceptance. Publish expert sign-off and the separately specified uncertainty
 analysis only after actual independent evaluation; do not expose locked
 gold or use it to tune the system.
+
+## Check the cohort before giving inputs to the worker
+
+From a **private curator workspace** run the structural preflight before the
+worker sees the cohort. In addition to the scorer's files and fields, supply:
+
+- In `freeze.json`: SHA-256 values for `development.jsonl` as
+  `development_sha256` and `reviewers.json` as `reviewers_sha256`, and a
+  preregistered `minimum_cases_per_domain_and_stance`. The preflight checks
+  this minimum against connected evidence lineages in each domain/stance.
+  Shared identifiers, archive hashes, text hashes, or observation clusters
+  cannot inflate the count, even when repeated cases are renamed. The curator must
+  justify sample size separately.
+- `development.jsonl`: rows sorted by their unique `case_id`. Inventory
+  training, tuning, and development materials with `canonical_study_id`,
+  `observation_cluster_id`, `source_archive_sha256` and
+  `extracted_text_sha256`. Record known aliases and shared observations in
+  this registry: no program can validate a study or experimental cluster
+  never declared by the curator.
+- `reviewers.json`: a private dictionary keyed by reviewer ID with
+  `domains` and a nonempty `qualification` declaration. Each gold row
+  names two distinct `reviewer_ids`, an `independent_stances` dictionary
+  with their recorded decisions, a distinct `adjudicator_id`, unique
+  `adjudication_id`, and `observation_cluster_id`. Insufficient rows
+  need a nonempty `evidence_gap`.
+- Each span: exact `quote`, `observation_cluster_id`, `passage_locator`,
+  and `reuse_status: "open_reuse"`; save the authorized original bytes
+  under `<source_archive_sha256>.archive`. The preflight verifies the
+  original and extracted bytes and quote offsets independently. It does
+  not rerun the extractor. Link-only sources are not eligible for this
+  strict exact-span preflight until an authorized snapshot is available.
+- Each case: use a nonempty `claim`; discovery cases must not supply
+  target study IDs or corpus hashes, while a provided-corpus case must
+  supply a `corpus_sha256` from the adjacent corpus custody records.
+  Review the full discovery input manually for indirect answer leakage.
+
+```sh
+python -m scripts.check_release_freeze /path/to/private-freeze \
+  --snapshots /path/to/authorized-text-snapshots \
+  --archives /path/to/authorized-originals \
+  --freeze-sha256 "$CURATOR_RECORDED_FREEZE_SHA256"
+```
+
+A structural pass means the supplied records meet these machine-checkable
+prerequisites. It does not certify labels, independent participation,
+reviewer credentials, legal permissions, or scientific performance.
+Do not send the curator workspace or gold labels to the worker. This
+repository still has **no qualified frozen three-domain cohort** and no
+independent scientific release score.
