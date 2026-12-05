@@ -98,9 +98,12 @@ def run_case(case, archive):
             assert api.get(draft + "/original.pdf").raise_for_status().content == original
             outsider = api.get(draft + "/original.pdf", headers={"Authorization": "Bearer " + second_key})
             assert outsider.status_code == 404
+            packet = api.get(draft + "/draft-packet.pdf").raise_for_status()
+            assert packet.content.startswith(b"%PDF-")
             for query in report["collection"]["queries"]:
                 assert not any(v in query["query"].lower() for v in (DOI, PMC.lower(), "28.8", "30.0", "31.9"))
-            target = [s for s in report["source_manifest"] if s.get("study_id") == DOI]
+            target_ids = {c["source_id"] for c in report["citations"] if c["study_id"] == DOI}
+            target = [s for s in report["source_manifest"] if s["source_id"] in target_ids]
             for source in target:
                 if source.get("original"):
                     path = run + "/sources/" + source["source_id"] + "/original"
@@ -117,17 +120,22 @@ def run_case(case, archive):
                     "assessment": report["assessment"], "exact_28_day_first": bool(hits and hits[0]),
                     "exact_28_day_any": any(hits), "observations": findings, "citations": list(citations.values()),
                     "reviewer_actions": report["evidence_next_steps"], "collection": report["collection"],
-                    "original_preserved": True, "outsider_denied": True, "replay_match": True}
+                    "original_preserved": True, "outsider_denied": True, "replay_match": True,
+                    "packet_pdf_generated": True}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path)
+    parser.add_argument("--expect-table-fix", action="store_true",
+                        help="Verify the known three-case development behavior in provided-archive mode.")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("cases", nargs="*", metavar="CASE")
     args = parser.parse_args()
     if any(case not in CLAIMS for case in args.cases):
         parser.error("Choose from: " + ", ".join(CLAIMS))
+    if args.expect_table_fix and args.archive is None:
+        parser.error("--expect-table-fix requires a verified --archive")
     os.environ["ARES_LEXICAL_ONLY"] = "1"
     archive = parse_pmc_record(args.archive.read_bytes(), PMC) if args.archive else None
     if archive:
@@ -135,7 +143,21 @@ def main():
         assert archive["license_status"] == "https://creativecommons.org/licenses/by/4.0/"
     reports = []
     for case in args.cases or CLAIMS:
-        reports.append(run_case(case, archive))
+        result = run_case(case, archive)
+        reports.append(result)
+        if args.expect_table_fix:
+            table_rows = [c["curing_table"] for c in result["citations"] if c.get("curing_table")]
+            actions = [a for a in result["reviewer_actions"] if a["code"] == "verify_curing_age"]
+            assert result["assessment"] == "inconclusive", "No automatic scientific verdict expected"
+            if case == "unmeasured":
+                assert not table_rows and not actions
+            else:
+                assert result["exact_28_day_first"] and len(table_rows) == 1
+                assert result["target_archive_in_report_manifest"]
+                assert table_rows[0]["archive_sha256"] == archive["document"]["original_sha256"]
+                assert table_rows[0]["values"]["28"] == {"value": "30.0", "column": 3}
+                assert table_rows[0]["values"]["90"] == {"value": "31.9", "column": 4}
+                assert bool(actions) == (case == "wrong_age")
         args.output.write_text(json.dumps(reports, ensure_ascii=False, indent=2) + "\n")
         print({k: v for k, v in reports[-1].items()
                if k in ("case", "mode", "target_origins_in_project", "assessment",
