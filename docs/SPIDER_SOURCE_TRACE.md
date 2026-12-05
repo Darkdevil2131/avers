@@ -46,3 +46,14 @@ An unavailable, unlicensed or mismatched copy is not treated as verified.
   identifier were not inserted in either search question. Original download
   integrity and replay passed. This is a recorded-abstract transport check with
   a live original fetch, not an unseeded discovery or scientific acceptance result.
+
+## Scientific CI checks two separate paths
+
+Public SciFact benchmark abstracts remain useful for offline retrieval and
+model diagnostics, but are not grounds to bypass the production source rule.
+The CI job checks that authenticated abstract-only jobs remain inconclusive,
+then runs the pinned model offline on those retrieved benchmark spans and
+on known rationale spans. Its per-case artifact labels the offline screen
+separately from the actual product screen, and retains partial diagnostics
+if a case fails. A separate real licensed original exercises the product
+screen. Neither result is an independent release score.

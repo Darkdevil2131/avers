@@ -101,6 +101,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--require-screen", action="store_true", help="Require verified originals to reach actual model screening")
     parser.add_argument("--question", default=QUESTION, help="Run a clearly labeled development query variant")
     args = parser.parse_args()
     # The archive and model must already be present. No external key or inference API.
@@ -121,6 +122,10 @@ def main():
         stream.write("\n")
     for check in checks:
         print(json.dumps(check))
+    if args.require_screen:
+        assert all(row["screen_status"] == "completed" and row["pairs_attempted"] > 0
+                   and row["exported_stance"] == row["expected_development_stance"]
+                   for row in checks), "Pinned model did not produce the expected real-original development results"
 
 
 if __name__ == "__main__":
