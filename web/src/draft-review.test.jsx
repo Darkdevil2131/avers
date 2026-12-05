@@ -230,3 +230,14 @@ it('keeps unavailable passages, missing evidence and recorded contradiction dist
   expect(cards[2].textContent).toContain('Rerun this claim');
   expect(cards[2].textContent).not.toContain('supports this claim');
 });
+
+it('shows distinct source row coordinates for transposed strength values', async () => {
+  const {default: DraftEvidenceCard} = await import('./DraftEvidenceCard');
+  render(<DraftEvidenceCard ordinal={1} item={{status:'completed', location:{page:1}, statement:'Fixture claim.',
+    report:{assessment:'inconclusive', citations:[{label:'S1',title:'Fixture table source',
+      quote:'Reference to the table.', curing_table:{layout:'specimen_columns', label:'Table 2',
+        specimen:'J4', values:{28:{value:'75',row:3,column:4},56:{value:'80',row:4,column:4}}}}]}}}/>);
+  expect(screen.getByRole('table',{name:'Measured compressive strength by curing age'}).textContent).toContain('Table 2 · J4');
+  expect(screen.getByRole('row',{name:/28 days 75 MPa 3 4/})).toBeTruthy();
+  expect(screen.getByRole('row',{name:/56 days 80 MPa 4 4/})).toBeTruthy();
+});
