@@ -677,7 +677,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 entry["report"]["citations"] = [
                     {
                         **{key: c[key] for key in ("label", "title", "url", "digest", "start_offset", "end_offset",
-                                                  "license_status", "retrieved_at", "draft_context", "space_observation", "data_locations") if key in c},
+                                                  "license_status", "retrieved_at", "draft_context", "space_observation",
+                                                  "data_locations", "curing_table") if key in c},
                         **({"quote": c["quote"]} if reusable_quote(c) else {}),
                     }
                     for c in report["citations"]

@@ -75,6 +75,9 @@ export default function DraftEvidenceCard({item, ordinal}) {
               <tbody>{Object.entries(c.curing_table.values).map(([age, cell]) =>
                 <tr key={age}><th scope="row">{age} days</th><td>{cell.value} MPa</td>{cell.row && <td>{cell.row}</td>}<td>{cell.column}</td></tr>)}</tbody>
             </table>}
+            {c.curing_table?.archive_sha256 && <p className="draft-evidence-digest">
+              Archived article XML SHA-256: <code>{c.curing_table.archive_sha256}</code></p>}
+
             <SourceTrace trace={c.source_trace}/><DataLocations locations={c.data_locations}/>
             {c.space_observation && <p>Observation context · {Object.entries(c.space_observation)
               .map(([field,state])=>field+' '+state).join(' · ')}</p>}
