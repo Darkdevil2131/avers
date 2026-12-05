@@ -98,6 +98,8 @@ def summarize(cases):
         "false_contradictions": confusion["support"]["contradiction"] + confusion["insufficient"]["contradiction"],
         "abstentions": sum(confusion[label]["insufficient"] for label in STANCES),
         "failures": sum(confusion[label]["failed"] for label in STANCES),
+        "partial_collection": sum(row.get("collection_status") == "partial" for row in cases),
+        "unverified_finding_slots": sum(row.get("unverified_finding_slots", 0) for row in cases),
         "thresholds_met": bool(eligible and first["rate"] >= .85 and any_match["rate"] >= .90
                                and macro_f1 is not None and macro_f1 >= .85),
     }
@@ -142,15 +144,24 @@ def score(root, snapshots, expected_freeze):
                 if completed > cutoff:
                     status = "late"
                 else:
-                    prediction = output["stance"]
-                    if prediction not in STANCES:
-                        raise ValueError(f"Unknown output stance: {case_id}")
+                    stance_status = output.get("stance_status", "predicted")
+                    if stance_status == "failed" and output.get("stance") is None:
+                        prediction, status = "failed", "stance_failed"
+                    else:
+                        prediction = output["stance"]
+                        if stance_status != "predicted" or prediction not in STANCES:
+                            raise ValueError(f"Unknown output stance: {case_id}")
                     spans = output["findings"]
                     gap = output.get("evidence_gap")
                     explicit_abstention = prediction == "insufficient" and isinstance(gap, str) and gap.strip()
                     if not spans and not explicit_abstention:
                         status, prediction = "empty", "failed"
                     for span in spans[:k]:
+                        if span is None:
+                            if output.get("prediction_policy") != "unanimous-explicit-screen-v1":
+                                raise ValueError(f"Unverified slot without an export policy: {case_id}")
+                            matches.append(False)
+                            continue
                         sid, start, end = verify_span(span, snapshots, cache, quote_required=True)
                         matches.append(any(sid == tid and start <= left < right <= end
                                            for tid, left, right in targets))
@@ -158,6 +169,8 @@ def score(root, snapshots, expected_freeze):
                 raise ValueError(f"Unknown output status: {case_id}")
         cases.append({"case_id": case_id, "domain": domain, "mode": mode, "gold": label,
                       "status": status, "prediction": prediction, "evidence_eligible": bool(targets),
+                      "collection_status": (output or {}).get("collection_status"),
+                      "unverified_finding_slots": sum(span is None for span in (output or {}).get("findings", [])),
                       "first": bool(matches and matches[0]), "any": any(matches)})
     by_domain = {}
     for domain in DOMAINS:
