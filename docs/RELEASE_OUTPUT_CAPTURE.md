@@ -55,3 +55,46 @@ are never used as automated predictions. A valid passage can count
 toward evidence retrieval if the screen itself failed; that cannot count
 as a correct stance or correct abstention. These measurements are raw
 software outputs, not clinical or scientific recommendations.
+
+## Capture already-queued runs without manually copying reports
+
+On the computer that hosts the private ARES evaluation service, use the
+read-only helper below. It does not create jobs or read adjudications.
+Queue and finish the runs through the normal authenticated ARES API first.
+For each case, store its `case_id`, `project_id` and `run_id` in a sorted
+`assignments.jsonl`; include the frozen `corpus_sha256` for provided-corpus
+cases. The custodian records the assignment digest before capture. The
+manifest is a custody record, not an independent proof of corpus contents.
+
+Set `ARES_CAPTURE_BEARER` privately in the environment of the local process.
+Never put it in a manifest, command argument, report, or commit. The CLI
+only accepts an explicit loopback address and port, and does not follow
+redirects or use proxies. Use a new private output directory.
+
+```sh
+python -m scripts.capture_release_runs \
+  --api http://127.0.0.1:8000 \
+  --inputs /path/to/locked/inputs.jsonl --inputs-sha256 "$FROZEN_INPUTS_SHA256" \
+  --assignments /path/to/assignments.jsonl --assignments-sha256 "$ASSIGNMENTS_SHA256" \
+  --extractor-revision "$PINNED_EXTRACTOR_REVISION" \
+  --screen-model-sha256 "$PINNED_SCREEN_MODEL_SHA256" \
+  --output /path/to/new/private-capture
+```
+
+Only supply the model pin when the run configuration calls for a saved
+screening model; when no automated screen exists the exporter records a
+failed stance, not a correct abstention. The capture uses the backend's
+completed report event timestamp, so a late result cannot be made timely
+by recording an earlier capture time. A wrong case, nonterminal job,
+changed review context, mismatched model, or corrupt original aborts the
+capture before the output directory is published. Terminal failures are
+recorded without fabricated reports. It preserves the exact report and
+replay bytes, downloads only records designated as open originals by the
+API, and stores authorized source bytes and replay text under their
+checksums. Captures are private: even an open source can appear next to
+an unpublished draft, reviewer assessment, or private resource identifier.
+
+Use the printed digest as `RUN_CAPTURES_SHA256`. Pass the new directory
+as `--capture-dir`, its `archives/` as `--archives`, and its
+`captures.jsonl` as `--captures` to the exporter above. Keep it private.
+The command is a custody and provenance step, not a scientific score.
