@@ -146,7 +146,7 @@ def examine(root, snapshots, archives, expected_freeze):
                 study = study_key(span["canonical_study_id"])
                 if (study.startswith("10.") or study.startswith("pmc")) and any(
                     isinstance(case.get(key), str) and study in case[key].casefold()
-                    for key in ("claim", "allowed_context")):
+                    for key in ("claim", "question", "allowed_context")):
                     failures.append({"case_id": case_id, "reason": "discovery_contains_gold_identifier"})
             verify_archive(span, archives, checked_archives)
             url = urlsplit(span["source_url"])
