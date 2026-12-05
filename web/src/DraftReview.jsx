@@ -114,6 +114,15 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     finally{setBusy(false)}
   }
   const selectedExcerpt = c => selected.some(s=>spanKey(s)===spanKey(c));
+  const completePacket = draft && packet && !packet.truncated && packet.source_digest === draft.source_digest;
+  const savedSpans = new Set(completePacket ? packet.items.map(item => spanKey(item.location)) : []);
+  const stageable = completePacket ? (draft?.candidates || []).filter(c =>
+    c.suggested_claim && !savedSpans.has(spanKey(c)) && !editsFor(c).skipped && validClaim(c)) : [];
+  function stageSuggestions() {
+    setSelected(old => [...old, ...stageable
+      .filter(c => !old.some(prior => spanKey(prior) === spanKey(c)))
+      .slice(0, 8-old.length).map(c=>({...c,source_digest:draft.source_digest}))]);
+  }
   function toggle(c) {
     setSelected(old=>old.some(s=>spanKey(s)===spanKey(c))
       ? old.filter(s=>spanKey(s)!==spanKey(c))
@@ -167,6 +176,22 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
             </button>}
         </li>)}</ul>
       </details>}
+      {packet.coverage?.suggestions?.length > 0 && <details>
+        <summary>Suggested passages to review by page</summary>
+        <p>{packet.coverage.suggestions_scope}</p>
+        <p>Mode: {quantitative ? 'quantitative' : 'standard'}.</p>
+        <ul>{packet.coverage.suggestions.map(entry => {
+          const row = entry[quantitative ? 'quantitative' : 'standard'];
+          return <li key={entry.page}>
+            <strong>Page {entry.page}: </strong>
+            {row.suggested} flagged{row.offer_capped ? ' (passage limit reached)' : ''}; {row.selected} selected;
+            {' '}{row.completed} completed; {row.current} without known stale evidence; {row.not_in_packet} not in this packet.
+            {row.not_in_packet > 0 && <button type="button" onClick={()=>setPage(String(entry.page))} disabled={busy}>
+              Review suggestions on page {entry.page}
+            </button>}
+          </li>;
+        })}</ul>
+      </details>}
       {!packet.items.length&&<p>No claims have been saved yet.</p>}
       <ol className="draft-claim-cards">{packet.items.map((item, index)=><li key={item.claim_id}>
         <DraftEvidenceCard item={item} ordinal={index + 1}/>
@@ -214,6 +239,13 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     {!visibleCandidates.length&&<p>No selectable excerpts on this view.</p>}
     {project.role!=='viewer'&&<div>
       <p>{selected.length} of 8 excerpts selected for this batch.</p>
+      {completePacket && <>
+        <button type="button" className="secondary" onClick={stageSuggestions}
+          disabled={busy || selected.length >= 8 || !stageable.some(c=>!selectedExcerpt(c))}>
+          Stage visible unselected suggestions
+        </button>
+        <p>Staging only selects excerpts. Review them before queueing.</p>
+      </>}
       <label><input type="checkbox" checked={external} disabled={busy}
         onChange={e=>setExternal(e.target.checked)}/> Search public literature sources using the selected claim text</label>
       <button type="button" className="primary" disabled={busy||!selected.length||selected.some(c=>!validClaim(c))} onClick={queueBatch}>Queue selected claims</button>

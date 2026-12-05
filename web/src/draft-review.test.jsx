@@ -241,3 +241,32 @@ it('shows distinct source row coordinates for transposed strength values', async
   expect(screen.getByRole('row',{name:/28 days 75 MPa 3 4/})).toBeTruthy();
   expect(screen.getByRole('row',{name:/56 days 80 MPa 4 4/})).toBeTruthy();
 });
+
+it('stages at most eight visible suggestions without queueing or restaging saved claims', async()=>{
+  const candidates=Array.from({length:11}, (_,i)=>({
+    page:1,start_offset:i*100,end_offset:i*100+50,method:'text_layer',
+    quote:'Mechanical software fixture passage '+i+'.',suggested_claim:i<10,
+  }));
+  const api=vi.fn()
+    .mockResolvedValueOnce({source_digest:'version',pages:[1],candidates})
+    .mockResolvedValueOnce({source_digest:'version',items:[{
+      claim_id:'saved',location:candidates[0],statement:candidates[0].quote,status:'not_started',
+    }], coverage:{
+      scope:'Passage coverage.',pages:[],suggestions_scope:'Suggestions are not a measure of claim recall.',
+      suggestions:[{page:1,standard:{suggested:10,selected:1,completed:0,current:0,not_in_packet:9}}],
+    }});
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
+  await screen.findByLabelText('PDF page');
+  fireEvent.click(screen.getByRole('button',{name:'View or refresh combined review'}));
+  const summary = await screen.findByText('Suggested passages to review by page');
+  summary.parentElement.open = true;
+  expect(screen.getByText(/10 flagged; 1 selected; 0 completed/)).toBeTruthy();
+  const skips = screen.getAllByRole('button',{name:'Skip suggestion',hidden:true});
+  fireEvent.click(skips[1]);
+  fireEvent.click(await screen.findByRole('button',{name:'Stage visible unselected suggestions'}));
+  expect(screen.getByText('8 of 8 excerpts selected for this batch.')).toBeTruthy();
+  const boxes = screen.getAllByRole('checkbox',{name:'Add excerpt to batch'});
+  expect(boxes[0].checked).toBe(false);
+  expect(boxes.at(-1).checked).toBe(false);
+  expect(api).toHaveBeenCalledTimes(2);
+});

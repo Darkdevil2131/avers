@@ -54,3 +54,35 @@ open excerpts on pages with unselected passages. Pages with no extracted text an
 per-page limits are explicit. Counts describe the current packet (latest 40 saved
 claims), not all assertions, figures, tables or unextracted text in the draft.
 A completed run is not scientific verification.
+
+## See which suggested passages are missing from the review
+
+The combined review now reports exact flagged passages per page under both
+standard and opt-in quantitative suggestion modes. It distinguishes selected,
+completed, current without known stale evidence, and not in the displayed
+packet. The JSON and downloaded review PDF keep both modes. These numbers do
+not establish claim recall, scientific correctness, or coverage of unreadable
+text, figures, tables, and unflagged statements. A truncated packet is not a
+record of all prior selections.
+
+After opening the combined review, use **Review suggestions on page …** and
+**Stage visible unselected suggestions** to preselect up to the existing
+eight-excerpt batch limit. The shortcut excludes saved and locally skipped
+passages, is unavailable for truncated packets, and never queues jobs or
+searches externally. Review the selected excerpts and choose when to queue.
+
+Reproduce the coverage/export check on two verbatim passages from the CC BY
+[pervious concrete study](https://doi.org/10.3390/ma16155222):
+
+```sh
+curl --fail --location --max-time 60 \
+  'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A10419802' \
+  -o /tmp/ares-draft-coverage-source.xml
+python -m scripts.draft_suggestion_coverage_case --archive /tmp/ares-draft-coverage-source.xml
+```
+
+The development check puts two exact published passages on separate PDF pages.
+It verifies one standard suggestion versus two quantitative suggestions,
+authenticated queue and completion counts, original bytes, and the review PDF.
+It runs no external discovery or model; the two completed reports remain
+inconclusive rather than allowing the report to cite itself as proof.

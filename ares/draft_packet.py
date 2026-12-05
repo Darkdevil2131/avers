@@ -67,6 +67,22 @@ def packet_markdown(items, truncated=False, coverage=None):
                     lines.append(f"  {page['selected_outside_offered']} selected outside offered passages; "
                                  f"{page['completed_outside_offered']} completed.")
         lines.append("")
+        if coverage.get("suggestions"):
+            lines += ["## Flagged passages by suggestion mode", coverage["suggestions_scope"], ""]
+            for entry in coverage["suggestions"]:
+                page = coverage["pages"][entry["page"] - 1]
+                if page["extraction"] is None:
+                    continue
+                for mode in ("standard", "quantitative"):
+                    count = entry[mode]
+                    cap = " (passage limit reached)" if count["offer_capped"] else ""
+                    lines.append(
+                        f"- Page {entry['page']} ({mode}): {count['suggested']} flagged{cap}; "
+                        f"{count['selected']} selected; {count['completed']} completed; "
+                        f"{count['current']} without known stale evidence; "
+                        f"{count['not_in_packet']} not in this packet."
+                    )
+            lines.append("")
     for index, item in enumerate(items, 1):
         location = item["location"]
         lines += [f"## Claim {index}", item["statement"],

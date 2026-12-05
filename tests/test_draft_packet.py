@@ -61,6 +61,7 @@ def test_draft_batch_is_atomic_retry_safe_and_keeps_unfinished_claims(tmp_path, 
     pdf = api.get(path+"/draft-packet.pdf").raise_for_status().content
     exported = " ".join(subprocess.check_output(["pdftotext", "-", "-"], input=pdf).decode().split())
     assert "Draft passage coverage" in exported and "1 offered; 1 selected; 0 completed" in exported
+    assert "Flagged passages by suggestion mode" in exported and "not a count of true claims" in exported
     assert api.app.state.engine.run_once()
     assert {x["status"] for x in api.get(path+"/draft-packet").json()["items"]}=={"completed"}
 
@@ -178,3 +179,31 @@ def test_saved_review_directions_in_combined_packet_and_pdf(tmp_path, monkeypatc
     assert "Opposing evidence: 1 reviewed links (showing 1)" in exported
     assert "Private reviewer rationale" not in exported and "Private software fixture quotation" not in exported
     assert api.get(path + "/draft-packet", headers={"Authorization": "Bearer " + KEYS["bob"]}).status_code == 404
+
+
+def test_suggestion_coverage_distinguishes_modes_unique_saved_spans_and_pending():
+    from ares.draft_review import draft_excerpts, draft_review_coverage
+
+    standard = "The specimen showed a measurable response under controlled software-test conditions."
+    quantitative = "The runtime is reduced by a factor of 4 under the same benchmark conditions."
+    compact = "Flexural strength: 23.2 MPa."
+    text = "\n\n".join((standard, quantitative, compact))
+    locate = [{"page": 1, "start": 0, "end": len(text), "method": "text_layer"}]
+    rows, _ = draft_excerpts(text, locate, quantitative=True)
+    assert [item["quote"] for item in rows] == [standard, quantitative, compact]
+    items = [
+        {"location": rows[0], "status": "completed",
+         "report": {"outdated_sources": ["old"], "review_links_changed": False}},
+        {"location": rows[0], "status": "queued"},
+        {"location": rows[1], "status": "running"},
+    ]
+    result = draft_review_coverage(text, {"page_count": 1, "locations": locate}, items, True)
+    assert result["packet_truncated"]
+    assert result["suggestions"] == [
+        {"page": 1,
+         "standard": {"suggested": 1, "selected": 1, "completed": 1, "current": 0,
+                      "not_in_packet": 0, "offer_capped": False},
+         "quantitative": {"suggested": 3, "selected": 2, "completed": 1, "current": 0,
+                          "not_in_packet": 1, "offer_capped": False}}
+    ]
+    assert "not a count of true claims" in result["suggestions_scope"]

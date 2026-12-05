@@ -12,7 +12,7 @@ from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_cl
 from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
 from .retrieval import hybrid_search
-from . import space_review
+from . import space_review, specialist_review
 from .draft_review import draft_provenance, matches_draft, screen_draft_citation
 from .research_gaps import evidence_next_steps
 from .agents import (
@@ -144,6 +144,7 @@ class ResearchEngine:
             compression_lookup = bool(draft and compression_results.scope(run["question"])
                                       and compression_results.material_query(run["question"]))
             archive_lookup = compression_lookup or measurement_request is not None
+            specialist_domain = specialist_review.choose(draft_context)
             space_case = space_review.recognized_object(draft_context.get("subject", ""))
             space_ranking = space_review.can_rank_observations(draft_context)
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
@@ -216,6 +217,7 @@ class ResearchEngine:
                     pdf_documents = {}
                     archive_locations = {}
                     verified_archive_sources = {}
+                    verified_domain_sources = set()
                     verified_table_sources = {}
                     exclusions = {"same_draft": 0, "subject_unconfirmed": 0}
                     for passage in passages:
@@ -260,19 +262,24 @@ class ResearchEngine:
                                                     or document.get("envelope_identity") == "matched")
                                 if identity_checked:
                                     verified_archive_sources[source_id] = original
-                                    if table_request:
+                                    if table_request or specialist_domain:
                                         descriptor = artifact_descriptor(passage["origin"], citation.get("license_status"), document)
-                                        if descriptor and descriptor["format"] == "xml":
+                                        if descriptor:
                                             try:
                                                 verified_artifact(descriptor, document)
                                             except ValueError:
                                                 pass  # Leave the citation unchanged if the original cannot be verified.
                                             else:
-                                                verified_table_sources[source_id] = (original, document)
+                                                if specialist_domain:
+                                                    verified_domain_sources.add(source_id)
+                                                if table_request and descriptor["format"] == "xml":
+                                                    verified_table_sources[source_id] = (original, document)
                                 archive_locations[source_id] = (
                                     [{**entry, "archived_article_sha256": document["original_sha256"]}
                                      for entry in document.get("data_locations", [])]
                                      if identity_checked and passage["origin"] != "ncbi_bioc_fulltext" else [])
+                            if specialist_domain and source_id in verified_domain_sources:
+                                citation["domain_archive_verified"] = True
                             if archive_locations[source_id]:
                                 citation["data_locations"] = archive_locations[source_id]
                         citations.append(citation)
@@ -492,6 +499,10 @@ class ResearchEngine:
                 owned=lambda: not no_longer_owned(), record=record_stage,
                 screen=screen_claim if selected_claim is not None else None,
                 ready=publish_evidence_ready, discover=investigate, synthesize=synthesize,
+                specialize=(lambda e: specialist_review.inspect(specialist_domain, e[0], draft_context, e[2]))
+                if specialist_domain else None,
+                challenge=(lambda e, result: specialist_review.challenge(result, e[0], e[2]))
+                if specialist_domain else None,
                 evidence_only=evidence_only,
             )
             if result is None:
@@ -559,6 +570,9 @@ class ResearchEngine:
                     ],
                     "created_at": now(),
                 }
+                if specialist_domain:
+                    report["domain_specialist"] = result["specialist"]
+                    report["domain_provenance_critic"] = result["provenance_critic"]
                 revision = os.environ.get("ARES_BUILD_REVISION", "")
                 report["execution"] = {
                     "revision": revision.lower() if re.fullmatch(r"[a-fA-F0-9]{40}", revision) else None,
@@ -661,6 +675,16 @@ class ResearchEngine:
                         label = field.replace('_', ' ')
                         lines += [f"- [{finding['citation']}] Reported {label}: {value['quote']} "
                                   f"(characters {value['start_offset']}–{value['end_offset']})."]
+                if specialist_domain:
+                    lines += ["## Domain specialist and provenance challenge", "",
+                              specialist_domain.replace("_", " ").capitalize(),
+                              result["specialist"]["scope"], result["provenance_critic"]["scope"], ""]
+                    for specialized, challenged in zip(result["specialist"]["candidates"],
+                                                       result["provenance_critic"]["candidates"], strict=True):
+                        states = ", ".join(f"{key}: {state}" for key, state in specialized["checks"].items())
+                        missing = ", ".join(item.replace("_", " ") for item in challenged["review_needed"])
+                        lines += [f"- [{specialized['citation']}] {states}. Review needed: {missing}."]
+                    lines += [""]
                 lines += ["## Review decision", "",criticism["reason"], ""]
                 lines += ["## Limitations", ""] + [f"- {x}" for x in report["limitations"]]
                 db.execute("INSERT OR IGNORE INTO reports VALUES(?,?,?,?)",

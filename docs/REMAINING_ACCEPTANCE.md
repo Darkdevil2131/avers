@@ -1,5 +1,17 @@
 # Release acceptance update, 3 December 2026
 
+## December 5 development checkpoint
+
+| Gate | Verified on the development branch | Still open |
+| --- | --- | --- |
+| Whole-draft coverage | [Per-page suggestions and report counters](DRAFT_CLAIM_REVIEW.md), including two completed queued claims in a real licensed-materials review; original preserved. | Independently annotated whole-draft recall and coverage across layouts and domains; suggestions are not all claims. |
+| Specialist and Critic | [Separate bounded context and provenance stages](AGENT_RESPONSIBILITIES.md), verified on real materials and observational-health reports. | Broader domain methods, verified independent corroboration and measured critic correctness. |
+| Scientific accuracy | [Pinned local CPU screen, authenticated capture and export](LOCAL_SCREENING_DEVELOPMENT.md), on one real public study. Initial exact retrieval missed; a later comparison-oriented query retrieved both numerical targets. | Untouched expert-labeled cohorts and frozen release metrics across all three domains. No independent score exists. |
+| ₹0 production | [Offline intended-host evidence checker](ZERO_COST_HOST_ACCEPTANCE.md) verifies the structure and consistency of future receipts without provisioning anything. | Authorized eligible host plus measured sustained generation, isolation, restore, rollback and zero charges on that same host. |
+
+All four release gates remain open. These software and public development
+runs do not authorize a public launch.
+
 After PR #60, the [WASP-39b workflow case](WASP39B_DRAFT_CASE.md) reproduced
 an approved PDF revision using a known paper. It did not test autonomous discovery
 or inference. The phase work and [role map](AGENT_RESPONSIBILITIES.md) are tracked
