@@ -199,6 +199,7 @@ it('keeps unavailable passages, missing evidence and recorded contradiction dist
       {code:'source_collection_failed',observed:'One source could not be fetched.',action:'Attach the original paper.',citations:[]},
       {code:'no_candidate',observed:'No qualifying observation was extracted in this run.',action:'Compare a repeat observation.',citations:['S2']},
       {code:'collection_budget_reached',observed:'The collection limit was reached.',action:'Use a more focused question.',citations:[]},
+      {code:'verify_sample_table_average',observed:'A cell was recovered.',action:'Check the original.',citations:['S2'],table_cell:{url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC8510005/#materials-14-05678-t003'}},
     ]},
   },{
     ...common,claim_id:'c2',statement:'Reviewed opposing evidence claim',
@@ -218,6 +219,7 @@ it('keeps unavailable passages, missing evidence and recorded contradiction dist
   expect(cards[0].textContent).toContain('Claim reviewed: Reworded claim');
   expect(cards[0].textContent).toContain('Draft extracted characters 5–43');
   expect(cards[0].textContent).toContain('Extracted characters 7–9');
+  expect(cards[0].querySelector('a[href*=materials-14-05678-t003]')?.textContent).toBe('Open original table');
   expect(cards[0].textContent).toContain('An exact source quotation.');
   expect(cards[0].textContent).toContain('Passage not available in this view.');
   expect(cards[0].textContent).toContain('Some sources could not be collected');
