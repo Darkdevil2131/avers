@@ -13,6 +13,16 @@ def export_markdown(saved, payload, changed, review_links_changed=False, *, recl
     if review_links_changed:
         lines += ['> WARNING: Reviewed evidence was added after this assessment. Run research again to include it.', '']
     lines += [saved, '']
+    traces = [c for c in payload.get('citations', []) if c.get('source_trace')]
+    if traces:
+        lines += ['## Source provenance', '']
+        for citation in traces:
+            kind = citation['source_trace']['status']
+            label = kind.replace('_', ' ')
+            lines.append(f"- [{citation['label']}] {label}."
+                         + (" Discovery context only until the original is verified."
+                            if kind in {'abstract_only', 'catalogue_record', 'original_unverified'} else ""))
+        lines += ['']
     steps = payload.get('evidence_next_steps', [])
     if steps:
         lines += ['## Evidence gaps and next actions', '']

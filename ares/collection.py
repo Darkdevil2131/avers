@@ -208,6 +208,7 @@ class EvidenceCollector:
             self.audit['bounded'] = True
         if not callable(getattr(self.provider, 'fulltext', None)):
             return
+        preferred = None
         if preferred_doi and not self.stopped():
             preferred = self.resolve_preferred(preferred_doi, records)
             if preferred and preferred not in self.seen:
@@ -216,10 +217,29 @@ class EvidenceCollector:
         deferred = [entry for entry in self.references if entry[1] == 0]
         references = [entry for entry in self.references if entry[1] != 0]
         frontier = deferred + [(pmcid, 0) for pmcid in roots[:2]] + references
+        if preferred_doi and preferred and preferred not in self.seen:
+            # An exact same-paper check gets one existing slot, not a new budget.
+            frontier = [(preferred, 0)] + [(pmcid, depth) for pmcid, depth in frontier if pmcid != preferred]
         self.references = []
         self.fetch(frontier, fetch_limit)
         if retain_next_root and len(roots) > 2:
             self.references.insert(0, (roots[2], 0))
+
+    def cited_abstract_doi(self, citations, findings):
+        """Choose at most one same-paper archive check from the consented discovery results."""
+        if (self.stopped() or len(self.seen) >= 4 or 'archive_resolution' in self.audit
+                or not callable(getattr(self.provider, 'fulltext_from_archive', None))):
+            return None
+        by_label = {item['label']: item for item in citations}
+        relevant = [by_label[item['citation']] for item in findings if item['citation'] in by_label]
+        if any(c.get('source_trace', {}).get('status') == 'open_archive' for c in relevant):
+            return None
+        discovered = {study_identifier(r['study_id']) for r in self.records
+                      if r.get('origin') == 'crossref_abstract' and r.get('study_id')}
+        candidates = {study_identifier(c.get('study_id') or '') for c in relevant
+                      if c.get('origin') == 'crossref_abstract'}
+        candidates = {d for d in candidates & discovered if DOI.fullmatch(d)}
+        return next(iter(candidates)) if len(candidates) == 1 else None
 
     def resolve_preferred(self, doi, records):
         # The DOI comes from the consented Crossref branch. Only an exact ID

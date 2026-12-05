@@ -2,6 +2,7 @@ import json
 from typing import Literal
 from pydantic import BaseModel, Field
 from .study_identifiers import study_identifier
+from .source_trace import load_trace, review_exclusion
 from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE, draft_provenance, matches_draft
 class Fingerprint(BaseModel):
     subject: str = Field(default="", max_length=300)
@@ -103,20 +104,29 @@ def compare_reviewed_findings(left, right, contexts):
 def assess(db, claim):
     fingerprint = json.loads(claim["fingerprint"])
     rows = db.execute(f"""
-        SELECT e.*,coalesce(d.study_id,s.url) AS study_id,s.url,s.digest,
+        SELECT e.*,coalesce(d.study_id,s.url) AS study_id,s.url,s.digest,s.license_status,
+        coalesce(d.origin,'user_supplied') AS origin,
+        CASE WHEN e.start_offset >= 0 AND e.end_offset > e.start_offset
+                  AND e.end_offset <= length(s.text) AND length(trim(e.quote)) > 0
+             THEN substr(s.text, e.start_offset + 1, e.end_offset - e.start_offset)=e.quote
+             ELSE FALSE END AS valid_span,
         {DRAFT_INPUT_EXISTS} AS project_draft_input,
         coalesce((SELECT status FROM source_reviews WHERE source_id=e.source_id ORDER BY id DESC LIMIT 1),'active') AS source_status
         FROM evidence_links e JOIN sources s ON s.id=e.source_id AND s.project_id=?
         LEFT JOIN source_details d ON d.source_id=e.source_id WHERE e.claim_id=? ORDER BY e.created_at,e.id
     """, (DRAFT_RATIONALE, claim["project_id"], claim["id"])).fetchall()
     draft = draft_provenance(db, claim["project_id"], claim["id"])
-    evidence, stances, groups = [], set(), set()
+    evidence, stances, groups, traces = [], set(), set(), {}
     for row in rows:
         item = dict(row)
         item["fingerprint"] = json.loads(item["fingerprint"])
         item["context"] = compare_context(fingerprint, item["fingerprint"])
+        trace = load_trace(db, item["source_id"], item["origin"], item["license_status"], traces)
+        item["source_trace"] = trace
+        valid_span = item.pop("valid_span")
         another_draft = bool(item.pop("project_draft_input")) and draft is not None
-        if (item["source_status"] == "active" and item["context"]["state"] == "compatible"
+        if (valid_span and not review_exclusion(trace)
+                and item["source_status"] == "active" and item["context"]["state"] == "compatible"
                 and not another_draft and not matches_draft(draft, item)):
             stances.add(item["stance"])
             groups.add(study_identifier(item["study_id"]))
@@ -160,7 +170,7 @@ def snapshot_reviewed_claim(db, project_id, run_id):
     rows = db.execute(f"""
         SELECT e.id, e.source_id, e.start_offset, e.end_offset, substr(e.quote,1,2000) AS quote, e.stance,
                {DRAFT_INPUT_EXISTS} AS project_draft_input,
-               e.fingerprint, e.rationale, s.url, s.digest,
+               e.fingerprint, e.rationale, s.url, s.digest, s.license_status,
                CASE WHEN e.start_offset >= 0 AND e.end_offset > e.start_offset
                     AND e.end_offset <= length(s.text) AND length(trim(e.quote)) > 0
                     THEN substr(s.text, e.start_offset + 1, e.end_offset - e.start_offset)=e.quote
@@ -180,7 +190,7 @@ def snapshot_reviewed_claim(db, project_id, run_id):
     count = rows[0]['link_count'] if rows else 0
     draft = draft_provenance(db, project_id, claim['id'])
     fingerprint = json.loads(claim['fingerprint'])
-    evidence, stances, groups = [], set(), {}
+    evidence, stances, groups, traces = [], set(), {}, {}
     for row in rows:
         item = dict(row)
         item.pop('link_count')
@@ -189,8 +199,10 @@ def snapshot_reviewed_claim(db, project_id, run_id):
         reasons = []
         if item['source_status'] != 'active':
             reasons.append('source-' + item['source_status'])
-        if item['origin'].endswith('_metadata'):
-            reasons.append('metadata-only')
+        trace = load_trace(db, item['source_id'], item['origin'], item['license_status'], traces)
+        item['source_trace'] = trace
+        if excluded := review_exclusion(trace):
+            reasons.append(excluded)
         if not item.pop('valid_span'):
             reasons.append('source-span-invalid')
             item['quote'] = ''

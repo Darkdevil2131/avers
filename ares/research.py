@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
-from .source_artifacts import artifact_descriptor, verified_artifact
+from .source_trace import NONPRIMARY, load_trace
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
@@ -219,6 +219,7 @@ class ResearchEngine:
                     verified_archive_sources = {}
                     verified_domain_sources = set()
                     verified_table_sources = {}
+                    source_traces = {}
                     exclusions = {"same_draft": 0, "subject_unconfirmed": 0}
                     for passage in passages:
                         original = db.execute("SELECT text FROM sources WHERE id=?", (passage["source_id"],)).fetchone()[0]
@@ -253,31 +254,31 @@ class ResearchEngine:
                             row = db.execute("SELECT metadata FROM documents WHERE source_id=?", (passage["source_id"],)).fetchone()
                             if row:
                                 citation["attribution"] = json.loads(row["metadata"]).get("authors", [])
+                        citation["source_trace"] = load_trace(
+                            db, citation["source_id"], citation["origin"], citation.get("license_status"), source_traces)
                         if passage.get("origin") in {"europepmc_fulltext", "ncbi_oai_fulltext", "ncbi_bioc_fulltext"}:
                             source_id = passage["source_id"]
                             if source_id not in archive_locations:
                                 row = db.execute("SELECT metadata FROM documents WHERE source_id=?", (source_id,)).fetchone()
-                                document = json.loads(row["metadata"]) if row else {}
+                                try:
+                                    document = json.loads(row["metadata"]) if row else {}
+                                except (ValueError, TypeError):
+                                    document = {}
+                                if not isinstance(document, dict):
+                                    document = {}
                                 identity_checked = (document.get("identity_status") == "matched"
                                                     or document.get("envelope_identity") == "matched")
                                 if identity_checked:
-                                    verified_archive_sources[source_id] = original
-                                    if table_request or specialist_domain:
-                                        descriptor = artifact_descriptor(passage["origin"], citation.get("license_status"), document)
-                                        if descriptor:
-                                            try:
-                                                verified_artifact(descriptor, document)
-                                            except ValueError:
-                                                pass  # Leave the citation unchanged if the original cannot be verified.
-                                            else:
-                                                if specialist_domain:
-                                                    verified_domain_sources.add(source_id)
-                                                if table_request and descriptor["format"] == "xml":
-                                                    verified_table_sources[source_id] = (original, document)
+                                    if citation["source_trace"]["original_verified"]:
+                                        verified_archive_sources[source_id] = original
+                                        if specialist_domain:
+                                            verified_domain_sources.add(source_id)
+                                        if table_request and citation["source_trace"]["format"] == "xml":
+                                            verified_table_sources[source_id] = (original, document)
                                 archive_locations[source_id] = (
                                     [{**entry, "archived_article_sha256": document["original_sha256"]}
                                      for entry in document.get("data_locations", [])]
-                                     if identity_checked and passage["origin"] != "ncbi_bioc_fulltext" else [])
+                                     if citation["source_trace"]["original_verified"] and passage["origin"] != "ncbi_bioc_fulltext" else [])
                             if specialist_domain and source_id in verified_domain_sources:
                                 citation["domain_archive_verified"] = True
                             if archive_locations[source_id]:
@@ -397,8 +398,11 @@ class ResearchEngine:
                     if choice is None:
                         choice = follow_up(run["question"], before)
                 collection["adaptation"] = {"before": before}
+                preferred = collector.cited_abstract_doi(citations, findings) if draft and crossref else None
+                if preferred and choice is None:
+                    choice = ("verify_original", run["question"], "Look for the original of a cited abstract.")
                 if choice and not stopped():
-                    collector.collect(*choice, fetch_limit=4)
+                    collector.collect(*choice, fetch_limit=4, preferred_doi=preferred)
                     if no_longer_owned():
                         return None
                     if not stopped():
@@ -455,7 +459,8 @@ class ResearchEngine:
 
             def screen_claim(evidence):
                 citations, _, _, _ = evidence
-                screening = claim_review.screen(citations, selected_claim["statement"], stopped,
+                eligible = [c for c in citations if c.get("source_trace", {}).get("status") not in NONPRIMARY]
+                screening = claim_review.screen(eligible, selected_claim["statement"], stopped,
                                                 selector_policy=self.finding_policy if self.selector else rationale_ranker.POLICY,
                                                 policy=self.claim_review_policy)
                 screening["claim_id"] = selected_claim["id"]
@@ -534,7 +539,7 @@ class ResearchEngine:
                     dbs.event(db, run_id, "hypothesize", {
                         "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
                     })
-                next_steps = evidence_next_steps(comparison, criticism, collection, reviewed_claim)
+                next_steps = evidence_next_steps(comparison, criticism, collection, reviewed_claim, citations)
                 if draft and (measurement_check := veneer_measurements.mismatch(run["question"], citations)):
                     next_steps.insert(0, measurement_check)
                 if measurement_request and (row_check := measurement_audit.outcome_check(measurement_request, citations)):

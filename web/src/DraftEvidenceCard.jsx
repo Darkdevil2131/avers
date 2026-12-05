@@ -1,5 +1,6 @@
 import React, {useId} from 'react';
 import DataLocations from './DataLocations';
+import SourceTrace from './SourceTrace';
 
 const assessmentScope = {
   supported: 'Eligible reviewer-entered evidence supports this claim in the saved run.',
@@ -74,7 +75,7 @@ export default function DraftEvidenceCard({item, ordinal}) {
               <tbody>{Object.entries(c.curing_table.values).map(([age, cell]) =>
                 <tr key={age}><th scope="row">{age} days</th><td>{cell.value} MPa</td>{cell.row && <td>{cell.row}</td>}<td>{cell.column}</td></tr>)}</tbody>
             </table>}
-            <DataLocations locations={c.data_locations}/>
+            <SourceTrace trace={c.source_trace}/><DataLocations locations={c.data_locations}/>
             {c.space_observation && <p>Observation context · {Object.entries(c.space_observation)
               .map(([field,state])=>field+' '+state).join(' · ')}</p>}
             {decision && <p>Critic · {decision.reason}

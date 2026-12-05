@@ -1,4 +1,5 @@
 import DataLocations from './DataLocations';
+import SourceTrace from './SourceTrace';
 import DomainChecks from './DomainChecks';
 import Calculations from './Calculations';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -359,7 +360,7 @@ export function App() {
                 {report.citations.map(citation => <article className="citation" key={citation.label} id={'passage-' + citation.label} tabIndex={-1}>
                   <div className="citation-heading"><span className="citation-label">{citation.label}</span><span>{citation.origin.endsWith('_metadata') ? 'Bibliographic metadata' : citation.origin.endsWith('_fulltext') ? 'Licensed full-text passage' : citation.origin === 'crossref_abstract' ? 'Licensed publisher abstract via Crossref' : 'Source passage'}</span></div>
                   <h4>{citation.title}</h4>{citation.pdf_pages?.length > 0 && <p>PDF pages {citation.pdf_pages.map(item => item.page + (item.method === 'ocr' ? ' (OCR)' : '')).join(', ')}</p>}<blockquote>{citation.quote}</blockquote>
-                  <DataLocations locations={citation.data_locations}/><div className="citation-meta"><a href={safeLink(citation.url)} target="_blank" rel="noreferrer">{citation.url}</a><span>Characters {citation.start_offset}–{citation.end_offset}</span></div>
+                  <SourceTrace trace={citation.source_trace}/><DataLocations locations={citation.data_locations}/><div className="citation-meta"><a href={safeLink(citation.url)} target="_blank" rel="noreferrer">{citation.url}</a><span>Characters {citation.start_offset}–{citation.end_offset}</span></div>
                   {project.role === 'owner' && <div><button className="quiet" onClick={async()=>{try{await api('/projects/'+project.id+'/runs/'+run.id+'/feedback',{method:'POST',body:JSON.stringify({source_id:citation.source_id,relevant:true})});setError('Relevance feedback saved for future similar queries.')}catch(e){setError(e.message)}}}>Useful source</button><button className="quiet" onClick={async()=>{try{await api('/projects/'+project.id+'/runs/'+run.id+'/feedback',{method:'POST',body:JSON.stringify({source_id:citation.source_id,relevant:false})});setError('Relevance feedback saved for future similar queries.')}catch(e){setError(e.message)}}}>Not relevant</button></div>}
                   <details><summary>Provenance</summary><p>{citation.license_status}</p>{citation.attribution?.length > 0 && <p>{citation.attribution.join(', ')}</p>}<code>SHA-256 {citation.digest}</code><p>Stored {new Date(citation.retrieved_at).toLocaleString()}</p></details>
                 </article>)}

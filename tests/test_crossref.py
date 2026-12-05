@@ -46,7 +46,10 @@ def test_crossref_survives_primary_outage_and_reaches_download(tmp_path, monkeyp
     assert report['collection']['status'] == 'partial'
     assert report['collection']['abstracts_stored'] == 1
     assert report['collection']['fulltext_stored'] == 0
-    assert report['evidence_comparison']['study_identifiers'] == 2
+    assert report['evidence_comparison']['study_identifiers'] == 1
+    abstract = next(c for c in report['citations'] if c['origin'] == 'crossref_abstract')
+    assert abstract['source_trace']['status'] == 'abstract_only'
+    assert any(step['code'] == 'original_results_needed' for step in report['evidence_next_steps'])
     citation, = [c for c in report['citations'] if c['origin'] == 'crossref_abstract']
     assert citation['study_id'] == '10.5555/example'
     assert citation['attribution'] == ['Example Author']
