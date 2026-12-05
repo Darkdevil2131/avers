@@ -151,6 +151,8 @@ class ResearchEngine:
             research_plan = plan(run["question"])
             research_plan["mode"] = "evidence_only" if evidence_only else "investigate"
             research_plan["budgets"]["crossref_searches"] = int(crossref)
+            if table_request and claimed["external"]:
+                research_plan["budgets"]["native_table_lookups"] = 1
             if archive_lookup and crossref and claimed["external"]:
                 research_plan["budgets"]["archive_identifier_lookups"] = 1
             dbs.event(db, run_id, "plan", {"plan": research_plan, "attempt": claimed["attempts"],
@@ -198,6 +200,10 @@ class ResearchEngine:
                     passages,retrieval = hybrid_search(dbs, db, run["project_id"], run["question"], diversify=True,
                                                        backfill_sparse=self.passage_backfill,
                                                        **({"exclude_digest": excluded_draft, "exclude_draft_inputs": True} if excluded_draft else {}))
+                    if table_request and collector.resolved_table_source:
+                        passages = curing_tables.recover_passage(
+                            db, run["project_id"], passages, collector.resolved_table_source,
+                            excluded_draft, table_request)
                     if measurement_request:
                         passages = measurement_audit.recover(
                             db, run["project_id"], passages, measurement_request,
@@ -312,7 +318,10 @@ class ResearchEngine:
                 retrieved = retrieve_passages() if retrieved is None else retrieved
                 return review_findings(retrieved, extract_passages(retrieved))
 
-            collector = EvidenceCollector(self.provider, store_sources, event, stopped, bool(claimed["external"]))
+            collector = EvidenceCollector(
+                self.provider, store_sources, event, stopped, bool(claimed["external"]),
+                table_request=table_request, table_time=lambda: (inference_timeout(15) or 0) >= 14,
+            )
             collection = collector.audit
             parallel_work = None
             def gather_evidence():

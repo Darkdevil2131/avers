@@ -1,7 +1,9 @@
 """A narrow, table-backed check for blended age results in pervious concrete."""
 from decimal import Decimal
+import json
 import re
 from .agents import select_findings
+from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE
 
 POLICY = "pervious-concrete-curing-table-v1"
 _NUM = r"[0-9]{1,5}(?:\.[0-9]{1,5})?"
@@ -114,6 +116,58 @@ def _tables(tables, wanted):
     return matches[0] if len(matches) == 1 else None
 
 
+def matching_prose(statement, wanted):
+    """A collected copy must mention the requested mix and age, not the draft value."""
+    return [match for match in _QUOTE.finditer(statement)
+            if match["age"] == wanted["age"]
+            and Decimal(_SAMPLE.fullmatch(match["sample"])[1]) == Decimal(wanted["dose"])]
+
+
+def binding(text, document, wanted):
+    digest = document.get("original_sha256", "")
+    if (document.get("tables_bounded") or len(text) > 250_000
+            or not re.fullmatch(r"[a-f0-9]{64}", digest)):
+        return None
+    bound = _tables(document.get("tables", []), wanted)
+    if not bound:
+        return None
+    expected = bound["values"][wanted["age"]]["value"]
+    matches = [match for match in matching_prose(text, wanted)
+               if _normal(match["sample"]) == bound["specimen"]
+               and Decimal(match["value"]) == Decimal(expected)]
+    if len(matches) != 1:
+        return None
+    match, = matches
+    return match.start(), match.end(), {**bound, "policy": POLICY, "archive_sha256": digest}
+
+
+def recover_passage(db, project_id, passages, source_id, excluded_digest, wanted, limit=8):
+    """Reserve one existing slot for the verified live archive if ranking omitted it."""
+    if not source_id or any(p["source_id"] == source_id for p in passages):
+        return passages
+    archive = db.execute(f"""
+        SELECT s.id AS source_id,s.project_id,s.digest,s.url,s.license_status,s.created_at AS retrieved_at,
+               s.text,d.title,d.study_id,d.origin,o.metadata,
+               coalesce((SELECT max(sr.id) FROM source_reviews sr WHERE sr.source_id=s.id),0) AS review_version
+        FROM sources s JOIN source_details d ON d.source_id=s.id JOIN documents o ON o.source_id=s.id
+        WHERE s.project_id=? AND s.id=? AND s.digest<>?
+          AND NOT {DRAFT_INPUT_EXISTS}
+          AND coalesce((SELECT sr.status FROM source_reviews sr WHERE sr.source_id=s.id
+                        ORDER BY sr.id DESC LIMIT 1),'active')='active'
+    """, (project_id, source_id, excluded_digest or "", DRAFT_RATIONALE)).fetchone()
+    if not archive:
+        return passages
+    scoped = dict(archive)
+    text, document = scoped.pop("text"), json.loads(scoped.pop("metadata"))
+    result = binding(text, document, wanted)
+    if not result:
+        return passages
+    left, right, _ = result
+    # Retain the surrounding subject for the ordinary draft context check.
+    left, right = max(0, left - 420), min(len(text), right + 140)
+    return [dict(scoped, start_offset=left, end_offset=right, text=text[left:right]), *passages][:limit]
+
+
 def annotate(citations, wanted, verified_sources):
     if wanted is None:
         return citations
@@ -125,22 +179,11 @@ def annotate(citations, wanted, verified_sources):
             continue
         seen.add(sid)
         text, document = verified_sources[sid]
-        digest = document.get("original_sha256", "")
-        if (document.get("tables_bounded") or len(text) > 250_000
-                or not re.fullmatch(r"[a-f0-9]{64}", digest)):
-            continue
-        bound = _tables(document.get("tables", []), wanted)
-        if not bound:
-            continue
-        expected = bound["values"][wanted["age"]]["value"]
-        for match in _QUOTE.finditer(text):
-            if (match["age"] != wanted["age"] or _normal(match["sample"]) != bound["specimen"]
-                    or Decimal(match["value"]) != Decimal(expected)):
-                continue
-            location = {**bound, "policy": POLICY, "archive_sha256": digest}
-            matches.append((citation, {**citation, "quote": match[0], "text": match[0],
-                                       "start_offset": match.start(), "end_offset": match.end(),
-                                       "curing_table": location}))
+        result = binding(text, document, wanted)
+        if result:
+            left, right, location = result
+            matches.append((citation, {**citation, "quote": text[left:right], "text": text[left:right],
+                                       "start_offset": left, "end_offset": right, "curing_table": location}))
     if len(matches) != 1:
         return citations
     old, new = matches[0]

@@ -5,8 +5,10 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 from .compression_results import material_query
+from . import curing_tables
+from .source_artifacts import artifact_descriptor, verified_artifact
 from .providers import ProviderError
-from .study_identifiers import compare_evidence, study_identifier
+from .study_identifiers import DOI, compare_evidence, study_identifier
 
 MAX_SEARCHES = 2
 
@@ -133,7 +135,7 @@ def draft_counterevidence(question):
 class EvidenceCollector:
     """At most two searches and four full-text attempts across both rounds."""
 
-    def __init__(self, provider, store_sources, event, stopped, requested):
+    def __init__(self, provider, store_sources, event, stopped, requested, *, table_request=None, table_time=None):
         self.provider = provider
         self.store_sources = store_sources
         self.event = event
@@ -150,6 +152,9 @@ class EvidenceCollector:
         self.references = []
         self.expected_dois = {}
         self.resolved_archive_source = None
+        self.table_request = table_request
+        self.table_time = table_time or (lambda: True)
+        self.resolved_table_source = None
 
     def discover(self, query):
         """Discover metadata without mutating the project or writing events."""
@@ -307,6 +312,65 @@ class EvidenceCollector:
         except ProviderError as exc:
             return exc
 
+    def native_table(self, pmcid, depth, document):
+        """Try one extra representation of a discovered paper, not one more study."""
+        if self.table_request is None or self.stopped():
+            return document, False
+        metadata = document.get('document', {})
+        origin = document.get('origin')
+        if origin in {'europepmc_fulltext', 'ncbi_oai_fulltext'}:
+            return document, self._verified_table(document)
+        fetch = getattr(self.provider, 'table_archive', None)
+        doi = study_identifier(document.get('study_id') or '')
+        if (depth != 0 or origin != 'ncbi_bioc_fulltext' or not callable(fetch)
+                or not doi or not DOI.fullmatch(doi) or metadata.get('identity_status') != 'matched'
+                or metadata.get('requested_pmcid') != pmcid or 'table_archive' in self.audit
+                or not curing_tables.matching_prose(document['text'], self.table_request)):
+            return document, False
+        if not self.table_time():
+            self._table_status(pmcid, 'budget_exhausted')
+            return document, False
+        try:
+            archive = fetch(pmcid)
+        except ProviderError as error:
+            self._table_status(pmcid, 'unavailable', attempts=error.attempts)
+            return document, False
+        if self.stopped():
+            return document, False
+        attrs = archive.get('document', {})
+        if (attrs.get('requested_pmcid') != pmcid
+                or study_identifier(archive.get('study_id') or '') != doi):
+            self._table_status(pmcid, 'identity_mismatch')
+            return document, False
+        if not self._verified_table(archive):
+            self._table_status(pmcid, 'no_verified_table')
+            return document, False
+        self._table_status(pmcid, 'collected')
+        # Store the stronger representation only. Do not count BioC plus XML
+        # as two studies or discard the useful BioC copy if this lookup failed.
+        return archive, True
+
+    def _verified_table(self, archive):
+        attrs = archive.get('document', {})
+        descriptor = artifact_descriptor(archive.get('origin'), archive.get('license_status'), attrs)
+        if not descriptor or descriptor['format'] != 'xml':
+            return False
+        try:
+            verified_artifact(descriptor, attrs)
+        except ValueError:
+            return False
+        return curing_tables.binding(archive['text'], attrs, self.table_request) is not None
+
+    def _table_status(self, pmcid, status, **extra):
+        if self.stopped():
+            return
+        result = {'pmcid': pmcid, 'provider': 'NCBI PMC OAI', 'status': status, **extra}
+        self.audit['table_archive'] = result
+        if status != 'collected':
+            self.audit['errors'].append({'stage': 'table_archive', 'message': status.replace('_', ' '),
+                                         'pmcid': pmcid, **extra})
+        self.event('table_archive_checked', result)
+
     def accept_document(self, frontier, pmcid, depth, document):
         if not isinstance(document, ProviderError) and pmcid in self.expected_dois:
             if study_identifier(document.get('study_id') or '') != self.expected_dois[pmcid]:
@@ -318,11 +382,17 @@ class EvidenceCollector:
             self.audit['errors'].append({'stage': 'fulltext', **details})
             self.event('document_rejected', details)
             return
+        document, table_bound = self.native_table(pmcid, depth, document)
+        if self.stopped():
+            self.audit['bounded'] = True
+            return
         source_ids = self.store_sources([document])
         if not source_ids:
             self.audit['bounded'] = True
             return
         source_id, = source_ids
+        if table_bound and self.resolved_table_source is None:
+            self.resolved_table_source = source_id
         if pmcid in self.expected_dois:
             self.resolved_archive_source = source_id
         self.audit['fulltext_stored'] += 1
