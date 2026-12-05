@@ -1,4 +1,4 @@
-"""Compare deployed claim-linked retrieval and screening with public SciFact labels."""
+"""Test product abstract handling and score separate offline SciFact development diagnostics."""
 from collections import Counter
 import argparse
 import hashlib
@@ -65,35 +65,49 @@ def request_json(method, route, **kwargs):
     return response.raise_for_status().json()
 
 
-def evaluate(directory, corpus, claims, docs, policy=review.POLICY):
+def evaluate(directory, corpus, claims, docs, policy=review.POLICY, *, cases=None):
     key = secrets.token_urlsafe(40)
     app = create_app(directory/'queue.db', {'reviewer': key}, auto_process=False)
     # Evaluation-only injection into this disposable app. Deployed configuration
     # rejects experimental context screening after its measured regression.
     app.state.engine.claim_review_policy = policy
     total, oracle, pipeline = Counter(), Counter(), Counter()
-    cases = []
+    cases = [] if cases is None else cases
     model = review.load()
     with TestClient(app, headers={'Authorization': 'Bearer ' + key}) as api:
         project = api.post('/projects', json={'name':'Claim screening evaluation'}).raise_for_status().json()['id']
         seed(app.state.storage, project, corpus, docs)
         base = '/projects/' + project
         for c in claims:
+            case = {'claim_id': c['id'], 'claim': c['claim'], 'gold_evidence': c['evidence'], 'stance_pairs': []}
+            cases.append(case)
             claim_id = request_json(api.post, base + '/claims', json={'statement':c['claim'], 'fingerprint':{}})['id']
             request = {'question': c['claim'], 'claim_id':claim_id, 'mode':'evidence_only'}
             rid = request_json(api.post, base + '/runs', json=request)['id']
             assert app.state.engine.run_once()
             route = base + '/runs/' + rid
             report = api.get(route + '/report').raise_for_status().json()
+            product_screen = report['claim_screen']
+            case.update(product_screen=product_screen, findings=report['findings'],
+                        citation_source_traces=[citation.get('source_trace') for citation in report['citations']])
             replay_markdown(request_json(api.get, route + '/replay.json'))
-            screen = report['claim_screen']
-            assert report['claim_screen']['policy'] == policy
-            assert report['assessment'] == 'inconclusive' and screen['claim_id'] == claim_id
-            assert screen['status'] in {'completed', 'input_too_long', 'no_candidates'}, screen['status']
+            assert product_screen['policy'] == policy and product_screen['claim_id'] == claim_id
+            assert report['assessment'] == 'inconclusive'
+            assert product_screen['status'] == 'no_candidates' and not product_screen['items']
+            assert all(
+                citation['source_trace']['status'] == 'abstract_only'
+                for citation in report['citations']
+            )
+            assert report['evidence_comparison']['study_identifiers'] == 0
+            if report['citations']:
+                assert any(row['code'] == 'original_results_needed' for row in report['evidence_next_steps'])
             gold = rationales(c, corpus)
-            case = {'claim_id': c['id'], 'claim': c['claim'], 'gold_evidence': c['evidence'],
-                    'screen': screen, 'findings': report['findings'], 'stance_pairs': []}
-            cases.append(case)
+            # SciFact abstracts are useful for diagnostics, not primary results. Run the
+            # pinned model against those retrieved spans off the production serving path.
+            screen = review.screen(report['citations'], c['claim'], policy=policy,
+                                   selector_policy=rationale_ranker.POLICY)
+            case['offline_abstract_screen'] = screen
+            assert screen['status'] in {'completed', 'input_too_long', 'no_candidates'}, screen['status']
             total['reports'] += 1
             total['annotated'] += bool(gold)
             total['gold_paper_retrieved'] += bool(set(gold).intersection(x['source_id'] for x in report['citations']))
@@ -122,8 +136,7 @@ def evaluate(directory, corpus, claims, docs, policy=review.POLICY):
                 case['stance_pairs'].append({'study': doc, 'expected': expected,
                                              'gold_rationale_prediction': evaluated or 'unresolved',
                                              'retrieved_prediction': found})
-    assert total['screen_first'] == total['linear_first'] and total['screen_any'] == total['linear_any']
-    return {'totals': dict(total), 'gold_rationale_stance': metrics(oracle), 'retrieved_stance':metrics(pipeline),
+    return {'totals': dict(total), 'gold_rationale_stance': metrics(oracle), 'offline_abstract_retrieved_stance':metrics(pipeline),
             'claim_ids': [c['id'] for c in claims], 'corpus_sha256':hashlib.sha256('\n'.join(docs).encode()).hexdigest(),
             'cases': cases}
 
@@ -135,19 +148,27 @@ def main():
     args = parser.parse_args()
     os.environ.update(ARES_CLAIM_REVIEW=review.POLICY, ARES_FINDING_SELECTOR=rationale_ranker.POLICY,
                       ARES_LEXICAL_ONLY='1')
-    corpus, _, train_docs, old, docs = partitions()
-    fresh, extra_docs = additional_cases(corpus, train_docs, old)
-    results = []
-    for name, cases, documents in [('reference',old,docs), ('additional',fresh,extra_docs)]:
-        with tempfile.TemporaryDirectory() as folder:
-            result = evaluate(Path(folder), corpus, cases, documents, policy=args.policy)
-        result = {'cohort':name,'policy':args.policy,'dataset_sha256':DIGEST, **result}
-        results.append(result)
-        print(json.dumps({k:v for k,v in result.items() if k != 'cases'}, sort_keys=True), flush=True)
-    if args.output:
-        args.output.write_text(json.dumps({'format':'ares-claim-evaluation-v1',
-            'commit':os.environ.get('GITHUB_SHA'), 'model_revision':review.REVISION,
-            'model_sha256':review.MODEL_SHA, 'cohorts':results}, indent=2) + '\n')
+    result_file = {'format':'ares-claim-evaluation-v2',
+                   'scope':'Public abstract retrieval and NLI development diagnostics; not release acceptance.',
+                   'commit':os.environ.get('GITHUB_SHA'), 'model_revision':review.REVISION,
+                   'model_sha256':review.MODEL_SHA, 'status':'started', 'cohorts':[]}
+    try:
+        corpus, _, train_docs, old, docs = partitions()
+        fresh, extra_docs = additional_cases(corpus, train_docs, old)
+        for name, claims, documents in [('reference',old,docs), ('additional',fresh,extra_docs)]:
+            checkpoint = {'cohort':name,'policy':args.policy,'dataset_sha256':DIGEST, 'cases':[]}
+            result_file['cohorts'].append(checkpoint)
+            with tempfile.TemporaryDirectory() as folder:
+                checkpoint.update(evaluate(Path(folder), corpus, claims, documents, policy=args.policy,
+                                           cases=checkpoint['cases']))
+            print(json.dumps({k:v for k,v in checkpoint.items() if k != 'cases'}, sort_keys=True), flush=True)
+        result_file['status'] = 'completed'
+    except Exception as error:
+        result_file.update(status='failed', failure_type=type(error).__name__)
+        raise
+    finally:
+        if args.output:
+            args.output.write_text(json.dumps(result_file, indent=2) + '\n')
 
 
 if __name__ == '__main__':

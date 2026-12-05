@@ -1,0 +1,1 @@
+def evaluate(directory, corpus, claims, docs, policy=review.POLICY):

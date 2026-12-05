@@ -73,6 +73,8 @@ def compare_evidence(findings, citations, question=''):
         if any(field not in values or (stage and values[field]['stage'] != stage) for field in required):
             continue
         citation = by_label[finding['citation']]
+        if citation.get('source_trace', {}).get('status') in {'catalogue_record', 'abstract_only', 'original_unverified'}:
+            continue  # New reports distinguish discovery context from verified result candidates.
         study = evidence_identity(citation)
         digest = citation.get('digest')
         if study in seen_studies or digest and digest in seen_digests:

@@ -118,6 +118,10 @@ def packet_markdown(items, truncated=False, coverage=None):
             lines += [f"[{citation['label']}] {citation['title']} · {citation['url']}",
                       f"Extracted characters {citation['start_offset']}–{citation['end_offset']}; "
                       f"source text SHA-256 {citation['digest']}."]
+            if trace := citation.get("source_trace"):
+                lines.append("Source status: " + trace["status"].replace("_", " ") + ".")
+                if trace["status"] in {"abstract_only", "catalogue_record", "original_unverified"}:
+                    lines.append("Discovery context only until the original is verified.")
             curing = citation.get("curing_table")
             if curing:
                 lines.append(f'{curing["label"]}: {curing["specimen"].upper()}.')
