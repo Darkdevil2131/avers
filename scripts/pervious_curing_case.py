@@ -10,12 +10,15 @@ import os
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
+from urllib.error import URLError
+from urllib.request import BaseHandler
 
 from fastapi.testclient import TestClient
 from reportlab.pdfgen.canvas import Canvas
 
 from ares.api import create_app
 from ares.documents import parse_pmc_record
+from ares.providers import EuropePMC
 from ares.replay import verify_findings
 
 DOI = "10.3390/ma17143408"
@@ -54,14 +57,29 @@ def authored_note(statement):
     return stream.getvalue()
 
 
-def run_case(case, archive, *, claims=CLAIMS, question=QUESTION, doi=DOI, pmc=PMC,
+class EuropePMCWithoutXml(EuropePMC):
+    """Inject a transport failure for Europe PMC XML in the live probe."""
+
+    def __init__(self):
+        super().__init__()
+        self.opener.add_handler(EuropePMCXmlOutage())
+
+
+class EuropePMCXmlOutage(BaseHandler):
+    def https_request(self, request):
+        if request.host == "www.ebi.ac.uk" and request.full_url.endswith("/fullTextXML"):
+            raise URLError("Simulated Europe PMC XML endpoint outage")
+        return request
+
+
+def run_case(case, archive, *, provider=None, claims=CLAIMS, question=QUESTION, doi=DOI, pmc=PMC,
              gold_numbers=("28.8", "30.0", "31.9"), matches=None):
     material, age, value = claims[case]
     original = authored_note(f"{material} had a compressive strength of {value} MPa at {age} days.")
     key, second_key = "a" * 40, "b" * 40
     with TemporaryDirectory() as directory:
         app = create_app(Path(directory) / "ares.sqlite", {"researcher": key, "outsider": second_key},
-                         auto_process=False)
+                         auto_process=False, provider=provider)
         with TestClient(app, headers={"Authorization": "Bearer " + key}) as api:
             def get(path):
                 return api.get(path).raise_for_status().json()
@@ -131,6 +149,8 @@ def main():
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--expect-table-fix", action="store_true",
                         help="Verify the known three-case development behavior in provided-archive mode.")
+    parser.add_argument("--simulate-xml-outage", action="store_true",
+                        help="Block Europe PMC XML only. Assert fresh wrong-age recovery via official NCBI JATS.")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("cases", nargs="*", metavar="CASE")
     args = parser.parse_args()
@@ -138,6 +158,8 @@ def main():
         parser.error("Choose from: " + ", ".join(CLAIMS))
     if args.expect_table_fix and args.archive is None:
         parser.error("--expect-table-fix requires a verified --archive")
+    if args.simulate_xml_outage and (args.archive or args.cases != ["wrong_age"]):
+        parser.error("--simulate-xml-outage requires the unseeded wrong_age case")
     os.environ["ARES_LEXICAL_ONLY"] = "1"
     archive = parse_pmc_record(args.archive.read_bytes(), PMC) if args.archive else None
     if archive:
@@ -145,7 +167,10 @@ def main():
         assert archive["license_status"] == "https://creativecommons.org/licenses/by/4.0/"
     reports = []
     for case in args.cases or CLAIMS:
-        result = run_case(case, archive)
+        provider = EuropePMCWithoutXml() if args.simulate_xml_outage else None
+        result = run_case(case, archive, provider=provider)
+        if args.simulate_xml_outage:
+            result["simulated_outage"] = "Europe PMC fullTextXML transport"
         reports.append(result)
         if args.expect_table_fix:
             table_rows = [c["curing_table"] for c in result["citations"] if c.get("curing_table")]
@@ -161,6 +186,12 @@ def main():
                 assert table_rows[0]["values"]["90"] == {"value": "31.9", "column": 4}
                 assert bool(actions) == (case == "wrong_age")
         args.output.write_text(json.dumps(reports, ensure_ascii=False, indent=2) + "\n")
+        if args.simulate_xml_outage:
+            assert result["collection"].get("table_archive") == {
+                "pmcid": PMC, "provider": "NCBI PMC OAI", "status": "collected",
+            }, "The discovered target did not upgrade from BioC to official JATS"
+            assert result["target_archive_in_report_manifest"] and result["exact_28_day_first"]
+            assert any(a["code"] == "verify_curing_age" for a in result["reviewer_actions"])
         print({k: v for k, v in reports[-1].items()
                if k in ("case", "mode", "target_origins_in_project", "assessment",
                         "exact_28_day_first", "exact_28_day_any")}, flush=True)

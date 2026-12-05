@@ -86,8 +86,32 @@ python -m pytest -q
 ```
 
 The updated fresh run found the study as Europe PMC XML, ranked the exact
-28-day result first, and stayed inconclusive. A separate known-ID live
+28-day result first, flagged the wrong-age value for review, and kept the scientific assessment inconclusive. A separate known-ID live
 diagnostic on main recovered the official JATS from genuine BioC. That
 diagnostic does not exercise unseeded acquisition. Local case artifacts are
 under `/workspace/work/jats-case/`. Revert the query patch to restore the
 previous search wording. No migration is required.
+
+
+## Fresh BioC-to-JATS outage probe
+
+On merged main `0ee2d0d`, a fresh wrong-age project recovered the original
+JATS after the probe blocked Europe PMC's XML endpoint. The transport
+failure was injected. Catalogue discovery, BioC, and NCBI PMC OAI used
+live services. The run used lexical evidence selection and no preloaded
+paper. The approved query contained no target DOI, PMC ID, or expected
+measurements.
+
+```sh
+python -m scripts.pervious_curing_case --simulate-xml-outage \
+  --output /tmp/pervious-bioc-fallback.json wrong_age
+```
+
+The probe requires a successful BioC-to-OAI table upgrade for the target,
+a downloadable verified archive, the exact 28-day result ranked first,
+and an age-review action. The runner also checks the original draft,
+tenant access, report replay, and review PDF generation. Inspect
+`collection.table_archive` and the cited `curing_table` in the JSON.
+The expected cell is Table 3, row 4, column 3 (30.0 MPa at 28 days).
+Column 4 contains 31.9 MPa at 90 days. This is a live development
+diagnostic with a simulated outage and depends on the upstream services.
