@@ -337,11 +337,13 @@ class ResearchEngine:
                 if claimed["external"] and not stopped():
                     event("external_search_started", {"provider": "Europe PMC"})
                     timing = {}
+                    question = run["question"]
+                    primary_query = curing_tables.discovery_query(question) if table_request else question
 
                     def discover_primary():
                         started = perf_counter()
                         try:
-                            return collector.discover(run["question"])
+                            return collector.discover(primary_query)
                         finally:
                             timing["literature_discovery"] = (started, perf_counter())
 
@@ -363,7 +365,7 @@ class ResearchEngine:
                             elif measurement_request:
                                 preferred_doi = measurement_audit.preferred_abstract(
                                     collector.records, run["question"], measurement_request)
-                        collector.collect("primary_evidence", run["question"],
+                        collector.collect("primary_evidence", primary_query,
                                           "Collect primary literature for the question.", 2,
                                           discovery=discovery.result,
                                           retain_next_root=bool(draft_context.get("subject")),
