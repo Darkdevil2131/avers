@@ -104,6 +104,8 @@ export default function DraftEvidenceCard({item, ordinal}) {
           {step.code === 'incomplete_collection' && <strong>Source collection incomplete</strong>}
           {step.code === 'potential_disagreement' && <strong>Potential disagreement, not a verified contradiction</strong>}
           <p>{step.observed} {step.citations.map(label => '['+label+']').join(' ')}</p>
+          {citationUrl(step.table_cell?.url) && <p><a href={citationUrl(step.table_cell.url)} target="_blank"
+            rel="noreferrer">Open original table</a></p>}
           <p>Next: {step.action}</p>
         </li>)}
       </ul></section>}
