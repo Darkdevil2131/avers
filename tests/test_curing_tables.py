@@ -78,3 +78,22 @@ def test_discovery_query_uses_only_explicit_public_facets():
     assert tables.discovery_query(question) == '"pervious concrete" AND "plastic fibers" AND "bulk volume"'
     for shorter in ("pervious concrete with plastic fibers", "concrete with plastic fibers by bulk volume"):
         assert tables.discovery_query(shorter) == shorter
+
+
+def test_unreported_control_is_separate_from_positive_measurement_binding():
+    material = "Pervious concrete control mix without plastic fibers, silica fume or fly ash"
+    quote = f"{material} had a compressive strength of 28.8 MPa at 90 days."
+    context = {"conditions": material, "units": "MPa", "outcome": "compressive strength", "timeframe": "90 days"}
+    assert tables.control_discovery_request(quote, context)
+    assert tables.request(quote, context) is None
+    assert tables.control_discovery_request(quote, dict(context, timeframe="28 days")) is None
+    _, archive = fixture()
+    doc = archive["source"][1]
+    cell = tables.missing_control_cell(doc, "90")
+    assert (cell["row"], cell["column"], cell["reported_marker"]) == (3, 3, "n.a.")
+    assert tables.missing_control_cell(doc, "28") is None
+    doc["tables"][1]["rows"][2][2]["text"] = ""
+    assert tables.missing_control_cell(doc, "90") is None
+    doc["tables"][1]["rows"][2][2]["text"] = "n.a."
+    doc["tables"][0]["rows"][2][0]["text"] = "PC-SF—pervious concrete with silica fume"
+    assert tables.missing_control_cell(doc, "90") is None

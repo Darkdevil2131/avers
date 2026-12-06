@@ -115,3 +115,24 @@ tenant access, report replay, and review PDF generation. Inspect
 The expected cell is Table 3, row 4, column 3 (30.0 MPa at 28 days).
 Column 4 contains 31.9 MPa at 90 days. This is a live development
 diagnostic with a simulated outage and depends on the upstream services.
+
+## No-fiber control: discover the study and verify a missing age
+
+For the explicitly scoped no-fiber control the approved public query can use
+the same three experiment facets. It does not become a fiber-mix result
+request or widen the search budget. If the run cites verified native XML for
+the matching formulation and absolute MPa column, the report can point to an
+explicitly unavailable control value. It never moves the 28-day value to
+90 days, uses another formulation's value, or treats the missing value as
+contradiction. Numeric or ambiguous cells do not trigger this message.
+
+```sh
+python -m scripts.pervious_curing_case --expect-unreported-control \
+  --output /tmp/pervious-control-live.json unmeasured
+```
+
+The strict development probe requires an unseeded search with no paper ID or
+measured answer in its queries, a verified downloadable original, and the
+exact `n.a.` cell for Ref. PC_FPP_0%, Table 3, row 3, column 4. The assessment
+must stay inconclusive and the draft and replay must remain unchanged.
+An upstream miss is a failed discovery probe, not scientific evidence.

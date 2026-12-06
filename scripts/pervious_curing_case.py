@@ -151,6 +151,8 @@ def main():
                         help="Verify the known three-case development behavior in provided-archive mode.")
     parser.add_argument("--simulate-xml-outage", action="store_true",
                         help="Block Europe PMC XML only. Assert fresh wrong-age recovery via official NCBI JATS.")
+    parser.add_argument("--expect-unreported-control", action="store_true",
+                        help="Require the original no-fiber 90-day unavailable cell and abstention.")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("cases", nargs="*", metavar="CASE")
     args = parser.parse_args()
@@ -160,6 +162,8 @@ def main():
         parser.error("--expect-table-fix requires a verified --archive")
     if args.simulate_xml_outage and (args.archive or args.cases != ["wrong_age"]):
         parser.error("--simulate-xml-outage requires the unseeded wrong_age case")
+    if args.expect_unreported_control and args.cases != ["unmeasured"]:
+        parser.error("--expect-unreported-control requires the unmeasured case")
     os.environ["ARES_LEXICAL_ONLY"] = "1"
     archive = parse_pmc_record(args.archive.read_bytes(), PMC) if args.archive else None
     if archive:
@@ -186,6 +190,16 @@ def main():
                 assert table_rows[0]["values"]["90"] == {"value": "31.9", "column": 4}
                 assert bool(actions) == (case == "wrong_age")
         args.output.write_text(json.dumps(reports, ensure_ascii=False, indent=2) + "\n")
+        if args.expect_unreported_control:
+            assert result["assessment"] == "inconclusive" and result["target_archive_in_report_manifest"]
+            assert not result["exact_28_day_any"]
+            gap, = [a for a in result["reviewer_actions"] if a["code"] == "verify_unreported_control_age"]
+            assert not any(a["code"] == "verify_curing_age" for a in result["reviewer_actions"])
+            cell = gap["table_cell"]
+            assert (cell["table"], cell["sample"], cell["age_days"], cell["row"], cell["column"],
+                    cell["reported_marker"]) == ("Table 3", "Ref. PC_FPP_0%", 90, 3, 4, "n.a.")
+            source, = [c for c in result["citations"] if c["label"] in gap["citations"]]
+            assert source["study_id"] == DOI and source["source_trace"]["archive_sha256"] == cell["archive_sha256"]
         if args.simulate_xml_outage:
             assert result["collection"].get("table_archive") == {
                 "pmcid": PMC, "provider": "NCBI PMC OAI", "status": "collected",
