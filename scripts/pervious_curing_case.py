@@ -150,7 +150,7 @@ def main():
     parser.add_argument("--expect-table-fix", action="store_true",
                         help="Verify the known three-case development behavior in provided-archive mode.")
     parser.add_argument("--simulate-xml-outage", action="store_true",
-                        help="Block Europe PMC XML only. Assert fresh wrong-age recovery via official NCBI JATS.")
+                        help="Block Europe PMC XML only. Assert fresh recovery via official NCBI JATS.")
     parser.add_argument("--expect-unreported-control", action="store_true",
                         help="Require the original no-fiber 90-day unavailable cell and abstention.")
     parser.add_argument("--output", type=Path, required=True)
@@ -160,8 +160,9 @@ def main():
         parser.error("Choose from: " + ", ".join(CLAIMS))
     if args.expect_table_fix and args.archive is None:
         parser.error("--expect-table-fix requires a verified --archive")
-    if args.simulate_xml_outage and (args.archive or args.cases != ["wrong_age"]):
-        parser.error("--simulate-xml-outage requires the unseeded wrong_age case")
+    if args.simulate_xml_outage and (args.archive or (args.cases != ["wrong_age"]
+                                      and not (args.expect_unreported_control and args.cases == ["unmeasured"]))):
+        parser.error("--simulate-xml-outage requires the unseeded wrong_age or strict unmeasured case")
     if args.expect_unreported_control and args.cases != ["unmeasured"]:
         parser.error("--expect-unreported-control requires the unmeasured case")
     os.environ["ARES_LEXICAL_ONLY"] = "1"
@@ -204,8 +205,10 @@ def main():
             assert result["collection"].get("table_archive") == {
                 "pmcid": PMC, "provider": "NCBI PMC OAI", "status": "collected",
             }, "The discovered target did not upgrade from BioC to official JATS"
-            assert result["target_archive_in_report_manifest"] and result["exact_28_day_first"]
-            assert any(a["code"] == "verify_curing_age" for a in result["reviewer_actions"])
+            assert result["target_archive_in_report_manifest"]
+            if case == "wrong_age":
+                assert result["exact_28_day_first"]
+                assert any(a["code"] == "verify_curing_age" for a in result["reviewer_actions"])
         print({k: v for k, v in reports[-1].items()
                if k in ("case", "mode", "target_origins_in_project", "assessment",
                         "exact_28_day_first", "exact_28_day_any")}, flush=True)

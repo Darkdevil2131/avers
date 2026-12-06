@@ -351,6 +351,14 @@ def discovery_query(question):
     return question
 
 
+def control_prose_for_lookup(text):
+    # This is only a source-discovery gate. A BioC passage cannot itself
+    # verify the missing result; that requires the same paper's native XML.
+    normal = _normal(text)
+    return all(phrase in normal for phrase in
+               ("pervious concrete", "compressive strength", "control mix pc_fpp_0%"))
+
+
 def missing_control_cell(document, age):
     """Only a publisher's explicit unavailable marker in the exact control row."""
     if document.get("tables_bounded"):

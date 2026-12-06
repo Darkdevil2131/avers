@@ -153,7 +153,7 @@ class ResearchEngine:
             research_plan = plan(run["question"])
             research_plan["mode"] = "evidence_only" if evidence_only else "investigate"
             research_plan["budgets"]["crossref_searches"] = int(crossref)
-            if table_request and claimed["external"]:
+            if (table_request or control_discovery) and claimed["external"]:
                 research_plan["budgets"]["native_table_lookups"] = 1
             if archive_lookup and crossref and claimed["external"]:
                 research_plan["budgets"]["archive_identifier_lookups"] = 1
@@ -335,7 +335,7 @@ class ResearchEngine:
 
             collector = EvidenceCollector(
                 self.provider, store_sources, event, stopped, bool(claimed["external"]),
-                table_request=table_request, table_time=lambda: (inference_timeout(15) or 0) >= 14,
+                table_request=table_request, control_table_request=control_discovery, table_time=lambda: (inference_timeout(15) or 0) >= 14,
             )
             collection = collector.audit
             parallel_work = None

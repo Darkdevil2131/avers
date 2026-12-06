@@ -136,3 +136,11 @@ measured answer in its queries, a verified downloadable original, and the
 exact `n.a.` cell for Ref. PC_FPP_0%, Table 3, row 3, column 4. The assessment
 must stay inconclusive and the draft and replay must remain unchanged.
 An upstream miss is a failed discovery probe, not scientific evidence.
+
+If live collection returns the same study in BioC format without the table,
+a matching control identifier can trigger one bounded fetch for its native
+NCBI JATS copy. The result is used only if DOI, PMC identity, license, archive
+hash and the unavailable control cell verify. Otherwise the BioC copy is
+kept as partial evidence. Run the same strict probe with
+`--simulate-xml-outage` to exercise this fallback without mocking catalogue
+search, BioC or NCBI OAI.
