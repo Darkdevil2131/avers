@@ -1,0 +1,31 @@
+# Eps Ind A: trace a Webb observation to the archive
+
+The [peer-reviewed original study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11424479/)
+reports Eps Ind A observed with JWST/MIRI at 10.65 and 15.50 μm. In Data
+availability the authors direct readers to MAST and name General Observer
+programme 2243. The [STScI Cycle 1 programme list](https://www.stsci.edu/jwst/science-execution/approved-programs/general-observers/cycle-1-go)
+also lists 2243 under MIRI/Coronagraphy. The bytes parsed here are the
+official CC BY 4.0 NCBI JATS article, not FITS images.
+
+The baseline finds the exact wavelength passage and the MAST link but omits
+the programme in both the report and claim-review PDF. The extended
+data-availability parser keeps the explicitly named programme with the
+verified archive hash. It does not take Spitzer or VLT programme numbers
+from the same paragraph, invent an observation/visit number, or treat this
+publisher pointer as a downloaded dataset or verified independent exposure.
+The report remains inconclusive without reviewed direction.
+
+Reproduce through the authenticated draft upload, queue, worker, report and
+PDF. The probe verifies the source bytes, authorized download, outsider
+denial and replay. The baseline fails the exact programme assertion.
+
+```sh
+curl -fsSL --max-time 60 \
+  'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A11424479' \
+  -o /tmp/ares-eps-ind-a.xml
+python -m scripts.space_archive_pointer_case --archive /tmp/ares-eps-ind-a.xml
+# Separate end-to-end discovery attempt with no preloaded paper:
+python -m scripts.space_archive_pointer_case
+```
+
+This is a single development case, not independent Space validation.
