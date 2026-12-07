@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from ares.api import create_app
 from ares.documents import parse_pmc_record
 from ares.replay import verify_findings
+from ares.space_imaging import POLICY
 from scripts.pervious_curing_case import authored_note
 
 DOI = "10.1038/s41586-024-07837-8"
@@ -59,13 +60,22 @@ def observe(archive):
             report = get(run + "/report").json()
             for query in report["collection"]["queries"]:
                 assert all(x not in query["query"].casefold() for x in (DOI, PMC.lower(), "2243", "10.65", "15.50"))
+            if archive is None:
+                assert all('"Eps Ind A"' in query["query"] for query in report["collection"]["queries"])
+                assert report["collection"]["queries"][0]["query"] == '"Eps Ind A" AND (MIRI OR JWST)'
             assert report["assessment"] == "inconclusive"
             assert verify_findings(get(run + "/replay.json").json())["match"]
             assert get(draft + "/original.pdf").content == original
             assert client.get(draft + "/original.pdf", headers={"Authorization": "Bearer " + outsider}).status_code == 404
+            print(json.dumps({"discovery_queries": report["collection"]["queries"],
+                              "collection_errors": report["collection"]["errors"],
+                              "retrieved_studies": [c["study_id"] for c in report["citations"]]}), flush=True)
             citations = [c for c in report["citations"] if c["study_id"] == DOI]
-            assert any(re.search(r"10\.65 and 15\.50\s*[μµ]m", c["quote"]) for c in citations), citations
-            citation = next(c for c in citations if c.get("data_locations"))
+            exact = [c for c in citations if c.get("imaging_methods_policy") == POLICY
+                     and re.search(r"10\.65 and 15\.50\s*[μµ]m", c["quote"])]
+            assert len(exact) == 1, [c["quote"][:400] for c in citations]
+            citation, = exact
+            assert citation.get("data_locations"), "Exact methods citation must retain original archive provenance."
             pointer = next(p for p in citation["data_locations"] if p["archive"] == "MAST")
             raw = get(run + f'/sources/{citation["source_id"]}/original').content
             assert hashlib.sha256(raw).hexdigest() == pointer["archived_article_sha256"]

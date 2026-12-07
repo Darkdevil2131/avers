@@ -29,3 +29,22 @@ python -m scripts.space_archive_pointer_case
 ```
 
 This is a single development case, not independent Space validation.
+
+## Natural-language discovery and exact methods recovery
+
+The earlier natural-language search split the target into generic tokens. A
+shorter query could find the paper without returning the relevant methods
+passage. The bounded discovery path now keeps a supported Bayer primary
+designation together, when the draft fingerprint and approved question both
+name the target and specify MIRI coronagraphy. It prefers the official XML
+archive for initial papers so the full Data availability section can survive
+collection. It neither supplies a paper ID nor sends the draft's proposed
+measurements to the literature providers.
+
+Within already retrieved, verified XML originals, ARES can recover one
+contiguous methods sentence that explicitly names the same primary target,
+the instrument, coronagraph, observing action and filters or wavelengths.
+It retains exact offsets for replay. A companion-only mention, a model
+discussion or catalogue metadata cannot stand in for that sentence. This is
+retrieval, not a reviewed scientific verdict; the archive pointer is not
+proof that the observation files were downloaded or independently verified.
