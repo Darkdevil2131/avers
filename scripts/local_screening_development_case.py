@@ -126,6 +126,11 @@ def main():
         assert all(row["screen_status"] == "completed" and row["pairs_attempted"] > 0
                    and row["exported_stance"] == row["expected_development_stance"]
                    for row in checks), "Pinned model did not produce the expected real-original development results"
+        assert all(row["exact_in_cited_passages"] and row["any_exact_result"]
+                   for row in checks if row["case"] != "unmeasured_population"), (
+            "The adult comparisons must cite both original day-level values, not just the expected stance."
+        )
+        assert all(row["researcher_assessment"] == "inconclusive" for row in checks)
 
 
 if __name__ == "__main__":

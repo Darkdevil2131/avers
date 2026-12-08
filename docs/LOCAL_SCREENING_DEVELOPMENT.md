@@ -61,3 +61,20 @@ not an independent accuracy improvement.
 ```sh
 python -m scripts.local_screening_development_case   --archive /tmp/ares-step-study.xml --output /tmp/ares-screen-variant.json   --question 'iPhone versus pedometer mean step count steps per day results significant difference'
 ```
+
+## December 8 integration review
+
+Using the same archived source and pinned CPU model, main and the Webb PR
+produced identical citations and missed the reversed comparison when the
+exact paired measurement was absent. Supplying either exact source result
+sentence directly produced opposition for the reversal and abstention for
+the children control. The review candidate uses a neutral results-oriented
+local retrieval query only for the explicitly scoped adult, free-living,
+cross-sectional device comparison. The author query remains unchanged for
+the screen and report, and other populations or qualifiers keep the usual
+retrieval path. It does not change the model, human verdict, or external
+literature query. The default-query CI probe now requires both exact values
+in an adult finding in addition to the expected advisory stance.
+
+This is a single provided-archive test of a known case, not independent
+scientific validation or proof of generalized measurement accuracy.

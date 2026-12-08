@@ -222,3 +222,24 @@ def test_publisher_data_availability_pointer_is_scoped_and_traceable_in_report(t
     assert report["assessment"] == "inconclusive"
     [pointer] = report["citations"][0]["data_locations"]
     assert pointer == {**entry, "archived_article_sha256": doc["document"]["original_sha256"]}
+
+
+def test_expanded_jwst_programme_never_borrows_other_telescope_or_observation():
+    # Parser fixtures; original-paper verification is a separate development run.
+    fixture = XML.replace(b'<article-meta>', b'<article-meta><article-id pub-id-type="pmc">123</article-id>')
+    template = b'''<back><notes notes-type="data-availability"><p>
+      %s <ext-link xlink:href="https://mast.stsci.edu">MAST</ext-link>.
+      Spitzer data were collected through programmes 90 and 41 (observation #9).
+      <ext-link xlink:href="https://irsa.ipac.caltech.edu">Spitzer</ext-link>.
+    </p></notes>'''
+    for sentence, programme in [
+        (b"JWST data were collected through the General Observer programme 1234.", "1234"),
+        (b"JWST observations were obtained under General Observer program 1234.", "1234"),
+        (b"Hubble data were collected through the General Observer programme 1234.", None),
+        (b"JWST observations were obtained under General Observer program 1234.2.", None),
+        (b"JWST observations were obtained under General Observer program 1234. JWST programme 5678.", None),
+    ]:
+        [pointer] = parse_jats(fixture.replace(b"<back>", template % sentence), "PMC123")["document"]["data_locations"]
+        assert pointer["programme"] == programme
+        assert pointer["observation"] is None
+        assert pointer["reuse_status"] == "unverified"

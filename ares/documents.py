@@ -123,6 +123,18 @@ def _mast_data_locations(root):
         if kind != "data-availability" and heading != "data availability":
             continue
         for number, paragraph in enumerate(section.findall("./p"), 1):
+            text = _text(paragraph)
+            direct = set(re.findall(r"\bJWST\s+program(?:me)?\s+(?:ERS\s+|GO\s+)?(\d{1,6})\b", text, re.I))
+            expanded = set(re.findall(
+                r"\bJWST\s+(?:data|observations)\s+were\s+(?:collected|obtained|taken)\s+"
+                r"(?:through|under|as\s+part\s+of)\s+(?:the\s+)?General\s+Observer\s+"
+                r"program(?:me)?\s+(\d{1,6})\b(?!\.\d)", text, re.I))
+            programmes = direct | expanded
+            # Papers listing several telescopes in one paragraph may attach
+            # unrelated observation IDs to the others. The expanded wording
+            # identifies only the programme, not a visit or exposure.
+            observations = (set(re.findall(r"\bobservation\s*#\s*(\d{1,6})\b", text, re.I))
+                            if direct and not expanded else set())
             for link in paragraph.iter("ext-link"):
                 href = link.get("{http://www.w3.org/1999/xlink}href", "")
                 # Non-networking parser. Only an exact official HTTPS origin
@@ -134,9 +146,6 @@ def _mast_data_locations(root):
                 if (u.scheme != "https" or u.netloc != "mast.stsci.edu" or u.query
                         or len(href) > 500 or re.search(r"[\x00-\x20\x7f\\]", href)):
                     continue
-                text = _text(paragraph)
-                programmes = set(re.findall(r"\bJWST\s+program(?:me)?\s+(?:ERS\s+|GO\s+)?(\d{1,6})\b", text, re.I))
-                observations = set(re.findall(r"\bobservation\s*#\s*(\d{1,6})\b", text, re.I))
                 key = (href, next(iter(programmes)) if len(programmes) == 1 else None,
                        next(iter(observations)) if len(observations) == 1 else None)
                 if key in seen:

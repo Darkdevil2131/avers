@@ -104,3 +104,22 @@ def test_recovery_reads_only_the_scoped_archive_and_preserves_citation_budget():
     assert result[0]["text"] == row["text"][result[0]["start_offset"]:result[0]["end_offset"]]
     row = None
     assert recover_passage(DB(), "owner-project", passages, "source-id", "excluded-upload", wanted("81")) == passages
+
+
+def test_no_fiber_lookup_requires_matching_original_with_explicit_missing_cell():
+    bioc, xml = records()
+    bioc["text"] = "Pervious concrete compressive strength for the control mix PC_FPP_0%."
+    calls = []
+    collector, stored = runner(lambda pmcid: calls.append(pmcid) or xml)
+    collector.table_request = None
+    collector.control_table_request = {"age": "90"}
+    collector.accept_document([], "PMC41", 0, bioc)
+    collector.accept_document([], "PMC41", 0, bioc)
+    assert calls == ["PMC41"] and stored[0] == xml
+    assert collector.audit["table_archive"]["status"] == "collected"
+    collector, stored = runner(lambda _: xml)
+    collector.table_request = None
+    collector.control_table_request = {"age": "28"}
+    collector.accept_document([], "PMC41", 0, bioc)
+    assert stored == [bioc]
+    assert collector.audit["table_archive"]["status"] == "no_verified_table"

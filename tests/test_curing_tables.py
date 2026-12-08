@@ -52,7 +52,26 @@ def test_binds_archive_prose_to_absolute_result_and_rejects_normalized_cells():
     assert tables.rank_findings(marked, [])[0]["statement"] == c["quote"]
     assert tables.outcome_check(claim, marked)["code"] == "verify_curing_age"
     assert tables.outcome_check(wanted("80.0"), marked) is None
-    assert tables.outcome_check(wanted("1.06"), marked) is None
+    # A normalized value in a different column never becomes the reported MPa.
+    discrepancy = tables.outcome_check(wanted("1.06"), marked)
+    assert discrepancy["code"] == "verify_reported_curing_value"
+    assert "80.0 MPa at 28 days" in discrepancy["observed"]
+    assert discrepancy["target"] == "results, logical row 4, column 2"
+
+
+def test_reported_cell_flags_disagreement_but_not_rounding_or_unbound_evidence():
+    citations, archive = fixture()
+    claim = wanted("42.0")
+    assert tables.outcome_check(claim, citations) is None
+    marked = tables.annotate(citations, claim, archive)
+    assert tables.outcome_check(claim, marked) == {
+        "code": "verify_reported_curing_value", "citations": ["S1"],
+        "observed": "Table 3 reports 80.0 MPa at 28 days for pc_fpp_0.5%; the draft says 42.0 MPa.",
+        "action": "Check the draft value against this table cell. This discrepancy applies to the "
+                  "cited experiment only; it does not rule out a different study or mix.",
+        "target": "results, logical row 4, column 2",
+    }
+    assert tables.outcome_check(wanted("80.04"), marked) is None
 
 
 def test_abstains_without_matching_archive_conditions_or_prose():
@@ -78,3 +97,22 @@ def test_discovery_query_uses_only_explicit_public_facets():
     assert tables.discovery_query(question) == '"pervious concrete" AND "plastic fibers" AND "bulk volume"'
     for shorter in ("pervious concrete with plastic fibers", "concrete with plastic fibers by bulk volume"):
         assert tables.discovery_query(shorter) == shorter
+
+
+def test_unreported_control_is_separate_from_positive_measurement_binding():
+    material = "Pervious concrete control mix without plastic fibers, silica fume or fly ash"
+    quote = f"{material} had a compressive strength of 28.8 MPa at 90 days."
+    context = {"conditions": material, "units": "MPa", "outcome": "compressive strength", "timeframe": "90 days"}
+    assert tables.control_discovery_request(quote, context)
+    assert tables.request(quote, context) is None
+    assert tables.control_discovery_request(quote, dict(context, timeframe="28 days")) is None
+    _, archive = fixture()
+    doc = archive["source"][1]
+    cell = tables.missing_control_cell(doc, "90")
+    assert (cell["row"], cell["column"], cell["reported_marker"]) == (3, 3, "n.a.")
+    assert tables.missing_control_cell(doc, "28") is None
+    doc["tables"][1]["rows"][2][2]["text"] = ""
+    assert tables.missing_control_cell(doc, "90") is None
+    doc["tables"][1]["rows"][2][2]["text"] = "n.a."
+    doc["tables"][0]["rows"][2][0]["text"] = "PC-SF—pervious concrete with silica fume"
+    assert tables.missing_control_cell(doc, "90") is None
