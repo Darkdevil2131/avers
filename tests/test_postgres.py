@@ -144,3 +144,21 @@ def test_postgres_excludes_registered_drafts_from_draft_evidence(monkeypatch):
     app = create_app(os.environ["ARES_TEST_POSTGRES"], {"draft-regression": "d" * 40})
     with TestClient(app, headers={"Authorization": "Bearer " + "d" * 40}) as api:
         check_project_drafts_are_not_independent(api)
+
+
+def test_postgres_concurrent_draft_retry(monkeypatch):
+    from ares.api import create_app
+    from ares.postgres import PRINCIPAL
+    from test_draft_packet import check_draft_retry, pytestmark as pdf_requirement
+
+    if pdf_requirement.args[0]:
+        pytest.skip("PDF tools are required for the retry integration test")
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
+    keys = {"retry-owner": "q"*40, "retry-outsider": "b"*40}
+    context = PRINCIPAL.set("retry-owner")
+    try:
+        with TestClient(create_app(os.environ["ARES_TEST_POSTGRES"], keys, auto_process=False),
+                        headers={"Authorization": "Bearer " + keys["retry-owner"]}) as api:
+            check_draft_retry(api, external=False)
+    finally:
+        PRINCIPAL.reset(context)

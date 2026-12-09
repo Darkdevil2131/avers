@@ -149,7 +149,11 @@ class ResearchEngine:
                                       and compression_results.material_query(run["question"]))
             archive_lookup = compression_lookup or measurement_request is not None
             specialist_domain = specialist_review.choose(draft_context)
-            paired_steps = step_comparison.scoped(run["question"], draft_context)
+            paired_steps = step_comparison.scoped(run["question"], draft_context) or bool(
+                draft and step_comparison.scoped_draft_statement(run["question"], draft["quote"], draft_context)
+            )
+            population_review = bool(draft and step_comparison.needs_population_review(
+                run_selected_claim["statement"], draft_context))
             imaging_target = space_imaging.target(run["question"], draft_context)
             space_case = space_review.recognized_object(draft_context.get("subject", ""))
             space_ranking = space_review.can_rank_observations(draft_context)
@@ -499,7 +503,8 @@ class ResearchEngine:
                 eligible = [c for c in citations if c.get("source_trace", {}).get("status") not in NONPRIMARY]
                 screening = claim_review.screen(eligible, selected_claim["statement"], stopped,
                                                 selector_policy=self.finding_policy if self.selector else rationale_ranker.POLICY,
-                                                policy=self.claim_review_policy)
+                                                policy=self.claim_review_policy,
+                                                population_review_required=population_review)
                 screening["claim_id"] = selected_claim["id"]
                 event("claim_screened", {"policy": screening["policy"], "status": screening["status"],
                                          "pairs_attempted": screening["attempted"]})
@@ -581,6 +586,14 @@ class ResearchEngine:
                         "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
                     })
                 next_steps = evidence_next_steps(comparison, criticism, collection, reviewed_claim, citations)
+                if population_review:
+                    next_steps.insert(0, {
+                        "code": "population_review_required", "citations": [],
+                        "observed": "An adult device comparison cannot establish a result for children.",
+                        "action": "Find an original study measuring both devices in the claimed age group. "
+                                  "Check the enrollment ages and protocol before recording a direction.",
+                        "target": "results from the claimed age group",
+                    })
                 if draft and (measurement_check := veneer_measurements.mismatch(run["question"], citations)):
                     next_steps.insert(0, measurement_check)
                 if measurement_request and (row_check := measurement_audit.outcome_check(measurement_request, citations)):

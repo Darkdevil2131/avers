@@ -26,12 +26,26 @@ CLAIMS = {
     "reversed": ("The mean step count measured using the iPhone was higher than that measured using the pedometer.",
                  "contradiction"),
     "unmeasured_population": ("In children the mean step count measured using the iPhone was lower than that measured using the pedometer.",
-                              "insufficient"),
+                              None),
+}
+
+BATCH_CLAIMS = {
+    "batch_direction": ("The mean step count measured using the iPhone was lower than that measured using the pedometer.",
+                        "support"),
+    "batch_reversed": ("The iPhone measured a higher mean daily step count than the pedometer.", "contradiction"),
+    "batch_rephrased": ("The mean daily step count was higher with the iPhone than with the pedometer.", "contradiction"),
+    "batch_unmeasured_population": (
+        "In children the mean step count measured using the iPhone was lower than that measured using the pedometer.",
+        None),
 }
 
 
-def probe(case, archive, archive_hash, folder, question=QUESTION):
-    statement, expected = CLAIMS[case]
+
+def probe(case, archive, archive_hash, folder, question=QUESTION, *, batch=False):
+    statement, expected = (BATCH_CLAIMS if batch else CLAIMS)[case]
+    if batch:
+        question = statement
+    unmeasured = case.endswith("unmeasured_population")
     case_dir = folder / case
     case_dir.mkdir()
     token = "a" * 40
@@ -57,20 +71,32 @@ def probe(case, archive, archive_hash, folder, question=QUESTION):
         draft_path = project + f"/sources/{draft}"
         offered = get(draft_path + "/draft-excerpts")
         excerpt = next(x for x in offered["candidates"] if x["quote"] == statement)
-        claim = post(draft_path + "/draft-claims", json={
+        selection = {
             **{f: excerpt[f] for f in ("page", "start_offset", "end_offset")}, "source_digest": offered["source_digest"],
             "fingerprint": {"subject": "iPhone", "outcome": "physical activity",
                             "measurement": "step count", "study_design": "cross-sectional",
-                            "population_or_material": "children" if case == "unmeasured_population" else "healthy adults",
+                            "population_or_material": "children" if unmeasured else "healthy adults",
                             "conditions": "free-living"},
-        })["id"]
+        }
         with app.state.storage.connect() as db:
             app.state.storage.add_source(db, project_id, archive, "researcher")
-        job = post(project + "/runs", json={"question": question, "claim_id": claim,
-                                           "mode": "evidence_only", "external": False, "crossref": False})
+        if batch:
+            response = post(draft_path + "/draft-batch", json={"excerpts": [selection], "external": False})
+            assert response["jobs_created"] == 1
+            queued, = response["runs"]
+            job = {"id": queued["run_id"], "status": queued["status"]}
+        else:
+            claim = post(draft_path + "/draft-claims", json=selection)["id"]
+            job = post(project + "/runs", json={"question": question, "claim_id": claim,
+                                               "mode": "evidence_only", "external": False, "crossref": False})
         assert job["status"] == "queued" and app.state.engine.run_once()
         path = project + "/runs/" + job["id"]
         report = get(path + "/report")
+        assert report["question"] == question
+        if batch:
+            [item] = get(draft_path + "/draft-packet")["items"]
+            assert (item["run_id"], item["draft_quote"], item["status"]) == (job["id"], statement, "completed")
+            assert api.get(draft_path + "/original.pdf").raise_for_status().content == document.getvalue()
         capture = case_dir / "capture"
         capture_runs(api, claim_input, {case: {"project_id": project_id, "run_id": job["id"],
                                               "corpus_sha256": archive_hash}},
@@ -89,9 +115,12 @@ def probe(case, archive, archive_hash, folder, question=QUESTION):
                 "pairs_attempted": screen["attempted"],
                 "model_signals": [i["signal"] for i in screen["items"] if i["reason"] == "model_prediction"],
                 "exact_in_cited_passages": exact_in_cited_passages,
-                "first_exact_result": bool(marks and marks[0]) if case != "unmeasured_population" else None,
-                "any_exact_result": any(marks) if case != "unmeasured_population" else None,
-                "adult_result_retrieved_as_context": any(marks) if case == "unmeasured_population" else None,
+                "first_exact_result": bool(marks and marks[0]) if not unmeasured else None,
+                "any_exact_result": any(marks) if not unmeasured else None,
+                "adult_result_retrieved_as_context": any(marks) if unmeasured else None,
+                "query_scope": report["retrieval"].get("query_scope"),
+                "population_review_step": any(step["code"] == "population_review_required"
+                                              for step in report["evidence_next_steps"]),
                 "specialist_domain": (report.get("domain_specialist") or {}).get("domain"),
                 "provenance_candidates_checked": len((report.get("domain_provenance_critic") or {}).get("candidates", [])),
                 "researcher_assessment": report["assessment"], "verified_worker_completed_at": ledger["completed_at"]}
@@ -103,6 +132,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--require-screen", action="store_true", help="Require verified originals to reach actual model screening")
     parser.add_argument("--question", default=QUESTION, help="Run a clearly labeled development query variant")
+    parser.add_argument("--batch", action="store_true", help="Use the combined draft-review queue entry point")
     args = parser.parse_args()
     # The archive and model must already be present. No external key or inference API.
     os.environ.update(ARES_LEXICAL_ONLY="1", ARES_CLAIM_REVIEW=POLICY, HF_HUB_OFFLINE="1")
@@ -114,23 +144,34 @@ def main():
     _, session = load()
     assert session.get_providers() == ["CPUExecutionProvider"]
     with TemporaryDirectory(prefix="ares-cpu-screen-") as temporary:
-        checks = [probe(case, archive, archive_hash, Path(temporary), args.question) for case in CLAIMS]
+        cases = BATCH_CLAIMS if args.batch else CLAIMS
+        checks = [probe(case, archive, archive_hash, Path(temporary), args.question, batch=args.batch)
+                  for case in cases]
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump({"scope": "public_development_provided_archive_only", "doi": DOI,
-                   "query": args.question, "archive_sha256": archive_hash, "model_revision": REVISION, "model_sha256": MODEL_SHA,
+                   "entry_point": "draft_batch" if args.batch else "single_claim",
+                   "query": None if args.batch else args.question, "archive_sha256": archive_hash, "model_revision": REVISION, "model_sha256": MODEL_SHA,
                    "runtime": "CPUExecutionProvider", "cases": checks}, stream, indent=2)
         stream.write("\n")
     for check in checks:
         print(json.dumps(check))
     if args.require_screen:
+        adult = [row for row in checks if not row["case"].endswith("unmeasured_population")]
+        protected = [row for row in checks if row["case"].endswith("unmeasured_population")]
         assert all(row["screen_status"] == "completed" and row["pairs_attempted"] > 0
                    and row["exported_stance"] == row["expected_development_stance"]
-                   for row in checks), "Pinned model did not produce the expected real-original development results"
+                   for row in adult), "Pinned model did not produce the expected real-original development results"
+        assert all(row["screen_status"] == "population_review_required" and row["pairs_attempted"] == 0
+                   and row["exported_stance"] is None and row["model_signals"] == [] and row["population_review_step"]
+                   for row in protected), "Adult evidence must not produce an automated stance for children"
         assert all(row["exact_in_cited_passages"] and row["any_exact_result"]
-                   for row in checks if row["case"] != "unmeasured_population"), (
+                   for row in checks if not row["case"].endswith("unmeasured_population")), (
             "The adult comparisons must cite both original day-level values, not just the expected stance."
         )
         assert all(row["researcher_assessment"] == "inconclusive" for row in checks)
+        if args.batch:
+            assert all((row["query_scope"] is None) == row["case"].endswith("unmeasured_population")
+                       for row in checks)
 
 
 if __name__ == "__main__":
