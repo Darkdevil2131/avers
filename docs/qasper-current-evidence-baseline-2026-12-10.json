@@ -1,0 +1,309 @@
+{
+  "mode": "evidence_only",
+  "model_sha256": null,
+  "users": 30,
+  "rounds": 1,
+  "health_checks": 4,
+  "health_max_ms": 8.24,
+  "submission_start_spread_ms": [
+    40.23
+  ],
+  "grounding_policy": "sentence-id-v1",
+  "configured_cpu_threads": "4",
+  "errors": [],
+  "all_jobs_completed": true,
+  "all_inferences_completed": null,
+  "scope": "One real NLP paper and one reader question per user, offline after preparation, one worker and SQLite.",
+  "limits": [
+    "Paragraph overlap measures retrieval relevance only. No expert scientific assessment.",
+    "No production host, PostgreSQL, or always-on cost verification.",
+    "Reported peak RSS covers one model subprocess on Linux, excluding the API, database and other workers."
+  ],
+  "corpus": "QASPER test v0.3",
+  "corpus_sha256": "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72",
+  "requested_mode_completed": true,
+  "jobs_matching_annotated_paragraph": 13,
+  "jobs_with_first_finding_in_annotated_paragraph": 9,
+  "jobs_with_model_basis_in_annotated_paragraph": 0,
+  "quality_denominator": 30,
+  "jobs_with_verified_generation": 0,
+  "elapsed_seconds": 5.93,
+  "queue_p95_seconds": 3.01,
+  "jobs_with_verified_generation_and_retained_model_candidate": 0,
+  "jobs_with_fallback_and_no_model_candidate": 0,
+  "max_model_process_rss_kib": null,
+  "serving_code_revision": "9f03a5b012aa8d86e07b757c9886192c1b847d3b",
+  "finding_selector": "scifact-study-v2",
+  "jobs": [
+    {
+      "user_index": 0,
+      "paper_id": "1603.00957",
+      "question_id": "55bafa0f7394163f4afd1d73340aac94c2d9f36c",
+      "queue_to_report_seconds": 2.49,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 1,
+      "paper_id": "1603.07252",
+      "question_id": "f2bcfdbebb418e7da165c19b8c7167719432ee48",
+      "queue_to_report_seconds": 2.51,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 2,
+      "paper_id": "1604.02201",
+      "question_id": "b210c3e48c15cdc8c47cf6f4b6eb1c29a1933654",
+      "queue_to_report_seconds": 2.53,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 3,
+      "paper_id": "1606.02601",
+      "question_id": "2b75df325c98b761faf2fecf6e71ac7366eb15ea",
+      "queue_to_report_seconds": 2.57,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": true,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 4,
+      "paper_id": "1606.02892",
+      "question_id": "2686e8d51caff9a19684e0c9984bcb5a1937d08d",
+      "queue_to_report_seconds": 3.54,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 5,
+      "paper_id": "1607.03895",
+      "question_id": "f0404673085517eea708c5e91f32fb0f7728fa08",
+      "queue_to_report_seconds": 2.59,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 6,
+      "paper_id": "1610.03955",
+      "question_id": "9b1382b44dc69f7ee20acf952f7ceb1c3ef83965",
+      "queue_to_report_seconds": 2.61,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 7,
+      "paper_id": "1610.07149",
+      "question_id": "97055ab0227ed6ac7a8eba558b94f01867bb9562",
+      "queue_to_report_seconds": 2.63,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 8,
+      "paper_id": "1610.09722",
+      "question_id": "742d5e182b57bfa5f589fde645717ed0ac3f49c2",
+      "queue_to_report_seconds": 2.65,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": true,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 9,
+      "paper_id": "1611.01884",
+      "question_id": "05118578b46e9d93052e8a760019ca735d6513ab",
+      "queue_to_report_seconds": 2.68,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": true,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 10,
+      "paper_id": "1611.04234",
+      "question_id": "fcdbaa08cccda9968f3fd433c99338cc60f596a7",
+      "queue_to_report_seconds": 2.72,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 11,
+      "paper_id": "1612.02695",
+      "question_id": "bb7c80ab28c2aebfdd0bd90b22a55dbdf3a8ed5b",
+      "queue_to_report_seconds": 2.73,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 12,
+      "paper_id": "1701.03578",
+      "question_id": "fc62549a8f0922c09996a119b2b6a8b5e829e989",
+      "queue_to_report_seconds": 2.76,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": true,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 13,
+      "paper_id": "1703.04357",
+      "question_id": "7cf44877dae8873139aede381fb9908dd0c546c4",
+      "queue_to_report_seconds": 2.77,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 14,
+      "paper_id": "1703.05320",
+      "question_id": "50bcbb730aa74637503c227f022a10f57d43f1f7",
+      "queue_to_report_seconds": 2.79,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": true,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 15,
+      "paper_id": "1704.03279",
+      "question_id": "73d87f6ead32653a518fbe8cdebd81b4a3ffcac0",
+      "queue_to_report_seconds": 2.81,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": true,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 16,
+      "paper_id": "1704.06851",
+      "question_id": "b78bb6fe817c2d4bc69236df998f546e94c3ee21",
+      "queue_to_report_seconds": 2.82,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": true,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 17,
+      "paper_id": "1704.08390",
+      "question_id": "7b76b8b69246525a48c0a8ca0c42db3319cd10a5",
+      "queue_to_report_seconds": 2.83,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": true,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 18,
+      "paper_id": "1705.10272",
+      "question_id": "c7d3bccee59ab683e6bf047579bc6eab9de9d973",
+      "queue_to_report_seconds": 2.85,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 19,
+      "paper_id": "1706.08568",
+      "question_id": "a526c63fc8dc1b79702b481b77e3922d7002d973",
+      "queue_to_report_seconds": 2.89,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 20,
+      "paper_id": "1707.02892",
+      "question_id": "5752c8d333afc1e6c666b18d1477c8f669b7a602",
+      "queue_to_report_seconds": 2.89,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 21,
+      "paper_id": "1707.05589",
+      "question_id": "58a3cfbbf209174fcffe44ce99840c758b448364",
+      "queue_to_report_seconds": 2.92,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 22,
+      "paper_id": "1707.07568",
+      "question_id": "79258cea30cd6c0662df4bb712bf667589498a1f",
+      "queue_to_report_seconds": 2.94,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 23,
+      "paper_id": "1708.01065",
+      "question_id": "4e63454275380787ebd0e38aa885977332ab33af",
+      "queue_to_report_seconds": 2.97,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": true,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 24,
+      "paper_id": "1708.05482",
+      "question_id": "9ea3669528c2b295f21770cb7f70d0c4b4389223",
+      "queue_to_report_seconds": 1.8,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 25,
+      "paper_id": "1708.07252",
+      "question_id": "22375aac4cbafd252436b756bdf492a05f97eed8",
+      "queue_to_report_seconds": 2.99,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 26,
+      "paper_id": "1708.07690",
+      "question_id": "0bb97991fc297aa5aed784568de52d5b9121f920",
+      "queue_to_report_seconds": 3.01,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 27,
+      "paper_id": "1709.05295",
+      "question_id": "74cc0300e22f60232812019011a09df92bbec803",
+      "queue_to_report_seconds": 1.87,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    },
+    {
+      "user_index": 28,
+      "paper_id": "1709.05453",
+      "question_id": "3a01dc85ac983002fd631f1c28fc1cbe16094c24",
+      "queue_to_report_seconds": 1.92,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": true
+    },
+    {
+      "user_index": 29,
+      "paper_id": "1709.06136",
+      "question_id": "55e3daecaf8030ed627e037992402dd0a7dd67ff",
+      "queue_to_report_seconds": 1.97,
+      "citation_integrity": true,
+      "first_finding_in_annotated_paragraph": false,
+      "annotated_paragraph_selected": false
+    }
+  ]
+}

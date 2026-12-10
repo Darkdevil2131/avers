@@ -39,5 +39,16 @@ jobs:
           ARES_REASONER_MODEL: state/reasoner/qwen2.5-1.5b-instruct-q4_k_m.gguf
           HF_HUB_OFFLINE: '1'
           ARES_PROPOSAL_GROUNDING: ${{ matrix.corpus == 'qasper' && 'sentence-id-v1' || 'verbatim-v1' }}
-          ARES_FINDING_SELECTOR: ${{ matrix.corpus == 'qasper' && 'scifact-linear-v1' || 'study-diverse-lexical-v4' }}
+          ARES_FINDING_SELECTOR: ${{ matrix.corpus == 'qasper' && 'scifact-study-v2' || 'study-diverse-lexical-v4' }}
+          ARES_REASONER_CPU_THREADS: '4'
+          ARES_LEXICAL_ONLY: '1'
+          ARES_CLAIM_REVIEW: 'off'
         run: PYTHONPATH=. python scripts/inference_soak_check.py --corpus ${{ matrix.corpus }} --users 30 --rounds 1 --output /tmp/inference.json
+      - name: Preserve the measurement receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-inference-${{ matrix.corpus }}
+          path: /tmp/inference.json
+          if-no-files-found: warn
+          retention-days: 14
