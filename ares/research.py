@@ -8,6 +8,7 @@ from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
 from .source_trace import NONPRIMARY, load_trace
+from . import sample_table
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
@@ -138,6 +139,8 @@ class ResearchEngine:
             draft = draft_provenance(db, run["project_id"], run_selected_claim["id"]) if run_selected_claim else None
             excluded_draft = draft["digest"] if draft else None
             draft_context = json.loads(run_selected_claim["fingerprint"]) if draft else {}
+            sample_request = sample_table.requested_sample(run["question"]) if draft else None
+            sample_table_documents = {}
             table_request = curing_tables.request(draft["quote"], draft_context) if draft else None
             curing_request = curing_results.request(draft["quote"], draft_context) if draft else None
             measurement_request = measurement_audit.request(draft["quote"], draft_context) if draft else None
@@ -273,6 +276,8 @@ class ResearchEngine:
                                         verified_archive_sources[source_id] = original
                                         if specialist_domain:
                                             verified_domain_sources.add(source_id)
+                                        if sample_request and citation["source_trace"]["format"] == "xml":
+                                            sample_table_documents[source_id] = document
                                         if table_request and citation["source_trace"]["format"] == "xml":
                                             verified_table_sources[source_id] = (original, document)
                                 archive_locations[source_id] = (
@@ -521,6 +526,10 @@ class ResearchEngine:
             inference, proposals, rejected = (investigation[k] for k in ("inference", "proposals", "rejected"))
             comparison, summary = synthesis["comparison"], synthesis["summary"]
             count = comparison["study_identifiers"]
+            sample_statement = draft["quote"] if draft else ""
+            sample_cell = sample_table.review_action(
+                sample_request, citations, sample_table_documents, statement=sample_statement,
+                compare_control=sample_table.wants_control_comparison(run["question"], sample_statement))
 
             with dbs.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
@@ -546,6 +555,10 @@ class ResearchEngine:
                     next_steps.insert(0, measurement_check)
                 if measurement_request and (row_check := measurement_audit.outcome_check(measurement_request, citations)):
                     next_steps.insert(0, row_check)
+                if sample_cell:
+                    next_steps.insert(0, sample_cell)
+                elif sample_request:
+                    next_steps.insert(0, sample_table.unresolved_action(sample_request))
                 if table_request and (table_check := curing_tables.outcome_check(table_request, citations)):
                     next_steps.insert(0, table_check)
                 if curing_request and (curing_check := curing_results.outcome_check(curing_request, citations)):
