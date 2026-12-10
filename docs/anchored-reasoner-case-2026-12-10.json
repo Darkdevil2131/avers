@@ -1,0 +1,23 @@
+{
+  "paper_id": "1610.03955",
+  "question_id": "9b1382b44dc69f7ee20acf952f7ceb1c3ef83965",
+  "policy": "study-v2-anchored-backfill-v1",
+  "evidence_replayed": true,
+  "inference_context": {
+    "policy": "study-v2-anchored-backfill-v1",
+    "citation_labels": [
+      "S1",
+      "S2",
+      "S4"
+    ],
+    "supplemental_citation": "S4"
+  },
+  "reasoner_status": "completed",
+  "reasoner_reason": null,
+  "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "generation_seconds": 14.325,
+  "model_candidates": 1,
+  "model_selected_supplement": false,
+  "assessment": "inconclusive",
+  "scope": "Selected development example; proves the supplemental passage reached the local model, not benchmark accuracy."
+}

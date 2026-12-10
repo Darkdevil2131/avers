@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 import threading
 
-from . import compression_results, veneer_measurements
+from . import anchored_ranker, compression_results, veneer_measurements
 from .study_identifiers import diversify_evidence, evidence_identity
 from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE, screen_draft_citation
 
@@ -102,9 +102,22 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, b
     backfill = {}
     if backfill_sparse and diversify and 0 < len(lexical) < limit:
         initial_count = len(lexical)
-        lexical = storage.search(db,project_id,question,limit=40,per_snapshot=min(limit,40), **scope)
+        if backfill_sparse == 'anchored-v1':
+            initial_sources = {row['source_id'] for row in lexical}
+            lexical_only = os.environ.get('ARES_LEXICAL_ONLY') == '1'
+            eligible = all(not row['origin'].endswith(('_metadata', '_abstract'))
+                           and row['origin'] != 'benchmark_abstract' for row in lexical)
+            if lexical_only and not exclude_draft_inputs and len(initial_sources) == 1 and eligible:
+                wider = storage.search(db,project_id,question,limit=40,per_snapshot=min(limit,40), **scope)
+                initial_ids = {row['id'] for row in lexical}
+                lexical += [dict(row, **{anchored_ranker.TIER: True}) for row in wider
+                            if row['source_id'] in initial_sources and row['id'] not in initial_ids][:limit-initial_count]
+        else:
+            lexical = storage.search(db,project_id,question,limit=40,per_snapshot=min(limit,40), **scope)
         backfill = {'sparse_backfill': {'initial_candidates':initial_count,
                     'expanded_candidates':len(lexical),'per_snapshot_limit':min(limit,40)}}
+        if backfill_sparse == 'anchored-v1':
+            backfill['sparse_backfill']['policy'] = anchored_ranker.POLICY
     reviews = matching_feedback(db, project_id, question)
     def select(rows):
         if not diversify:
