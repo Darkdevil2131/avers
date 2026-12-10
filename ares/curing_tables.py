@@ -1,4 +1,4 @@
-"""A narrow, table-backed check for blended age results in pervious concrete."""
+"""A narrow, table-backed check for measured curing results in pervious concrete."""
 from decimal import Decimal
 import json
 import re
@@ -326,8 +326,26 @@ def outcome_check(wanted, citations):
     claimed = Decimal(wanted["value"])
     alternatives = [(age, cell) for age, cell in row["values"].items()
                     if age != wanted["age"] and Decimal(cell["value"]) == claimed]
-    if Decimal(selected["value"]) == claimed or len(alternatives) != 1:
+    published = Decimal(selected["value"])
+    if published == claimed:
         return None
+    if len(alternatives) != 1:
+        # Flag only discrepancies that cannot be explained by rounding at the
+        # displayed precision of either number. This is not a statistical test.
+        half = Decimal("0.5")
+        rounding_span = half.scaleb(published.as_tuple().exponent) + half.scaleb(claimed.as_tuple().exponent)
+        if abs(published - claimed) <= rounding_span:
+            return None
+        row_number = selected["row"] if row.get("layout") == "specimen_columns" else row["row"]
+        target = f'{row["id"]}, logical row {row_number}, column {selected["column"]}'
+        return {
+            "code": "verify_reported_curing_value", "citations": [citation["label"]],
+            "observed": f'{row["label"]} reports {selected["value"]} MPa at {wanted["age"]} days '
+                        f'for {row["specimen"]}; the draft says {wanted["value"]} MPa.',
+            "action": "Check the draft value against this table cell. This discrepancy applies to the "
+                      "cited experiment only; it does not rule out a different study or mix.",
+            "target": target,
+        }
     other_age, other = alternatives[0]
     if row.get("layout") == "specimen_columns":
         target = f'{row["id"]}, rows {selected["row"]} and {other["row"]}, column {selected["column"]}'
