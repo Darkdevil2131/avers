@@ -136,7 +136,8 @@ class EvidenceCollector:
     """At most two searches and four full-text attempts across both rounds."""
 
     def __init__(self, provider, store_sources, event, stopped, requested, *,
-                 table_request=None, control_table_request=None, table_time=None):
+                 table_request=None, control_table_request=None, table_time=None,
+                 prefer_root_archive=False):
         self.provider = provider
         self.store_sources = store_sources
         self.event = event
@@ -153,6 +154,7 @@ class EvidenceCollector:
         self.references = []
         self.expected_dois = {}
         self.resolved_archive_source = None
+        self.prefer_root_archive = prefer_root_archive
         self.table_request = table_request
         self.control_table_request = control_table_request
         self.table_time = table_time or (lambda: True)
@@ -284,15 +286,15 @@ class EvidenceCollector:
                 self.seen.add(pmcid)
                 batch.append((pmcid, depth))
                 self.audit['fulltext_attempted'] += 1
-                self.event('spider_fetch', {'pmcid': pmcid, 'depth': depth, 'source': 'Europe PMC open-access API'})
+                self.event('spider_fetch', {'pmcid': pmcid, 'depth': depth, 'source': 'open-access archive APIs'})
             if not batch:
                 continue
             if len(batch) > 1:
                 self.event('parallel_document_fetch', {'documents': [pmcid for pmcid, _ in batch]})
                 with ThreadPoolExecutor(max_workers=width) as pool:
-                    results = list(pool.map(self.download, (pmcid for pmcid, _ in batch)))
+                    results = list(pool.map(self.download, *zip(*batch)))
             else:
-                results = [self.download(batch[0][0])]
+                results = [self.download(*batch[0])]
             for (pmcid, depth), result in zip(batch, results):
                 if self.stopped():
                     self.audit['bounded'] = True
@@ -325,10 +327,10 @@ class EvidenceCollector:
                 branch['status'] = 'no_eligible_abstracts'
         self.event('abstract_search_completed', {**branch, 'count': self.audit['abstracts_stored']})
 
-    def download(self, pmcid):
+    def download(self, pmcid, depth=0):
         try:
             archive_fetch = getattr(self.provider, 'fulltext_from_archive', None)
-            if pmcid in self.expected_dois and callable(archive_fetch):
+            if callable(archive_fetch) and (pmcid in self.expected_dois or (depth == 0 and self.prefer_root_archive)):
                 return archive_fetch(pmcid)
             return self.provider.fulltext(pmcid)
         except ProviderError as exc:

@@ -13,7 +13,7 @@ from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_cl
 from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
 from .retrieval import hybrid_search
-from . import space_review, specialist_review
+from . import space_imaging, space_review, specialist_review
 from .draft_review import draft_provenance, matches_draft, screen_draft_citation
 from .research_gaps import evidence_next_steps
 from .agents import (
@@ -149,6 +149,7 @@ class ResearchEngine:
                                       and compression_results.material_query(run["question"]))
             archive_lookup = compression_lookup or measurement_request is not None
             specialist_domain = specialist_review.choose(draft_context)
+            imaging_target = space_imaging.target(run["question"], draft_context)
             space_case = space_review.recognized_object(draft_context.get("subject", ""))
             space_ranking = space_review.can_rank_observations(draft_context)
             crossref = bool(db.execute("SELECT 1 FROM run_crossref WHERE run_id=?", (run_id,)).fetchone())
@@ -214,6 +215,10 @@ class ResearchEngine:
                             db, run["project_id"], passages, measurement_request,
                             resolved_source=collector.resolved_archive_source,
                         )
+                    if imaging_target:
+                        passages, recovered_methods = space_imaging.recover(db, passages, imaging_target)
+                        if recovered_methods:
+                            retrieval["imaging_methods_backfill"] = space_imaging.POLICY
                     if excluded_draft:
                         retrieval["draft_snapshot_excluded"] = True
                         retrieval["project_draft_inputs_excluded"] = True
@@ -340,7 +345,9 @@ class ResearchEngine:
 
             collector = EvidenceCollector(
                 self.provider, store_sources, event, stopped, bool(claimed["external"]),
-                table_request=table_request, control_table_request=control_discovery, table_time=lambda: (inference_timeout(15) or 0) >= 14,
+                prefer_root_archive=bool(imaging_target),
+                table_request=table_request, control_table_request=control_discovery,
+                table_time=lambda: (inference_timeout(15) or 0) >= 14,
             )
             collection = collector.audit
             parallel_work = None
@@ -351,6 +358,9 @@ class ResearchEngine:
                     timing = {}
                     question = run["question"]
                     primary_query = curing_tables.discovery_query(question) if table_request or control_discovery else question
+
+                    if imaging_target and not (table_request or control_discovery):
+                        primary_query = space_imaging.discovery_query(imaging_target)
 
                     def discover_primary():
                         started = perf_counter()
@@ -415,6 +425,14 @@ class ResearchEngine:
                 preferred = collector.cited_abstract_doi(citations, findings) if draft and crossref else None
                 if preferred and choice is None:
                     choice = ("verify_original", run["question"], "Look for the original of a cited abstract.")
+                if choice and imaging_target:
+                    if choice[0] == "broaden_search":
+                        choice = ("broaden_search", f'"{imaging_target}"',
+                                  "Broaden instrument context without splitting the observing target.")
+                    elif choice[0] == "counterevidence":
+                        scoped_query = space_imaging.discovery_query(imaging_target)
+                        choice = (choice[0], scoped_query + ' AND (replication OR disagreement OR "non-detection" OR comparison)',
+                                  choice[2])
                 if choice and not stopped():
                     collector.collect(*choice, fetch_limit=4, preferred_doi=preferred)
                     if no_longer_owned():

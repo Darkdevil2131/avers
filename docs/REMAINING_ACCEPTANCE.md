@@ -33,6 +33,15 @@ The known-corpus browser diagnostic validated explicit approval and revised expo
 for one measured claim. No independent corroboration, frozen scientific sign-off,
 or intended-host evidence was added. All four gates remain open.
 
+## December 7 Space development checkpoint
+
+The [Eps Ind A archive case](WEBB_ARCHIVE_POINTER_CASE.md) exercised the
+authenticated draft-to-report path with a real article, including discovery
+without a preloaded paper ID, an exact observing-methods quotation and the
+publisher's MAST programme pointer. No observation files were downloaded
+or validated. This is one development replay, not independent Space
+acceptance, scored stance, or evidence of corroboration.
+
 ## Four-gate checkpoint
 
 - **Evidence selection:** on the strict 50-case public development replay,
