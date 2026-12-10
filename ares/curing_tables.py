@@ -10,6 +10,9 @@ _NUM = r"[0-9]{1,5}(?:\.[0-9]{1,5})?"
 _CLAIM = re.compile(
     rf"(?P<material>Pervious concrete with (?P<dose>{_NUM})% plastic fibers and no silica fume or fly ash)"
     rf" had a compressive strength of (?P<value>{_NUM}) MPa at (?P<age>[0-9]{{1,3}}) days\.", re.I)
+_CONTROL_CLAIM = re.compile(
+    rf"(?P<material>Pervious concrete control mix without plastic fibers, silica fume or fly ash)"
+    rf" had a compressive strength of (?P<value>{_NUM}) MPa at (?P<age>[0-9]{{1,3}}) days\.", re.I)
 _MIX_CLAIM = re.compile(
     rf"(?P<material>Pervious concrete mix (?P<mix>J[1-9][0-9]?) with recycled coarse aggregate and polymer fibers)"
     rf" had a compressive strength of (?P<value>{_NUM}) MPa at (?P<age>[0-9]{{1,3}}) days\.", re.I)
@@ -29,8 +32,7 @@ def _normal(value):
     return " ".join(value.casefold().split())
 
 
-def request(statement, fingerprint):
-    match = _CLAIM.fullmatch(statement.strip()) or _MIX_CLAIM.fullmatch(statement.strip())
+def _request_with_context(match, fingerprint):
     if not match or fingerprint.get("units") != "MPa":
         return None
     if (_normal(fingerprint.get("outcome", "")) != "compressive strength"
@@ -38,6 +40,17 @@ def request(statement, fingerprint):
             or _normal(fingerprint.get("conditions", "")) != _normal(match["material"])):
         return None
     return match
+
+
+def request(statement, fingerprint):
+    return _request_with_context(
+        _CLAIM.fullmatch(statement.strip()) or _MIX_CLAIM.fullmatch(statement.strip()), fingerprint)
+
+
+def control_discovery_request(statement, fingerprint):
+    # The control can share the experiment's public discovery facets without
+    # borrowing a measured cell or triggering the fiber-mix table binding.
+    return _request_with_context(_CONTROL_CLAIM.fullmatch(statement.strip()), fingerprint)
 
 
 def _grid(table):
@@ -336,3 +349,77 @@ def discovery_query(question):
     if all(f" {phrase} " in words for phrase in phrases):
         return " AND ".join(f'"{phrase}"' for phrase in phrases)
     return question
+
+
+def control_prose_for_lookup(text):
+    # This is only a source-discovery gate. A BioC passage cannot itself
+    # verify the missing result; that requires the same paper's native XML.
+    normal = _normal(text)
+    return all(phrase in normal for phrase in
+               ("pervious concrete", "compressive strength", "control mix pc_fpp_0%"))
+
+
+def missing_control_cell(document, age):
+    """Only a publisher's explicit unavailable marker in the exact control row."""
+    if document.get("tables_bounded"):
+        return None
+    control = "ref. pc_fpp_0%"
+    formulations, matches = [], []
+    for table in document.get("tables", []):
+        matrix = _grid(table)
+        if not matrix or not table.get("id") or not table.get("label"):
+            continue
+        h1, h2 = ([field[0] for field in row] for row in matrix[:2])
+        if (h1 == ["concrete type", "plastic aggregate", "plastic aggregate", "sample groupid"]
+                and h2 == ["concrete type", "type", "bulk volume percentage", "sample groupid"]):
+            formulations.extend(table for r, row in enumerate(matrix[2:], 2)
+                                if [cell[0] for cell in row]
+                                == ["pc—pervious concrete", "fpp—plasticfibers", "-", control]
+                                and row[3][1:] == (r, 3))
+        if h1[0] != "sample groupid" or h2[0] != "sample groupid":
+            continue
+        columns = [c for c, (metric, header) in enumerate(zip(h1, h2, strict=True))
+                   if metric == "compressive strength [mpa]" and header == f"{age} days"]
+        targets = [r for r, row in enumerate(matrix[2:], 2) if row[0][0] == control]
+        if len(columns) != 1 or len(targets) != 1:
+            continue
+        r, c = targets[0], columns[0]
+        value, rr, cc = matrix[r][c]
+        if matrix[r][0][1:] == (r, 0) and (rr, cc) == (r, c):
+            matches.append((table, r, c, value))
+    if len(formulations) != 1 or len(matches) != 1:
+        return None
+    table, r, c, value = matches[0]
+    if value not in {"n.a.", "not available", "not reported"}:
+        return None
+    return {"table": table["label"], "table_id": table["id"], "sample": "Ref. PC_FPP_0%",
+            "age_days": int(age), "row": r + 1, "column": c + 1, "reported_marker": value}
+
+
+def control_gap_action(wanted, citations, verified_sources):
+    if wanted is None:
+        return None
+    matches = []
+    seen = set()
+    for citation in citations:
+        sid = citation["source_id"]
+        if sid in seen or sid not in verified_sources:
+            continue
+        seen.add(sid)
+        trace = citation["source_trace"]
+        document = verified_sources[sid][1]
+        cell = missing_control_cell(document, wanted["age"])
+        if cell:
+            matches.append((citation, trace, cell))
+    if len(matches) != 1:
+        return None
+    citation, trace, cell = matches[0]
+    locator = f'{cell["table"]}, row {cell["row"]}, column {cell["column"]} (including headers)'
+    url = f'{citation["url"].split("#", 1)[0]}#{cell["table_id"]}'
+    return {"code": "verify_unreported_control_age", "citations": [citation["label"]],
+            "observed": f'The paper marks the {cell["age_days"]}-day compressive strength for '
+                        f'{cell["sample"]} as {cell["reported_marker"]} ({locator}).',
+            "action": "Find a measurement for the same no-fiber mix at that curing age. "
+                      "This unavailable cell does not establish that the draft claim is false.",
+            "target": f"{url} · {locator}",
+            "table_cell": {**cell, "url": url, "archive_sha256": trace["archive_sha256"]}}

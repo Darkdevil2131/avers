@@ -142,6 +142,7 @@ class ResearchEngine:
             sample_request = sample_table.requested_sample(run["question"]) if draft else None
             sample_table_documents = {}
             table_request = curing_tables.request(draft["quote"], draft_context) if draft else None
+            control_discovery = curing_tables.control_discovery_request(draft["quote"], draft_context) if draft else None
             curing_request = curing_results.request(draft["quote"], draft_context) if draft else None
             measurement_request = measurement_audit.request(draft["quote"], draft_context) if draft else None
             compression_lookup = bool(draft and compression_results.scope(run["question"])
@@ -155,7 +156,7 @@ class ResearchEngine:
             research_plan = plan(run["question"])
             research_plan["mode"] = "evidence_only" if evidence_only else "investigate"
             research_plan["budgets"]["crossref_searches"] = int(crossref)
-            if table_request and claimed["external"]:
+            if (table_request or control_discovery) and claimed["external"]:
                 research_plan["budgets"]["native_table_lookups"] = 1
             if archive_lookup and crossref and claimed["external"]:
                 research_plan["budgets"]["archive_identifier_lookups"] = 1
@@ -274,6 +275,8 @@ class ResearchEngine:
                                 if identity_checked:
                                     if citation["source_trace"]["original_verified"]:
                                         verified_archive_sources[source_id] = original
+                                        if control_discovery and citation["source_trace"]["format"] == "xml":
+                                            verified_table_sources[source_id] = (original, document)
                                         if specialist_domain:
                                             verified_domain_sources.add(source_id)
                                         if sample_request and citation["source_trace"]["format"] == "xml":
@@ -291,6 +294,10 @@ class ResearchEngine:
                         citations.append(citation)
                 if table_request:
                     citations = curing_tables.annotate(citations, table_request, verified_table_sources)
+                if control_discovery:
+                    control_gap = curing_tables.control_gap_action(control_discovery, citations, verified_table_sources)
+                    if control_gap:
+                        retrieval["control_table_gap"] = control_gap
                 if curing_request:
                     citations = curing_results.annotate(citations, curing_request, verified_archive_sources)
                 if draft:
@@ -333,7 +340,7 @@ class ResearchEngine:
 
             collector = EvidenceCollector(
                 self.provider, store_sources, event, stopped, bool(claimed["external"]),
-                table_request=table_request, table_time=lambda: (inference_timeout(15) or 0) >= 14,
+                table_request=table_request, control_table_request=control_discovery, table_time=lambda: (inference_timeout(15) or 0) >= 14,
             )
             collection = collector.audit
             parallel_work = None
@@ -343,7 +350,7 @@ class ResearchEngine:
                     event("external_search_started", {"provider": "Europe PMC"})
                     timing = {}
                     question = run["question"]
-                    primary_query = curing_tables.discovery_query(question) if table_request else question
+                    primary_query = curing_tables.discovery_query(question) if table_request or control_discovery else question
 
                     def discover_primary():
                         started = perf_counter()
@@ -568,6 +575,9 @@ class ResearchEngine:
                     next_steps.insert(0, condition)
                 if space_case and assessment == "inconclusive":
                     next_steps.insert(0, space_review.needed_observation(draft_context))
+                control_gap = retrieval.pop("control_table_gap", None)
+                if assessment == "inconclusive" and control_gap:
+                    next_steps.insert(0, control_gap)
                 report = {
                     "run_id": run_id, "question": run["question"], "retrieval":retrieval, "collection": collection,
                     "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,

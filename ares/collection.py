@@ -135,7 +135,8 @@ def draft_counterevidence(question):
 class EvidenceCollector:
     """At most two searches and four full-text attempts across both rounds."""
 
-    def __init__(self, provider, store_sources, event, stopped, requested, *, table_request=None, table_time=None):
+    def __init__(self, provider, store_sources, event, stopped, requested, *,
+                 table_request=None, control_table_request=None, table_time=None):
         self.provider = provider
         self.store_sources = store_sources
         self.event = event
@@ -153,6 +154,7 @@ class EvidenceCollector:
         self.expected_dois = {}
         self.resolved_archive_source = None
         self.table_request = table_request
+        self.control_table_request = control_table_request
         self.table_time = table_time or (lambda: True)
         self.resolved_table_source = None
 
@@ -334,7 +336,7 @@ class EvidenceCollector:
 
     def native_table(self, pmcid, depth, document):
         """Try one extra representation of a discovered paper, not one more study."""
-        if self.table_request is None or self.stopped():
+        if (self.table_request is None and self.control_table_request is None) or self.stopped():
             return document, False
         metadata = document.get('document', {})
         origin = document.get('origin')
@@ -344,8 +346,11 @@ class EvidenceCollector:
         doi = study_identifier(document.get('study_id') or '')
         if (depth != 0 or origin != 'ncbi_bioc_fulltext' or not callable(fetch)
                 or not doi or not DOI.fullmatch(doi) or metadata.get('identity_status') != 'matched'
-                or metadata.get('requested_pmcid') != pmcid or 'table_archive' in self.audit
-                or not curing_tables.matching_prose(document['text'], self.table_request)):
+                or metadata.get('requested_pmcid') != pmcid or 'table_archive' in self.audit):
+            return document, False
+        compatible = (curing_tables.matching_prose(document['text'], self.table_request) if self.table_request
+                      else curing_tables.control_prose_for_lookup(document['text']))
+        if not compatible:
             return document, False
         if not self.table_time():
             self._table_status(pmcid, 'budget_exhausted')
@@ -379,7 +384,10 @@ class EvidenceCollector:
             verified_artifact(descriptor, attrs)
         except ValueError:
             return False
-        return curing_tables.binding(archive['text'], attrs, self.table_request) is not None
+        if self.table_request:
+            return curing_tables.binding(archive['text'], attrs, self.table_request) is not None
+        return (self.control_table_request is not None
+                and curing_tables.missing_control_cell(attrs, self.control_table_request["age"]) is not None)
 
     def _table_status(self, pmcid, status, **extra):
         if self.stopped():
