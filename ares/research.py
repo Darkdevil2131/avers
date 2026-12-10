@@ -8,6 +8,7 @@ from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
 from .source_trace import NONPRIMARY, load_trace
+from . import sample_table
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
@@ -138,7 +139,10 @@ class ResearchEngine:
             draft = draft_provenance(db, run["project_id"], run_selected_claim["id"]) if run_selected_claim else None
             excluded_draft = draft["digest"] if draft else None
             draft_context = json.loads(run_selected_claim["fingerprint"]) if draft else {}
+            sample_request = sample_table.requested_sample(run["question"]) if draft else None
+            sample_table_documents = {}
             table_request = curing_tables.request(draft["quote"], draft_context) if draft else None
+            control_discovery = curing_tables.control_discovery_request(draft["quote"], draft_context) if draft else None
             curing_request = curing_results.request(draft["quote"], draft_context) if draft else None
             measurement_request = measurement_audit.request(draft["quote"], draft_context) if draft else None
             compression_lookup = bool(draft and compression_results.scope(run["question"])
@@ -153,7 +157,7 @@ class ResearchEngine:
             research_plan = plan(run["question"])
             research_plan["mode"] = "evidence_only" if evidence_only else "investigate"
             research_plan["budgets"]["crossref_searches"] = int(crossref)
-            if table_request and claimed["external"]:
+            if (table_request or control_discovery) and claimed["external"]:
                 research_plan["budgets"]["native_table_lookups"] = 1
             if archive_lookup and crossref and claimed["external"]:
                 research_plan["budgets"]["archive_identifier_lookups"] = 1
@@ -276,8 +280,12 @@ class ResearchEngine:
                                 if identity_checked:
                                     if citation["source_trace"]["original_verified"]:
                                         verified_archive_sources[source_id] = original
+                                        if control_discovery and citation["source_trace"]["format"] == "xml":
+                                            verified_table_sources[source_id] = (original, document)
                                         if specialist_domain:
                                             verified_domain_sources.add(source_id)
+                                        if sample_request and citation["source_trace"]["format"] == "xml":
+                                            sample_table_documents[source_id] = document
                                         if table_request and citation["source_trace"]["format"] == "xml":
                                             verified_table_sources[source_id] = (original, document)
                                 archive_locations[source_id] = (
@@ -291,6 +299,10 @@ class ResearchEngine:
                         citations.append(citation)
                 if table_request:
                     citations = curing_tables.annotate(citations, table_request, verified_table_sources)
+                if control_discovery:
+                    control_gap = curing_tables.control_gap_action(control_discovery, citations, verified_table_sources)
+                    if control_gap:
+                        retrieval["control_table_gap"] = control_gap
                 if curing_request:
                     citations = curing_results.annotate(citations, curing_request, verified_archive_sources)
                 if draft:
@@ -334,7 +346,8 @@ class ResearchEngine:
             collector = EvidenceCollector(
                 self.provider, store_sources, event, stopped, bool(claimed["external"]),
                 prefer_root_archive=bool(imaging_target),
-                table_request=table_request, table_time=lambda: (inference_timeout(15) or 0) >= 14,
+                table_request=table_request, control_table_request=control_discovery,
+                table_time=lambda: (inference_timeout(15) or 0) >= 14,
             )
             collection = collector.audit
             parallel_work = None
@@ -344,9 +357,9 @@ class ResearchEngine:
                     event("external_search_started", {"provider": "Europe PMC"})
                     timing = {}
                     question = run["question"]
-                    primary_query = curing_tables.discovery_query(question) if table_request else question
+                    primary_query = curing_tables.discovery_query(question) if table_request or control_discovery else question
 
-                    if imaging_target and not table_request:
+                    if imaging_target and not (table_request or control_discovery):
                         primary_query = space_imaging.discovery_query(imaging_target)
 
                     def discover_primary():
@@ -538,6 +551,10 @@ class ResearchEngine:
             inference, proposals, rejected = (investigation[k] for k in ("inference", "proposals", "rejected"))
             comparison, summary = synthesis["comparison"], synthesis["summary"]
             count = comparison["study_identifiers"]
+            sample_statement = draft["quote"] if draft else ""
+            sample_cell = sample_table.review_action(
+                sample_request, citations, sample_table_documents, statement=sample_statement,
+                compare_control=sample_table.wants_control_comparison(run["question"], sample_statement))
 
             with dbs.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
@@ -563,6 +580,10 @@ class ResearchEngine:
                     next_steps.insert(0, measurement_check)
                 if measurement_request and (row_check := measurement_audit.outcome_check(measurement_request, citations)):
                     next_steps.insert(0, row_check)
+                if sample_cell:
+                    next_steps.insert(0, sample_cell)
+                elif sample_request:
+                    next_steps.insert(0, sample_table.unresolved_action(sample_request))
                 if table_request and (table_check := curing_tables.outcome_check(table_request, citations)):
                     next_steps.insert(0, table_check)
                 if curing_request and (curing_check := curing_results.outcome_check(curing_request, citations)):
@@ -572,6 +593,9 @@ class ResearchEngine:
                     next_steps.insert(0, condition)
                 if space_case and assessment == "inconclusive":
                     next_steps.insert(0, space_review.needed_observation(draft_context))
+                control_gap = retrieval.pop("control_table_gap", None)
+                if assessment == "inconclusive" and control_gap:
+                    next_steps.insert(0, control_gap)
                 report = {
                     "run_id": run_id, "question": run["question"], "retrieval":retrieval, "collection": collection,
                     "reasoner":{k:v for k,v in inference.items() if k!="proposals"},"findings":findings,"critique":criticism,"hypotheses":proposals,"plan":research_plan,

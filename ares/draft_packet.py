@@ -150,5 +150,7 @@ def packet_markdown(items, truncated=False, coverage=None):
         for step in report["evidence_next_steps"]:
             refs = " ".join(f"[{label}]" for label in step["citations"])
             lines += [f"- {step['observed']} {refs}", "  Next: " + step["action"]]
+            if step.get("table_cell") and step.get("target"):
+                lines.append("  Original table: " + step["target"])
         lines += [""]
     return "\n".join(lines) + "\n"
