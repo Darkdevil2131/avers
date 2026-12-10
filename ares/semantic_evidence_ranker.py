@@ -28,18 +28,24 @@ def _context(citation, finding):
             citation['start_offset'] + end), text[max(start, left - 200):min(end, right + 200)][:1000]
 
 
-def extract(citations, question):
-    from .retrieval import DENSE
-
+def eligible_candidates(citations, question):
+    """Return bounded original-source spans before neural ranking."""
     primary = [c for c in citations if not c.get('origin', '').endswith(('_metadata', '_abstract'))
                and c.get('source_trace', {}).get('status') not in NONPRIMARY]
-    by_label = {c['label']: c for c in primary}
     candidates = [f for f in finding_candidates(primary, question, require_query_term=False)
                   if not f['statement'].endswith('?') and (
                       not PLANNED_RESULT.search(f['statement'])
                       or REPORTED_RESULT.search(f['statement']) or DIRECTION.search(f['statement']))]
+    return primary, candidates
+
+
+def _rank(citations, question):
+    from .retrieval import DENSE
+
+    primary, candidates = eligible_candidates(citations, question)
     if not candidates:
-        return []
+        return primary, []
+    by_label = {c['label']: c for c in primary}
     contexts = [_context(by_label[f['citation']], f) for f in candidates]
     inputs = list(dict.fromkeys([f['statement'] for f in candidates] + [s for _, s in contexts]))
     values = DENSE.rerank(question, inputs)
@@ -47,13 +53,20 @@ def extract(citations, question):
         raise ValueError('Local evidence reranker returned invalid scores')
     scores = dict(zip(inputs, map(float, values), strict=True))
     ranked = sorted(
-        ((dict(f, method=POLICY, selection_score=.65 * scores[f['statement']] + .35 * scores[text]), key)
+        ((dict(f, method=POLICY, selection_score=.65 * scores[f['statement']] + .35 * scores[text]),
+          key, scores[text])
          for f, (key, text) in zip(candidates, contexts, strict=True)),
         key=lambda pair: -pair[0]['selection_score'],
     )
     # Do not spend all review slots on neighbouring sentences in the same context.
     chosen, repeated, seen = [], [], set()
-    for item, context in ranked:
-        (repeated if context in seen else chosen).append(item)
+    for row in ranked:
+        context = row[1]
+        (repeated if context in seen else chosen).append(row)
         seen.add(context)
-    return select_findings(chosen + repeated, primary, diversify=True)
+    return primary, chosen + repeated
+
+
+def extract(citations, question):
+    primary, ordered = _rank(citations, question)
+    return select_findings([item for item, _, _ in ordered], primary, diversify=True)

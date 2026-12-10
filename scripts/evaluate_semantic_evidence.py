@@ -1,6 +1,7 @@
 """Paired full-cohort, authenticated evaluation of local exact evidence ranking."""
 
 import argparse
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from multiprocessing import get_context
 import json
@@ -13,8 +14,11 @@ from threading import Barrier
 from fastapi.testclient import TestClient
 
 from ares import anchored_ranker, semantic_evidence_ranker, study_ranker
+from ares.agents import finding_candidates
 from ares.api import create_app
 from ares.replay import verify_findings
+from scripts import context_reserve_candidate as candidate
+from scripts.evidence_stage_audit import evidence_stage
 from scripts.evaluate_question_context import read_dev, match
 from scripts.qasper_workload import read_papers, select_cases, SHA256
 
@@ -25,7 +29,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                       ARES_QUEUE_MODE='db')
     results = []
 
-    def run_batch(folder, rows):
+    def run_batch(folder, rows, replay_sample):
         keys = {f'reader{i}': secrets.token_urlsafe(40) for i in range(len(rows))}
         app = create_app(folder, keys, auto_process=False)
         scheduled = []
@@ -73,40 +77,57 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                 findings = report['findings']
                 assert len(findings) <= 3
                 assert all(f['source_id'] == source_id for f in findings)
-                if policy == semantic_evidence_ranker.POLICY:
+                if policy in (semantic_evidence_ranker.POLICY, candidate.POLICY):
                     assert not findings or all(f['method'] == policy for f in findings)
                     # Verify every original selected span, plus replay selected representatives.
-                    if i == 0 or shared and i == len(rows) - 1:
+                    if i in replay_sample:
                         replay = verify_findings(api.get(route + '/replay.json', headers=auth).raise_for_status().json())
                         assert replay['match'] and replay['model_identity_verified']
                 hits = [match(case, f) for f in findings]
                 spans = case['gold_spans']
                 cited = any(min(end, c['end_offset']) - max(start, c['start_offset']) >= 30
                             for c in report['citations'] for start, end in spans)
+                audit = {}
+                if policy in (semantic_evidence_ranker.POLICY, candidate.POLICY):
+                    citations = report['citations']
+                    primary, eligible = semantic_evidence_ranker.eligible_candidates(citations, case['question'])
+                    raw = finding_candidates(primary, case['question'], require_query_term=False)
+                    audit['evidence_stage'] = evidence_stage(case, citations, raw, eligible, findings)
                 results.append({'paper_id': case['paper_id'], 'question_id': case['question_id'],
                                 'first': bool(hits and hits[0]), 'any': any(hits),
-                                'cited_annotated_context': cited, 'citations': len(report['citations'])})
+                                'cited_annotated_context': cited, 'citations': len(report['citations']), **audit})
 
     if shared:
-        run_batch(root / 'shared.db', cases)
+        run_batch(root / 'shared.db', cases, {0, len(cases) - 1})
     else:
         for i, case in enumerate(cases):
-            run_batch(root / f'paper-{i}.db', [case])
+            run_batch(root / f'paper-{i}.db', [case], {0} if i in {0, len(cases) - 1} else set())
     return results
 
 
 def evaluate_partition(cases, policy, hybrid, wider, shared):
-    with TemporaryDirectory(prefix='ares-semantic-eval-') as tmp:
-        return evaluate_group(Path(tmp), cases, policy, hybrid=hybrid, backfill=wider, shared=shared)
+    # In the isolated evaluator only, exercise the candidate through the same
+    # authenticated job/worker path without exposing it in product configuration.
+    if policy == candidate.POLICY:
+        study_ranker.SELECTORS[policy] = (candidate.extract, candidate.load_model)
+    try:
+        with TemporaryDirectory(prefix='ares-semantic-eval-') as tmp:
+            return evaluate_group(Path(tmp), cases, policy, hybrid=hybrid, backfill=wider, shared=shared)
+    finally:
+        if policy == candidate.POLICY:
+            del study_ranker.SELECTORS[policy]
 
 
-def compare(cases, *, shared, workers=1):
+def compare(cases, *, shared, workers=1, comparison="all"):
     outputs = {}
-    for name, policy, hybrid, wider in (
+    policies = (
         ('previous', anchored_ranker.POLICY, False, True),
         ('hybrid_current_selector', study_ranker.POLICY, True, False),
         ('hybrid_semantic_selector', semantic_evidence_ranker.POLICY, True, False),
-    ):
+    )
+    if comparison == 'reserve':
+        policies = (policies[-1], ('context_reserve', candidate.POLICY, True, False))
+    for name, policy, hybrid, wider in policies:
         if workers > 1 and not shared:
             # The other cohort already uses a different database for every paper.
             # Split only that workload. Do not split the 30-user shared-DB test.
@@ -119,7 +140,7 @@ def compare(cases, *, shared, workers=1):
             output = evaluate_partition(cases, policy, hybrid, wider, shared)
         outputs[name] = output
         print(name, {k: sum(x[k] for x in output) for k in ('first', 'any','cited_annotated_context')}, flush=True)
-    base = outputs['previous']
+    base = next(iter(outputs.values()))
     scores = {}
     for name, rows in outputs.items():
         assert [(r['paper_id'], r['question_id']) for r in rows] == [
@@ -129,14 +150,17 @@ def compare(cases, *, shared, workers=1):
         for metric in ('first', 'any'):
             scores[name][metric+'_gains'] = sum(b[metric] and not a[metric] for a, b in zip(base, rows, strict=True))
             scores[name][metric+'_losses'] = sum(a[metric] and not b[metric] for a, b in zip(base, rows, strict=True))
-    return {'questions': len(cases), 'shared_database': shared, 'scores': scores, 'cases': outputs}
+    return {'questions': len(cases), 'shared_database': shared, 'scores': scores, 'cases': outputs,
+            'evidence_stages': {name: dict(Counter(row['evidence_stage'] for row in rows if 'evidence_stage' in row))
+                                for name, rows in outputs.items() if any('evidence_stage' in row for row in rows)}}
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('split', choices=('dev', 'target', 'other'))
+    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers'))
     cli.add_argument('output', type=Path)
     cli.add_argument('--train-dev-archive', type=Path)
+    cli.add_argument('--comparison', choices=('all', 'reserve'), default='all')
     cli.add_argument('--workers', type=int, choices=(1, 2, 3, 4), default=1)
     args = cli.parse_args()
     if args.output.exists():
@@ -146,9 +170,15 @@ if __name__ == '__main__':
             cli.error('--train-dev-archive required for dev')
         cases = select_cases(read_dev(args.train_dev_archive), 40)
     else:
-        corpus = select_cases(read_papers(), 110)
-        cases = corpus[:30] if args.split == 'target' else corpus[30:]
-    result = compare(cases, shared=args.split == 'target', workers=args.workers)
+        papers = read_papers()
+        corpus = select_cases(papers, 110)
+        if args.split == 'new-papers':
+            already_used = {row['paper_id'] for row in corpus}
+            cases = select_cases({key: value for key, value in papers.items() if key not in already_used},
+                                 30, topics=None)
+        else:
+            cases = corpus[:30] if args.split == 'target' else corpus[30:]
+    result = compare(cases, shared=args.split == 'target', workers=args.workers, comparison=args.comparison)
     from ares.retrieval import DENSE
     # A partitioned run loaded the models in isolated child processes. Load the
     # same on-disk snapshots here to record their identities in the receipt.
@@ -159,6 +189,13 @@ if __name__ == '__main__':
                   reranker_sha256=DENSE.reranker_identity(), embedding_sha256=DENSE.artifact_hash,
                   test_archive_sha256=SHA256,
                   scope='Evidence-only QASPER relevance, no scientific correctness or production inference acceptance.')
+    if args.comparison == 'reserve':
+        result['reserve_sha256'] = candidate.load_model()[1]
+    if args.split == 'dev':
+        from scripts.evaluate_question_ranker import TRAIN_SHA256
+        result['evaluated_archive_sha256'] = TRAIN_SHA256
+    else:
+        result['evaluated_archive_sha256'] = SHA256
     with args.output.open('x', encoding='utf-8') as fh:
         json.dump(result, fh, indent=2)
         fh.write('\n')

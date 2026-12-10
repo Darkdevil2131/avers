@@ -4,6 +4,8 @@ import pytest
 
 from ares import semantic_evidence_ranker as ranker
 from ares.retrieval import DENSE
+from ares.study_ranker import SELECTORS
+from scripts import context_reserve_candidate as candidate
 
 
 def source(label, text, origin='user_supplied', status='project_excerpt'):
@@ -46,3 +48,43 @@ def test_report_identity_covers_model_bytes_and_version(monkeypatch):
     monkeypatch.setattr(DENSE, 'reranker_identity', lambda: 'b' * 64)
     b = ranker.load_model()[1]
     assert a != b and len(a) == len(b) == 64
+
+
+def test_reserve_can_rescue_a_distinct_context_but_keeps_the_first_two(monkeypatch):
+    texts = [
+        'Reported technical content covered a baseline measure from the first procedure.',
+        'Measurements found a useful independent observation from the second procedure.',
+        'Investigators reported information about an instrument used before the experiment.',
+        'The outcome was observed in the fourth procedure with relevant original results.',
+    ]
+    suffix = ' Details describe experimental context.'
+    original = source('S1', '\n\n'.join(t + suffix for t in texts))
+    sentence_scores = dict(zip(texts, (1., .95, .8, .42), strict=True))
+    context_scores = dict(zip((t + suffix for t in texts), (.9, .82, .4, .8), strict=True))
+
+    def rerank(question, inputs):
+        return [sentence_scores.get(t, context_scores.get(t, 0)) for t in inputs]
+
+    monkeypatch.setattr(DENSE, 'rerank', rerank)
+    baseline = ranker.extract([original], 'What was the result of this experiment?')
+    result = candidate.extract([original], 'What was the result of this experiment?')
+    assert [r['statement'] for r in baseline] == texts[:3]
+    assert [r['statement'] for r in result] == [*texts[:2], texts[3]]
+    assert all(r['method'] == candidate.POLICY and r['status'] == 'candidate' for r in result)
+    for item in result:
+        a, b = item['start_offset'] - original['start_offset'], item['end_offset'] - original['start_offset']
+        assert original['quote'][a:b] == item['statement']
+
+
+def test_reserve_does_not_replace_a_second_study(monkeypatch):
+    monkeypatch.setattr(DENSE, 'rerank', lambda q, values: [1.0 - .05*i for i, _ in enumerate(values)])
+    one = dict(source('S1', 'The primary study measured the experiment for its population.\n\n'
+                            'The primary study additionally reported the background.'),
+               source_id='paper1', study_id='study1', digest='digest1')
+    two = dict(source('S2', 'The second article measured a different population in the experiments.'),
+               source_id='paper2', study_id='study2', digest='digest2')
+    before = ranker.extract([one,two], 'Which experimental population was measured?')
+    after = candidate.extract([one,two], 'Which experimental population was measured?')
+    assert [candidate._identity(f) for f in after] == [candidate._identity(f) for f in before]
+    assert {f['source_id'] for f in after} == {'paper1', 'paper2'}
+    assert candidate.POLICY not in SELECTORS
