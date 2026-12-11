@@ -65,6 +65,33 @@ python -m scripts.evaluate_semantic_evidence other /tmp/ares-coverage-other.json
 python -m scripts.evaluate_semantic_evidence coverage-fresh /tmp/ares-coverage-fresh.json --comparison coverage --manifest docs/lexical-coverage-fresh-cohort.json
 ```
 
+## Result: keep this candidate evaluator-only
+
+| Set | Annotated passage found, before → after | First finding, before → after | Any of three, before → after |
+| --- | ---: | ---: | ---: |
+| Official development 40 | 34 → 37 | 14 → 13 | 20 → 24 |
+| Fixed 30, shared queue | 29 → 30 | 10 → 10 | 20 → 20 |
+| Fixed 80, separate projects | 71 → 73 | 22 → 23 | 49 → 50 |
+| Newly sealed 30 papers | 25 → 25 | 8 → 7 | 20 → 17 |
+
+The exact original fixed 30/80 case outcomes reproduced before the
+experiment. It recovered 3 of the 10 missing passages and two of those
+recovered passages yielded matching final findings. Across the fixed sets
+there were three added and two lost any-matches. On the newly sealed set,
+the pass did not recover a missing passage, and lost three prior exact
+matches. Keep the candidate out of serving configuration. The result is
+consistent with replacing citation windows changing what the same ranker
+can see, even when underlying passage-level recall does not improve.
+
+[Compact paired receipt](lexical-passage-coverage-results-2026-12-11.json)
+contains the model/corpus/implementation identities, per-case stages,
+gain/loss counts and timings. Worker timings reflect a disposable local
+benchmark and are not suitable as a production latency claim. The exact
+selected offsets were checked in each run; representative reports also
+passed replay. The next targeted experiment should change **candidate
+admission only when the original pool is sparse**, test it separately
+from changing the final sentence ranker, and preregister new papers.
+
 ## Previous ranking experiment for context
 
 The [PR #112 GitHub evaluation](https://github.com/Darkdevil2131/avers/actions/runs/48720128960)
