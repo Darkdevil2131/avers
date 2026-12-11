@@ -24,6 +24,7 @@ from ares.replay import verify_findings
 from scripts import context_reserve_candidate as candidate
 from scripts import joint_context_candidate as joint_candidate
 from scripts import lexical_coverage_candidate as coverage_candidate
+from scripts import sparse_dense_candidate as sparse_candidate
 from scripts.evidence_stage_audit import evidence_stage
 from scripts.evaluate_question_context import read_dev, match
 from scripts.qasper_workload import read_papers, select_cases, SHA256
@@ -142,9 +143,12 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                     audit['evidence_stage'] = evidence_stage(case, citations, raw, eligible, findings)
                 if 'coverage_experiment' in report['retrieval']:
                     trace = report['retrieval']['coverage_experiment']
-                    assert trace['policy'] == coverage_candidate.POLICY
+                    assert trace['policy'] in (coverage_candidate.POLICY, sparse_candidate.POLICY)
                     assert 0 <= trace['added'] <= 2 and len(report['citations']) <= 8
                     audit['coverage_experiment'] = trace
+                audit['citation_coordinates'] = [(c['start_offset'], c['end_offset'],
+                                                  hashlib.sha256(c['quote'].encode()).hexdigest())
+                                                 for c in report['citations']]
                 results.append({'paper_id': case['paper_id'], 'question_id': case['question_id'],
                                 'first': bool(hits and hits[0]), 'any': any(hits),
                                 'cited_annotated_context': cited, 'citations': len(report['citations']),
@@ -165,7 +169,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
     return results, results_runtime
 
 
-def evaluate_partition(cases, policy, hybrid, wider, shared, coverage=False):
+def evaluate_partition(cases, policy, hybrid, wider, shared, coverage=None):
     # In the isolated evaluator only, exercise the candidate through the same
     # authenticated job/worker path without exposing it in product configuration.
     experiment = EXPERIMENTS.get(policy)
@@ -175,7 +179,8 @@ def evaluate_partition(cases, policy, hybrid, wider, shared, coverage=False):
         'ARES_PASSAGE_BACKFILL', 'ARES_QUEUE_MODE')}
     original_search = research.hybrid_search
     if coverage:
-        research.hybrid_search = coverage_candidate.wrapped_hybrid_search(original_search)
+        module = {'lexical_coverage': coverage_candidate, 'sparse_dense': sparse_candidate}[coverage]
+        research.hybrid_search = module.wrapped_hybrid_search(original_search)
     if experiment:
         study_ranker.SELECTORS[policy] = (experiment.extract, experiment.load_model)
     try:
@@ -208,9 +213,11 @@ def compare(cases, *, shared, workers=1, comparison="all"):
         policies = (policies[1], policies[-1], ('joint_context', joint_candidate.POLICY, True, False))
     elif comparison == 'coverage':
         policies = (policies[-1], ('lexical_coverage', semantic_evidence_ranker.POLICY, True, False))
+    elif comparison == 'sparse':
+        policies = (policies[-1], ('sparse_dense', semantic_evidence_ranker.POLICY, True, False))
     runtimes = {}
     for name, policy, hybrid, wider in policies:
-        coverage = name == 'lexical_coverage'
+        coverage = name if name in {'lexical_coverage', 'sparse_dense'} else None
         started = time.perf_counter()
         if workers > 1 and not shared:
             # The other cohort already uses a different database for every paper.
@@ -232,6 +239,17 @@ def compare(cases, *, shared, workers=1, comparison="all"):
         print(name, {k: sum(x[k] for x in output) for k in ('first', 'any','cited_annotated_context')}, flush=True)
     base_name = 'hybrid_semantic_selector' if comparison == 'joint' else next(iter(outputs))
     base = outputs[base_name]
+    if comparison == 'sparse':
+        for previous, new in zip(base, outputs['sparse_dense'], strict=True):
+            audit = new['coverage_experiment']
+            assert audit['policy'] == sparse_candidate.POLICY
+            old_coords, new_coords = previous['citation_coordinates'], new['citation_coordinates']
+            assert new_coords[:len(old_coords)] == old_coords
+            assert len(new_coords) == len(old_coords) + audit['added']
+            if len(old_coords) >= sparse_candidate.SPARSE_BELOW:
+                assert audit['added'] == 0
+            if audit['added'] == 0:
+                assert previous['selected_spans'] == new['selected_spans']
     scores = {}
     for name, rows in outputs.items():
         assert [(r['paper_id'], r['question_id']) for r in rows] == [
@@ -251,10 +269,10 @@ def compare(cases, *, shared, workers=1, comparison="all"):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh'))
+    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh'))
     cli.add_argument('output', type=Path)
     cli.add_argument('--train-dev-archive', type=Path)
-    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage'), default='all')
+    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage', 'sparse'), default='all')
     cli.add_argument('--freeze-only', action='store_true', help='Write the label-free cohort manifest without running workers')
     cli.add_argument('--manifest', type=Path, help='Require an exact match to a predeclared cohort')
     cli.add_argument('--workers', type=int, choices=(1, 2, 3, 4), default=1)
@@ -268,9 +286,9 @@ if __name__ == '__main__':
     else:
         papers = read_papers()
         corpus = select_cases(papers, 110)
-        if args.split in ('new-papers', 'fresh-papers', 'coverage-fresh'):
+        if args.split in ('new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh'):
             already_used = {row['paper_id'] for row in corpus}
-            for _ in range({'new-papers': 0, 'fresh-papers': 1, 'coverage-fresh': 2}[args.split]):
+            for _ in range({'new-papers': 0, 'fresh-papers': 1, 'coverage-fresh': 2, 'sparse-fresh': 3}[args.split]):
                 prior_new = select_cases({key: value for key, value in papers.items() if key not in already_used},
                                          30, topics=None)
                 already_used.update(row['paper_id'] for row in prior_new)
@@ -286,7 +304,7 @@ if __name__ == '__main__':
             json.dump(manifest, stream, indent=2)
             stream.write('\n')
         raise SystemExit(0)
-    if args.split in ('fresh-papers', 'coverage-fresh') and not args.manifest:
+    if args.split in ('fresh-papers', 'coverage-fresh', 'sparse-fresh') and not args.manifest:
         cli.error('Fresh splits require --manifest from an earlier --freeze-only invocation')
     identity = implementation_identity()
     started_at = datetime.now(timezone.utc).isoformat()
@@ -315,7 +333,9 @@ if __name__ == '__main__':
         result['evaluated_archive_sha256'] = SHA256
     if args.comparison == 'coverage':
         result['coverage_policy'] = coverage_candidate.POLICY
-    if args.comparison in ('joint', 'coverage') and args.split in ('target', 'other'):
+    if args.comparison == 'sparse':
+        result['coverage_policy'] = sparse_candidate.POLICY
+    if args.comparison in ('joint', 'coverage', 'sparse') and args.split in ('target', 'other'):
         reference = Path(__file__).resolve().parents[1] / 'docs/context-reserve-results-2026-12-10.json'
         result['historical_baseline_reproduction'] = baseline_agreement(result, json.loads(reference.read_text()))
     with args.output.open('x', encoding='utf-8') as fh:
