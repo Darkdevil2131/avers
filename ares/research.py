@@ -580,7 +580,7 @@ class ResearchEngine:
             inference, proposals, rejected = (investigation[k] for k in ("inference", "proposals", "rejected"))
             comparison, summary = synthesis["comparison"], synthesis["summary"]
             count = comparison["study_identifiers"]
-            follow_up_evidence = (protected_evidence.follow_up(citations, run["question"])
+            follow_up_evidence = (protected_evidence.follow_up(citations, run["question"], findings)
                                   if use_protected_recovery and not stopped() else None)
             sample_statement = draft["quote"] if draft else ""
             sample_cell = sample_table.review_action(

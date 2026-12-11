@@ -133,16 +133,20 @@ def extract(citations, question):
     return [dict(item, method=POLICY) for item in incumbent.extract(original, question)]
 
 
-def follow_up(citations, question):
+def follow_up(citations, question, primary_findings):
     """Offer at most one original-source sentence separately for human review."""
     candidates = supplemental(citations)
     if not candidates:
         return None
     try:
-        selected = incumbent.extract(candidates, question)
+        _, ordered = incumbent._rank(candidates, question)
     except (ImportError, OSError, ValueError, RuntimeError, TypeError, OverflowError):
         return None
-    if not selected:
-        return None
-    row = selected[0]
-    return {key: row[key] for key in ("citation", "source_id", "start_offset", "end_offset", "statement")}
+    existing = {(row["source_id"], row["statement"]) for row in primary_findings}
+    fields = ("citation", "source_id", "start_offset", "end_offset", "statement")
+    for row, _, _ in ordered:
+        # Expanded windows may overlap slightly while still covering new text.
+        # Do not show the same sentence a second time just because its label changed.
+        if (row["source_id"], row["statement"]) not in existing:
+            return {key: row[key] for key in fields}
+    return None

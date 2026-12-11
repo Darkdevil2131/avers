@@ -1,9 +1,8 @@
 # Coordinated evidence experiment
 
-This is a single review candidate tested through the authenticated API,
+The original review candidate was tested through the authenticated API,
 database queue, LangGraph worker, and report replay, not three separately
-enabled product flags. No production setting is introduced. The serving
-selector, verdict boundary, and deployment remain unchanged.
+enabled product flags. The serving default, verdict boundary, and deployment remain unchanged.
 
 1. Keep the ordinary hybrid retrieval pool intact. When it is sparse and
    tied to one authorized snapshot, cross-rank a bounded union of pre-threshold

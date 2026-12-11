@@ -165,7 +165,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                         assert c['start_offset'] <= left < right <= c['end_offset']
                         assert case['source']['text'][left:right] == additional['statement']
                         # Keep the extra item out of the unchanged top-three metric.
-                        assert any((f['start_offset'], f['end_offset']) == (left, right) for f in findings) is False
+                        assert all(f['statement'] != additional['statement'] for f in findings)
                     audit['protected_recovery'] = recovery
                     audit['additional_candidate_exact'] = bool(additional and match(case, additional))
                     audit['additional_candidate_shown'] = bool(additional)
