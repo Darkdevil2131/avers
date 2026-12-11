@@ -71,7 +71,8 @@ def baseline_agreement(result, reference):
             'matching_case_results': sum(a == b for a, b in zip(expected, actual))}
 
 
-def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=False, observer=None):
+def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=False, observer=None,
+                   allow_empty_hybrid=False):
     os.environ.update(ARES_FINDING_SELECTOR=policy, ARES_LEXICAL_ONLY='0' if hybrid else '1',
                       ARES_CLAIM_REVIEW='off', ARES_PASSAGE_BACKFILL='1' if backfill else '0',
                       ARES_QUEUE_MODE='db')
@@ -120,7 +121,9 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                 assert report['execution']['finding_selection'] == policy
                 assert report['retrieval']['mode'] == ('hybrid' if hybrid else 'lexical')
                 if hybrid:
-                    assert report['retrieval']['reranked'] and report['retrieval']['dense_available']
+                    assert report['retrieval']['dense_available'] and (
+                        report['retrieval']['reranked'] or (allow_empty_hybrid and not report['citations'])
+                    ), {'paper_id': case['paper_id'], 'retrieval': report['retrieval']}
                 for row in report['citations']:
                     assert row['source_id'] == source_id
                     assert row['quote'] == case['source']['text'][row['start_offset']:row['end_offset']]
@@ -195,7 +198,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
     return results, results_runtime
 
 
-def evaluate_partition(cases, policy, hybrid, wider, shared, coverage=None):
+def evaluate_partition(cases, policy, hybrid, wider, shared, coverage=None, allow_empty_hybrid=False):
     # In the isolated evaluator only, exercise the candidate through the same
     # authenticated job/worker path without exposing it in product configuration.
     experiment = EXPERIMENTS.get(policy)
@@ -211,7 +214,8 @@ def evaluate_partition(cases, policy, hybrid, wider, shared, coverage=None):
         study_ranker.SELECTORS[policy] = (experiment.extract, experiment.load_model)
     try:
         with TemporaryDirectory(prefix='ares-semantic-eval-') as tmp:
-            return evaluate_group(Path(tmp), cases, policy, hybrid=hybrid, backfill=wider, shared=shared)
+            return evaluate_group(Path(tmp), cases, policy, hybrid=hybrid, backfill=wider, shared=shared,
+                                  allow_empty_hybrid=allow_empty_hybrid)
     finally:
         research.hybrid_search = original_search
         if experiment:
@@ -256,13 +260,15 @@ def compare(cases, *, shared, workers=1, comparison="all"):
             # Split only that workload. Do not split the 30-user shared-DB test.
             size = (len(cases) + workers - 1) // workers
             with ProcessPoolExecutor(max_workers=workers, mp_context=get_context('spawn')) as pool:
-                futures = [pool.submit(evaluate_partition, cases[i:i + size], policy, hybrid, wider, False, coverage)
+                futures = [pool.submit(evaluate_partition, cases[i:i + size], policy, hybrid, wider, False, coverage,
+                                       comparison == "pairwise")
                            for i in range(0, len(cases), size)]
                 partitions = [future.result() for future in futures]
                 output = [row for rows, _ in partitions for row in rows]
                 durations = [t for _, times in partitions for t in times]
         else:
-            output, durations = evaluate_partition(cases, policy, hybrid, wider, shared, coverage)
+            output, durations = evaluate_partition(cases, policy, hybrid, wider, shared, coverage,
+                                                    comparison == "pairwise")
         runtimes[name] = {'wall_seconds': time.perf_counter() - started,
                           'worker_seconds': sum(durations), 'worker_jobs': len(durations)}
         if coverage:

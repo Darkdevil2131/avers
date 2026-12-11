@@ -20,9 +20,12 @@ from scripts.qasper_workload import read_papers, select_cases
 
 
 def collect(cases):
-    groups = []
+    groups, empty = [], []
 
     def observer(case, report):
+        if not report['citations']:
+            empty.append(case['paper_id'])
+            return
         _, ranked, prior, features = model.rows(report['citations'], case['question'])
         order = np.argsort(-prior, kind='stable')
         hits = [match(case, finding) for finding, _, _ in ranked]
@@ -34,8 +37,9 @@ def collect(cases):
             groups.append((case['paper_id'], diff.reshape(-1, len(model.FEATURES)), fixed.ravel()))
 
     with TemporaryDirectory(prefix='ares-train-residual-') as d:
-        evaluate_group(Path(d), cases, study_ranker.POLICY, hybrid=True, observer=observer)
-    return groups
+        evaluate_group(Path(d), cases, study_ranker.POLICY, hybrid=True, observer=observer,
+                       allow_empty_hybrid=True)
+    return groups, empty
 
 
 def fit(groups):
@@ -85,9 +89,11 @@ def main():
     if args.workers == 2:
         with ProcessPoolExecutor(max_workers=2, mp_context=get_context('spawn')) as pool:
             jobs = [pool.submit(collect, chosen[i:i + 32]) for i in (0, 32)]
-            groups = [g for job in jobs for g in job.result()]
+            partitions = [job.result() for job in jobs]
+        groups = [g for rows, _ in partitions for g in rows]
+        empty = [paper for _, papers in partitions for paper in papers]
     else:
-        groups = collect(chosen)
+        groups, empty = collect(chosen)
     weights, pairs = fit(groups)
     artifact = {
         'policy': model.POLICY, 'features': list(model.FEATURES), 'weights': weights,
@@ -95,6 +101,7 @@ def main():
         'training_questions_normalized_sha256': [
             hashlib.sha256(normalized_question(c['question']).encode()).hexdigest() for c in chosen
         ],
+        'empty_training_reports': empty,
         'annotated_training_papers': [g[0] for g in groups], 'training_pairs': pairs,
         'incumbent_sha256': incumbent.load_model()[1], 'implementation': implementation_identity(),
         'fitted_at': datetime.now(timezone.utc).isoformat(),
@@ -103,7 +110,7 @@ def main():
     with args.output.open('x') as out:
         json.dump(artifact, out, indent=2)
         out.write('\n')
-    print(json.dumps({'training_papers': len(chosen), 'usable': len(groups), 'pairs': pairs, 'weights': weights}))
+    print(json.dumps({'training_papers': len(chosen), 'usable': len(groups), 'empty_reports': len(empty), 'pairs': pairs, 'weights': weights}))
 
 
 if __name__ == '__main__':

@@ -17,7 +17,9 @@ or test are excluded by identity and text only, without reading evaluation
 annotations for the fit.
 Training source text reaches the real authenticated API and worker without gold
 labels. The offline scorer learns pairs from human-annotated paragraph offsets
-after validating the exact sentence bytes against those papers. Evaluation
+after validating the exact sentence bytes against those papers. A healthy
+retriever that finds no passages is recorded, contributes no training pairs,
+and is still counted as a miss in evaluation. A missing model still fails. Evaluation
 rejects overlap in paper, question or content identity. The fixed 30 and 80,
 official development 40 and separately sealed 30 are not used to choose the
 fitted weights. The sealed fixture excludes the preceding five new test cohorts
