@@ -232,6 +232,16 @@ def test_scoped_table_cell_authentication_lookup_and_original_spans(tmp_path):
     outsider = TestClient(api.app, headers={'Authorization': 'Bearer ' + KEYS['bob']})
     assert outsider.get(route, params=query).status_code == 404
 
+    review = root + f'/{source_id}/review'
+    for status in ('excluded', 'retracted'):
+        api.post(review, json={'status': status, 'reason': 'Software regression test'}).raise_for_status()
+        unavailable = api.get(route, params=query)
+        assert unavailable.status_code == 409
+        assert unavailable.json() == {'detail': 'Source is no longer active for evidence review'}
+        assert api.get(root + f'/{source_id}/original.pdf').raise_for_status().content == raw
+    api.post(review, json={'status': 'active', 'reason': 'Software regression test'}).raise_for_status()
+    assert api.get(route, params=query).raise_for_status().json() == cell
+
 
 def test_numeric_table_abstains_on_wrap_with_a_complete_prefix():
     from ares.pdf_tables import table_candidates

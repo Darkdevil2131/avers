@@ -882,17 +882,21 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             return [{**dict(row), "status": "hypothesis", "experiment_executed": False} for row in db.execute(
                 "SELECT * FROM hypotheses WHERE project_id=? ORDER BY created_at DESC LIMIT 100", (project_id,)
             )]
-    def load_source_document(project_id, source_id, user):
+    def load_source_document(project_id, source_id, user, *, active_only=False):
         with storage.connect() as db:
             storage.authorize(db, project_id, user)
             row = db.execute("""
-                SELECT d.metadata, s.text, s.license_status, coalesce(x.origin,'user_supplied') AS origin
+                SELECT d.metadata, s.text, s.license_status, coalesce(x.origin,'user_supplied') AS origin,
+                       coalesce((SELECT status FROM source_reviews WHERE source_id=s.id ORDER BY id DESC LIMIT 1),
+                                'active') AS status
                 FROM documents d JOIN sources s ON s.id=d.source_id
                 LEFT JOIN source_details x ON x.source_id=s.id
                 WHERE s.project_id=? AND s.id=?
                 """, (project_id, source_id)).fetchone()
         if not row:
             raise HTTPException(404, "Original structured document not available")
+        if active_only and row["status"] != "active":
+            raise HTTPException(409, "Source is no longer active for evidence review")
         document = json.loads(row["metadata"])
         descriptor = artifact_descriptor(row["origin"], row["license_status"], document)
         return document, descriptor, row["text"]
@@ -918,7 +922,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                        scope: str = Query(min_length=1, max_length=200),
                        row: str = Query(min_length=1, max_length=160),
                        column: str = Query(min_length=1, max_length=100), user=Depends(limited)):
-        document, descriptor, text = load_source_document(project_id, source_id, user)
+        document, descriptor, text = load_source_document(project_id, source_id, user, active_only=True)
         if not descriptor or descriptor["format"] != "pdf":
             raise HTTPException(404, "Original PDF not available")
         try:
