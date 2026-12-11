@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import math
 import os
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
@@ -10,6 +12,7 @@ from uuid import UUID
 
 import httpx
 
+from ares.providers import retry_after_seconds
 from ares.replay import MAX_BUNDLE_BYTES, replay_markdown
 from scripts.export_release_outputs import SAFE_ID, STATUSES, require
 from scripts.score_release_evaluation import HASH, digest, locked_rows, timestamp
@@ -18,6 +21,9 @@ MAX_CASES = 256
 MAX_CAPTURE_BYTES = 512_000_000
 MAX_ARCHIVE_BYTES = 4_000_000
 MAX_EVENT_PAGES = 8
+MAX_GET_ATTEMPTS = 3
+MAX_RETRY_DELAY = 120
+MAX_BATCH_RETRY_SLEEP = 1800
 MATCHED_REPORT_FIELDS = ("run_id", "question", "citations", "findings", "claim_screen", "collection")
 
 
@@ -46,18 +52,34 @@ class Capture:
         self.extractor_revision = extractor_revision
         self.model_pin = model_pin
         self.spent = 0
+        self.retry_sleep = 0
 
     def get(self, path, limit, params=None):
-        chunks = []
-        count = 0
-        with self.client.stream("GET", path, params=params) as response:
-            require(response.status_code == 200, f"ARES returned HTTP {response.status_code} during capture")
-            for chunk in response.iter_bytes():
-                count += len(chunk)
-                self.spent += len(chunk)
-                require(count <= limit and self.spent <= MAX_CAPTURE_BYTES, "Capture byte budget exceeded")
-                chunks.append(chunk)
-        return b"".join(chunks)
+        for attempt in range(1, MAX_GET_ATTEMPTS + 1):
+            with self.client.stream("GET", path, params=params) as response:
+                status = response.status_code
+                if status == 200:
+                    chunks = []
+                    count = 0
+                    for chunk in response.iter_bytes():
+                        count += len(chunk)
+                        self.spent += len(chunk)
+                        require(count <= limit and self.spent <= MAX_CAPTURE_BYTES, "Capture byte budget exceeded")
+                        chunks.append(chunk)
+                    return b"".join(chunks)
+                error = f"ARES returned HTTP {status} during capture"
+                require(status in {429, 503}, error)
+                delay = retry_after_seconds(response.headers)
+                require(delay is not None and delay <= MAX_RETRY_DELAY,
+                        f"{error} (missing, invalid, or excessive Retry-After)")
+                require(attempt < MAX_GET_ATTEMPTS, f"{error} (retry limit reached)")
+            # Release the response and its connection before waiting. Retry only
+            # the same authenticated read; never replay a submission or a write.
+            wait = max(1, math.ceil(delay))
+            require(self.retry_sleep + wait <= MAX_BATCH_RETRY_SLEEP,
+                    f"{error} (batch retry sleep budget exceeded)")
+            self.retry_sleep += wait
+            time.sleep(wait)
 
     def completion(self, path, run_id):
         after = 0

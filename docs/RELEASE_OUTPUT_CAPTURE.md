@@ -71,6 +71,14 @@ Never put it in a manifest, command argument, report, or commit. The CLI
 only accepts an explicit loopback address and port, and does not follow
 redirects or use proxies. Use a new private output directory.
 
+If a capture read returns HTTP 429 (rate limited) or HTTP 503 (temporarily
+unavailable) with a valid `Retry-After` of at most two minutes, the client
+waits and retries the same authenticated GET. It retries at most twice
+per read and sleeps at most 30 minutes across the entire batch. Other
+failures are not retried. Exhausting either limit aborts capture without
+publishing a partial bundle. This does not change the API's admission,
+authentication, or project access rules.
+
 ```sh
 python -m scripts.capture_release_runs \
   --api http://127.0.0.1:8000 \
