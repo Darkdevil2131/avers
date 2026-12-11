@@ -1,0 +1,182 @@
+[
+  {
+    "paper_id": "1709.04005",
+    "question_id": "1e582319df1739dcd07ba0ba39e8f70187fba049",
+    "question_sha256": "37e73d452072c7f68b66a67d86c569fa41f1b6a153c4350bcabc750e260053b4",
+    "text_sha256": "a50a69d3f8c73e8cbf28f93849aa4062ac532fbeffac4c3d3e4834a1489ac086"
+  },
+  {
+    "paper_id": "1709.04491",
+    "question_id": "e6bc11bd6cfd4b2138c29602b9b56fc5378a4293",
+    "question_sha256": "39fea02a38a591326af1d6e061410b1074ee0a331c3380fcc75b5d335a1e70c3",
+    "text_sha256": "7c4f7c7f84c0781e077c5e447a632d2a5c6646daf266bbd71d534da6a32e6d59"
+  },
+  {
+    "paper_id": "1709.05700",
+    "question_id": "f8fe4049bea86d0518d1881f32049e60526d0f34",
+    "question_sha256": "d743414c33e49188cee5dcf423f5292c1349c7d8af15c04790130001de9429d4",
+    "text_sha256": "90e234f28bf84b7702fb69210da4a80c99de0e9d144d3156889ca711f1e3021a"
+  },
+  {
+    "paper_id": "1709.06365",
+    "question_id": "7d8cd7d6c86349ef0bd4fdbd84c8dc49c7678f46",
+    "question_sha256": "886d7a3b8b570029ead29545a166dcb14f47657cefbb7b2031cd66a8b42665ee",
+    "text_sha256": "328edd9f9c93e1c9d440ad3b44fe38dbdab34f43df64be95cb656a396c0f9e4c"
+  },
+  {
+    "paper_id": "1709.09749",
+    "question_id": "181027f398a6b79b1ba44d8d41cc1aba0d6f5212",
+    "question_sha256": "44c9d50c6ad403697e90ad60b519cfe1d6c75499f5503ddcb701dc825ca4837f",
+    "text_sha256": "47a387231223c55b2ec066431498ae9c3e14d05b87e8f706ef71593a980130e3"
+  },
+  {
+    "paper_id": "1710.07695",
+    "question_id": "2895a3fc63f6f403445c11043460584e949fb16c",
+    "question_sha256": "57d103703f10abc2b1d9a0bca14ce634b5cf2c6f098855afa69f24d398b08dc1",
+    "text_sha256": "b4528cbeba6223f9a4633d54e4228c0b0a210e79c5422c5eb564c195790cfb25"
+  },
+  {
+    "paper_id": "1710.10380",
+    "question_id": "99f898eb91538cb82bc9a00892d54ae2a740961e",
+    "question_sha256": "bc4107d797cbd91ba0abf4679e44b9a850a479cc5ddafbf180c1e5173ff40f7c",
+    "text_sha256": "fda7d55a619a403468dbd180711757779ac9a9b731edf45816e32dda30957bf5"
+  },
+  {
+    "paper_id": "1711.01567",
+    "question_id": "32f2aa2df0152050cbcd27dd2f408b2fa5894031",
+    "question_sha256": "8ac96bd958bc18912f400b7745c45ac36e63692291d7c41a6549e897ee6d26dd",
+    "text_sha256": "88b42ba4eb9c9dbac581e0f9d8517e6a7c8614e2e20101bf4844a092613f65b3"
+  },
+  {
+    "paper_id": "1711.03759",
+    "question_id": "bab4ae97afd598a11d1fc7c05c6fdb98c30cafe0",
+    "question_sha256": "5c63d3e2b953bdedad67f2d7a7c87ebf1b9e8be7d517e08ea2888d25d470a448",
+    "text_sha256": "8fbcd784f72f4b6b8f1088cd07f25a94a69d970be717b66b7f1b9fee56326bbb"
+  },
+  {
+    "paper_id": "1711.11118",
+    "question_id": "036c400424357457e42b22df477b7c3cdc2eefe9",
+    "question_sha256": "b2499ae8f1b92581aa448e4e22a42433fbdbc64b3ee984ac38255d01f2bb6872",
+    "text_sha256": "6abffb7c93dbd637bd6d911f906a2461c3820dab8702ecf66792fa0ae4a40477"
+  },
+  {
+    "paper_id": "1712.00733",
+    "question_id": "74acaa205a5998af4ad7edbed66837a6f2b5c58b",
+    "question_sha256": "d64a829758916847cf48384f9ff6c038aa4b34d12cfad514117c6add0eb4fb51",
+    "text_sha256": "14be1517edd27646aca0fa1d9bf39cd7a96259ea167771b40b18bf679dfabbe1"
+  },
+  {
+    "paper_id": "1712.02555",
+    "question_id": "ed7ce13cd95f7664a5e4fc530dcf72dc3808dced",
+    "question_sha256": "7739644370c1dcb3dc186688d370d57cb564f4844685f292a43324454de04aa5",
+    "text_sha256": "1a941e81bce91bc852193554ed2f1ee12b2d47b0057baeabf72a7b71f1ae4b42"
+  },
+  {
+    "paper_id": "1801.04433",
+    "question_id": "1c8958ec50976a9b1088c51e8f73a767fb3973fa",
+    "question_sha256": "d7e7e0cd9c7b4e733d7c77b025915992290bff08ddaec1ebb306f75dd69ba0b6",
+    "text_sha256": "845622e0b3aca8baf215cf6b7b090335d26c9801bc330c58b5bb25761851e156"
+  },
+  {
+    "paper_id": "1801.05617",
+    "question_id": "458e5ed506883bfec6623102ec9f43c071f0616f",
+    "question_sha256": "55e79f792dffbd7a87e4a7b2eb572ac8b07716425a1e3ca2b44e211f41370057",
+    "text_sha256": "24eb0b45b4067968a760bd4330991568e2ade04b2d6d470da436b2705c286957"
+  },
+  {
+    "paper_id": "1802.03052",
+    "question_id": "641fe5dc93611411582e6a4a0ea2d5773eaf0310",
+    "question_sha256": "c1229e0d3e62aaa69f937902436129a3d093eb2df603227f8826b17d1219607d",
+    "text_sha256": "cba9dcb1b537bd5f8ce0a702d3b8546fa58e5fe81de5e6ca85e52f8582dbdf7b"
+  },
+  {
+    "paper_id": "1802.06053",
+    "question_id": "f8edc911f9e16559506f3f4a6bda74cde5301a9a",
+    "question_sha256": "09f3374bd43125d006fe1b4bd668a4aa34c64a04d1d8127c2aff5d9da0df9bc1",
+    "text_sha256": "213ae72f94c9785596de9556ea742e6944d746256903c346c8985a918e04cb88"
+  },
+  {
+    "paper_id": "1802.08969",
+    "question_id": "1128a600a813116cba9a2cf99d8568ae340f327a",
+    "question_sha256": "eb8747f1882cfa22255cb79851fb9064c9aa8d0393b186c1817b172374667e5c",
+    "text_sha256": "b1dc3076cbe4a3ed004a03e1724e4b741a88e21143d8b9cbb6fdc9d9e71fef13"
+  },
+  {
+    "paper_id": "1802.09059",
+    "question_id": "4ae0b50c88a174cfc283b90cd3c9407de13fd370",
+    "question_sha256": "006a496001b2f549eb4acf10f4d4379cf190bd2fc668607110d5cc9b514cbc9e",
+    "text_sha256": "38e01927a955da9b3f260333497f99549b215565ddbe1a37ad1dd57eed561f1a"
+  },
+  {
+    "paper_id": "1803.02155",
+    "question_id": "1d7b99646a1bc05beec633d7a3beb083ad1e8734",
+    "question_sha256": "5f610fa2c6eac062a8c757e234c839e425d20883221ef60891a46ceb0aac75d9",
+    "text_sha256": "1f4b9a33936a41cd78a73b1c6a2d37b295f5331d5f5ac96a27676a86eb5a7d29"
+  },
+  {
+    "paper_id": "1803.02914",
+    "question_id": "d6a815d24c46557827d8aca65d3ffd008ac1bc07",
+    "question_sha256": "deb657819f1241ed8b9d7f3055c4c985ad703617136e27e1b292c9416b6e817b",
+    "text_sha256": "96c10781f8fd2201ee2635f8bd4d66815925c1ae3cef7b2712a0a9da9a6f20c0"
+  },
+  {
+    "paper_id": "1803.04579",
+    "question_id": "65e30c842e4c140a6cb8b2f9498fcc6223ed49c0",
+    "question_sha256": "321a899f43b82f83b5202fe49bce303516086cc40e7383cbc96bfb0a7c3b9c28",
+    "text_sha256": "7f86e3c8157f461beb11f5014a45d544534c9fd224623722f26a702aa7239f3a"
+  },
+  {
+    "paper_id": "1803.05160",
+    "question_id": "9133a85730c4090fe8b8d08eb3d9146efe7d7037",
+    "question_sha256": "bc32709413d83807a27f9bf34a7fe22f496ce4cdbee2cf446c03489364abd70a",
+    "text_sha256": "c15de2487ec7a0eebfcf7746e9fea92d1ab16b83b9e27325a877bbb63bd23853"
+  },
+  {
+    "paper_id": "1803.06745",
+    "question_id": "de344aeb089affebd15a8c370ae9ab5734e99203",
+    "question_sha256": "9906528846bfca90eed9af5e78b9642ac708a310fbf4bbdff933be0728fe7782",
+    "text_sha256": "535a62054219e6b7300ab516e4b9cdb06d1b3d24eb6ba696d3fbf505dfc1bf3a"
+  },
+  {
+    "paper_id": "1803.07828",
+    "question_id": "4a201b8b9cc566b56aedb5ab45335f202bc41845",
+    "question_sha256": "a4227bc372bf66dde53548e7b82e2d56389a7aa6dd865259e288cdc1c509a4b1",
+    "text_sha256": "5a8ff0850b6eb652a1abcbcfa415c4d7b225dce0669a15dc1babaf0ddc0572e8"
+  },
+  {
+    "paper_id": "1803.08419",
+    "question_id": "f92c344e9b1a986754277fd0f08a47dc3e5f9feb",
+    "question_sha256": "f7b1be1224fd3fb2facd40709e98e3f9658d22b5bdfd1e9cd1fbe9145cb652a7",
+    "text_sha256": "013c26939d4ab6e0a93e3b5919226c89f76090fffc971ecdf9ad335b2f43af45"
+  },
+  {
+    "paper_id": "1803.08614",
+    "question_id": "211c242c028b35bb9cbd5e303bb6c750f859fd34",
+    "question_sha256": "ec4016f30828d472cd4b5c48a0578ab5dc4292fede6ebbf7f2cf02406d6f859c",
+    "text_sha256": "4a63ccf1338d63477a02f50da72929bcc9cb0b37e6d28bcc3b6a7743a7e49173"
+  },
+  {
+    "paper_id": "1803.09000",
+    "question_id": "e90425ac05a15dc145bbf3034e78b56e7cec36ac",
+    "question_sha256": "663f3fb7c883031029d6e88ae023b0bf96ba48e3d002bbe910b5f37319cd6608",
+    "text_sha256": "ab1031e05130fac14a29ce3f2af26bd1cb5a4d8eef16afeb0ab6ba4258e1d78a"
+  },
+  {
+    "paper_id": "1804.00982",
+    "question_id": "5da9e2eef741bd7efccec8e441b8e52e906b2d2d",
+    "question_sha256": "2c844f219e03680a55305bc68ee9ddae910f3423877286080e3d0e461c233dc1",
+    "text_sha256": "2513c4407226481890c6f917ce348fb9bb280e27c4a2281c9260ba31938cc05f"
+  },
+  {
+    "paper_id": "1804.01155",
+    "question_id": "d4b84f48460517bc0a6d4e0c38f6853c58081166",
+    "question_sha256": "7c37cf39a4c3c9883da6551b7fab6f4c60ba8200bd9cd5a05b83f92211151c84",
+    "text_sha256": "75816345b8680fc9f3fd67cd8a4ea79fd35846822f504106c49ba98ca5073e03"
+  },
+  {
+    "paper_id": "1804.03839",
+    "question_id": "5cc5e2db82f5d40a5244224dad94da50b4f673db",
+    "question_sha256": "9186b63dae371b93041dfe22e0a59ae04085d78148ddad3d1c2b31b7a2822425",
+    "text_sha256": "5fb3b7857904d3019120462b5e42e7666b34f976bb53f48aff6d803373e6f5db"
+  }
+]

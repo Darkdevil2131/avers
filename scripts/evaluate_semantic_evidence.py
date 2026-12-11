@@ -17,12 +17,13 @@ from threading import Barrier
 
 from fastapi.testclient import TestClient
 
-from ares import anchored_ranker, semantic_evidence_ranker, study_ranker
+from ares import anchored_ranker, research, semantic_evidence_ranker, study_ranker
 from ares.agents import finding_candidates
 from ares.api import create_app
 from ares.replay import verify_findings
 from scripts import context_reserve_candidate as candidate
 from scripts import joint_context_candidate as joint_candidate
+from scripts import lexical_coverage_candidate as coverage_candidate
 from scripts.evidence_stage_audit import evidence_stage
 from scripts.evaluate_question_context import read_dev, match
 from scripts.qasper_workload import read_papers, select_cases, SHA256
@@ -139,6 +140,11 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                     primary, eligible = semantic_evidence_ranker.eligible_candidates(citations, case['question'])
                     raw = finding_candidates(primary, case['question'], require_query_term=False)
                     audit['evidence_stage'] = evidence_stage(case, citations, raw, eligible, findings)
+                if 'coverage_experiment' in report['retrieval']:
+                    trace = report['retrieval']['coverage_experiment']
+                    assert trace['policy'] == coverage_candidate.POLICY
+                    assert 0 <= trace['added'] <= 2 and len(report['citations']) <= 8
+                    audit['coverage_experiment'] = trace
                 results.append({'paper_id': case['paper_id'], 'question_id': case['question_id'],
                                 'first': bool(hits and hits[0]), 'any': any(hits),
                                 'cited_annotated_context': cited, 'citations': len(report['citations']),
@@ -159,7 +165,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
     return results, results_runtime
 
 
-def evaluate_partition(cases, policy, hybrid, wider, shared):
+def evaluate_partition(cases, policy, hybrid, wider, shared, coverage=False):
     # In the isolated evaluator only, exercise the candidate through the same
     # authenticated job/worker path without exposing it in product configuration.
     experiment = EXPERIMENTS.get(policy)
@@ -167,12 +173,16 @@ def evaluate_partition(cases, policy, hybrid, wider, shared):
     previous_env = {key: os.environ.get(key) for key in (
         'ARES_FINDING_SELECTOR', 'ARES_LEXICAL_ONLY', 'ARES_CLAIM_REVIEW',
         'ARES_PASSAGE_BACKFILL', 'ARES_QUEUE_MODE')}
+    original_search = research.hybrid_search
+    if coverage:
+        research.hybrid_search = coverage_candidate.wrapped_hybrid_search(original_search)
     if experiment:
         study_ranker.SELECTORS[policy] = (experiment.extract, experiment.load_model)
     try:
         with TemporaryDirectory(prefix='ares-semantic-eval-') as tmp:
             return evaluate_group(Path(tmp), cases, policy, hybrid=hybrid, backfill=wider, shared=shared)
     finally:
+        research.hybrid_search = original_search
         if experiment:
             if previous_selector is None:
                 study_ranker.SELECTORS.pop(policy, None)
@@ -196,23 +206,28 @@ def compare(cases, *, shared, workers=1, comparison="all"):
         policies = (policies[-1], ('context_reserve', candidate.POLICY, True, False))
     elif comparison == 'joint':
         policies = (policies[1], policies[-1], ('joint_context', joint_candidate.POLICY, True, False))
+    elif comparison == 'coverage':
+        policies = (policies[-1], ('lexical_coverage', semantic_evidence_ranker.POLICY, True, False))
     runtimes = {}
     for name, policy, hybrid, wider in policies:
+        coverage = name == 'lexical_coverage'
         started = time.perf_counter()
         if workers > 1 and not shared:
             # The other cohort already uses a different database for every paper.
             # Split only that workload. Do not split the 30-user shared-DB test.
             size = (len(cases) + workers - 1) // workers
             with ProcessPoolExecutor(max_workers=workers, mp_context=get_context('spawn')) as pool:
-                futures = [pool.submit(evaluate_partition, cases[i:i + size], policy, hybrid, wider, False)
+                futures = [pool.submit(evaluate_partition, cases[i:i + size], policy, hybrid, wider, False, coverage)
                            for i in range(0, len(cases), size)]
                 partitions = [future.result() for future in futures]
                 output = [row for rows, _ in partitions for row in rows]
                 durations = [t for _, times in partitions for t in times]
         else:
-            output, durations = evaluate_partition(cases, policy, hybrid, wider, shared)
+            output, durations = evaluate_partition(cases, policy, hybrid, wider, shared, coverage)
         runtimes[name] = {'wall_seconds': time.perf_counter() - started,
                           'worker_seconds': sum(durations), 'worker_jobs': len(durations)}
+        if coverage:
+            assert all('coverage_experiment' in row for row in output)
         outputs[name] = output
         print(name, {k: sum(x[k] for x in output) for k in ('first', 'any','cited_annotated_context')}, flush=True)
     base_name = 'hybrid_semantic_selector' if comparison == 'joint' else next(iter(outputs))
@@ -236,10 +251,10 @@ def compare(cases, *, shared, workers=1, comparison="all"):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers'))
+    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh'))
     cli.add_argument('output', type=Path)
     cli.add_argument('--train-dev-archive', type=Path)
-    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint'), default='all')
+    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage'), default='all')
     cli.add_argument('--freeze-only', action='store_true', help='Write the label-free cohort manifest without running workers')
     cli.add_argument('--manifest', type=Path, help='Require an exact match to a predeclared cohort')
     cli.add_argument('--workers', type=int, choices=(1, 2, 3, 4), default=1)
@@ -253,9 +268,9 @@ if __name__ == '__main__':
     else:
         papers = read_papers()
         corpus = select_cases(papers, 110)
-        if args.split in ('new-papers', 'fresh-papers'):
+        if args.split in ('new-papers', 'fresh-papers', 'coverage-fresh'):
             already_used = {row['paper_id'] for row in corpus}
-            if args.split == 'fresh-papers':
+            for _ in range({'new-papers': 0, 'fresh-papers': 1, 'coverage-fresh': 2}[args.split]):
                 prior_new = select_cases({key: value for key, value in papers.items() if key not in already_used},
                                          30, topics=None)
                 already_used.update(row['paper_id'] for row in prior_new)
@@ -271,8 +286,8 @@ if __name__ == '__main__':
             json.dump(manifest, stream, indent=2)
             stream.write('\n')
         raise SystemExit(0)
-    if args.split == 'fresh-papers' and not args.manifest:
-        cli.error('fresh-papers requires --manifest from an earlier --freeze-only invocation')
+    if args.split in ('fresh-papers', 'coverage-fresh') and not args.manifest:
+        cli.error('Fresh splits require --manifest from an earlier --freeze-only invocation')
     identity = implementation_identity()
     started_at = datetime.now(timezone.utc).isoformat()
     result = compare(cases, shared=args.split == 'target', workers=args.workers, comparison=args.comparison)
@@ -298,7 +313,9 @@ if __name__ == '__main__':
         result['evaluated_archive_sha256'] = TRAIN_SHA256
     else:
         result['evaluated_archive_sha256'] = SHA256
-    if args.comparison == 'joint' and args.split in ('target', 'other'):
+    if args.comparison == 'coverage':
+        result['coverage_policy'] = coverage_candidate.POLICY
+    if args.comparison in ('joint', 'coverage') and args.split in ('target', 'other'):
         reference = Path(__file__).resolve().parents[1] / 'docs/context-reserve-results-2026-12-10.json'
         result['historical_baseline_reproduction'] = baseline_agreement(result, json.loads(reference.read_text()))
     with args.output.open('x', encoding='utf-8') as fh:
