@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import re
 
-from . import question_ranker, rationale_ranker as base
+from . import anchored_ranker, question_ranker, rationale_ranker as base
 from .agents import select_findings
 from .study_identifiers import evidence_identity
 
@@ -89,4 +89,5 @@ def rank(citations, question, base_weights, within_weights, policy):
 # Extraction and identity must always refer to the same version, including during replay.
 SELECTORS = {base.POLICY: (base.extract, base.load_model), POLICY: (extract, load_model),
              EXPANDED_POLICY: (extract_expanded, load_expanded_model),
-             question_ranker.POLICY: (question_ranker.extract, question_ranker.load_model)}
+             question_ranker.POLICY: (question_ranker.extract, question_ranker.load_model),
+             anchored_ranker.POLICY: (anchored_ranker.extract, anchored_ranker.load_model)}

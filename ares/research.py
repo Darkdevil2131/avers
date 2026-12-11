@@ -8,7 +8,7 @@ from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
 from .source_trace import NONPRIMARY, load_trace
-from . import sample_table
+from . import anchored_ranker, sample_table
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
@@ -210,8 +210,11 @@ class ResearchEngine:
                     db.execute("BEGIN IMMEDIATE")
                     retrieval_question = (step_comparison.retrieval_query()
                                           if paired_steps else run["question"])
+                    backfill = self.passage_backfill
+                    if backfill and self.finding_policy == anchored_ranker.POLICY:
+                        backfill = 'anchored-v1'
                     passages,retrieval = hybrid_search(dbs, db, run["project_id"], retrieval_question, diversify=True,
-                                                       backfill_sparse=self.passage_backfill,
+                                                       backfill_sparse=backfill,
                                                        **({"exclude_digest": excluded_draft, "exclude_draft_inputs": True} if excluded_draft else {}))
                     if paired_steps:
                         retrieval["query_scope"] = step_comparison.POLICY
@@ -520,8 +523,17 @@ class ResearchEngine:
                     event("hypotheses_skipped", {"reason": inference["reason"]})
                 else:
                     event("reasoner_started", {"mode": "local model if configured", "network_tools": False})
+                    model_context, extra = citations, None
+                    if self.finding_policy == anchored_ranker.POLICY:
+                        model_context, extra = anchored_ranker.reasoner_context(citations, findings)
                     inference, proposals, rejected = generate_proposals(
-                        run["question"], citations, findings, criticism, inference_timeout)
+                        run["question"], model_context, findings, criticism, inference_timeout)
+                    if extra is not None:
+                        inference["context_selection"] = {
+                            "policy": anchored_ranker.POLICY,
+                            "citation_labels": [c["label"] for c in model_context],
+                            "supplemental_citation": extra,
+                        }
                     prior_search, related_records = (
                         search_prior_art(run["question"], collection, self.provider, stopped, event)
                         if proposals else ({"status": "no_proposal"}, [])
