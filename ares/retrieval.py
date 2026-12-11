@@ -62,17 +62,25 @@ class DenseIndex:
         if not np.isfinite(vectors).all():raise ValueError('Nonfinite embeddings')
         return vectors
 
-    def rerank(self,query,texts):
+    def _prepare_reranker(self):
         if os.environ.get('ARES_LEXICAL_ONLY') == '1':
             raise RuntimeError('Neural reranking disabled by host configuration')
+        if self.reranker is None:
+            from fastembed.rerank.cross_encoder import TextCrossEncoder
+            reranker=TextCrossEncoder(RERANKER_MODEL,cache_dir=os.environ.get('ARES_MODEL_CACHE','state/models'),threads=2,local_files_only=True)
+            digest = artifact_digest(reranker.model._model_dir)
+            self.reranker = reranker
+            self.reranker_artifact_hash = digest
+        return self.reranker
+
+    def reranker_identity(self):
         with self.lock:
-            if self.reranker is None:
-                from fastembed.rerank.cross_encoder import TextCrossEncoder
-                reranker=TextCrossEncoder(RERANKER_MODEL,cache_dir=os.environ.get('ARES_MODEL_CACHE','state/models'),threads=2,local_files_only=True)
-                digest = artifact_digest(reranker.model._model_dir)
-                self.reranker = reranker
-                self.reranker_artifact_hash = digest
-            return list(self.reranker.rerank(query,texts,batch_size=8))
+            self._prepare_reranker()
+            return self.reranker_artifact_hash
+
+    def rerank(self,query,texts):
+        with self.lock:
+            return list(self._prepare_reranker().rerank(query,texts,batch_size=8))
 
 DENSE=DenseIndex()
 

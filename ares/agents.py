@@ -68,7 +68,7 @@ def rank_lexical_findings(findings, question, *, include_reported=False, passage
     return sorted(ranked, key=lambda finding: -finding['selection_score'])
 
 
-def finding_candidates(citations, question):
+def finding_candidates(citations, question, *, require_query_term=True):
     """Extract candidates verbatim; no generated claims or guessed study attributes."""
     findings=[];q=terms(question)
     seen=set()
@@ -78,7 +78,7 @@ def finding_candidates(citations, question):
         if len(findings)>=80:break
         for left,right in sentence_spans(text):
             value=text[left:right]
-            if len(value)<30 or not (terms(value)&q):continue
+            if len(value)<30 or (require_query_term and not (terms(value)&q)):continue
             identity=(citation['source_id'],value)
             if identity in seen:continue
             seen.add(identity)

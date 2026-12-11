@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from ares.agents import extract
 from ares.api import create_app
-from ares import rationale_ranker, study_ranker
+from ares import rationale_ranker, semantic_evidence_ranker, study_ranker
 from ares.study_ranker import SELECTORS
 from compare_sentence_selection import DIGEST, load_corpus, previous_claims
 from research_report_diagnostics import diagnose_evidence, paired_selector_counts, reserve_shadow_slot
@@ -78,7 +78,7 @@ def evaluate(folder, split, *, exclude_previous_cohorts=False, compare_existing_
     baseline = Counter()
     diagnostic_stages = Counter()
     compared = {name: pair for name, pair in SELECTORS.items()
-                if compare_existing_selectors and name != app.state.engine.finding_policy}
+                if compare_existing_selectors and name not in {app.state.engine.finding_policy, semantic_evidence_ranker.POLICY}}
     selector_summary = comparison_manifest(compared, app.state.engine.finding_policy)
     with TestClient(app, headers={'Authorization': 'Bearer ' + token}) as api:
         project = api.post('/projects', json={'name': 'SciFact evaluation'}).raise_for_status().json()['id']
