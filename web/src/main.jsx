@@ -341,6 +341,14 @@ export function App() {
                     <blockquote>{report.supplemental_finding.statement}</blockquote>
                   </article>
                 </section>}
+                {report.review_candidates?.length > 0 && <section aria-label="Other source quotes to check">
+                  <h3>Other source quotes to check</h3>
+                  <p>These quotes are for review. They don’t replace findings or change the assessment.</p>
+                  {report.review_candidates.map(quote => <article className="citation" key={quote.citation + ':' + quote.start_offset}>
+                    <a href={'#passage-'+quote.citation}>[{quote.citation}]</a>
+                    <blockquote>{quote.statement}</blockquote>
+                  </article>)}
+                </section>}
                 {report.evidence_next_steps?.length > 0 && <section aria-label="Evidence gaps and next actions">
                   <h3>Evidence gaps and next actions</h3>
                   <ol>{report.evidence_next_steps.map((step,i)=><li key={step.code+i}>

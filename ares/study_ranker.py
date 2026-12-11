@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import re
 
-from . import anchored_ranker, question_ranker, semantic_evidence_ranker, protected_evidence, rationale_ranker as base
+from . import anchored_ranker, question_ranker, semantic_evidence_ranker, protected_evidence, evidence_review_reserve, rationale_ranker as base
 from .agents import select_findings
 from .study_identifiers import evidence_identity
 
@@ -92,4 +92,5 @@ SELECTORS = {base.POLICY: (base.extract, base.load_model), POLICY: (extract, loa
              question_ranker.POLICY: (question_ranker.extract, question_ranker.load_model),
              anchored_ranker.POLICY: (anchored_ranker.extract, anchored_ranker.load_model),
              semantic_evidence_ranker.POLICY: (semantic_evidence_ranker.extract, semantic_evidence_ranker.load_model),
-             protected_evidence.POLICY: (protected_evidence.extract, protected_evidence.load_model)}
+             protected_evidence.POLICY: (protected_evidence.extract, protected_evidence.load_model),
+             evidence_review_reserve.POLICY: (evidence_review_reserve.extract, evidence_review_reserve.load_model)}

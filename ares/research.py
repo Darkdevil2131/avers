@@ -8,7 +8,7 @@ from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
 from .source_trace import NONPRIMARY, load_trace
-from . import anchored_ranker, protected_evidence, sample_table
+from . import anchored_ranker, evidence_review_reserve, protected_evidence, sample_table
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
@@ -331,10 +331,20 @@ class ResearchEngine:
                 event("passages_loaded", {"passages": len(citations)})
                 return citations, retrieval
 
+            use_review_reserve = (
+                self.finding_policy == evidence_review_reserve.POLICY and evidence_only
+                and run_selected_claim is None and not claimed["external"] and not imaging_target and not paired_steps
+            )
+            more_quotes = []
+
             def extract_passages(retrieved):
+                nonlocal more_quotes
                 citations, _ = retrieved
                 select = self.selector[0] if self.selector else extract
-                ranked = select(citations, run["question"])
+                if use_review_reserve:
+                    ranked, more_quotes = evidence_review_reserve.select(citations, run["question"], include_review=True)
+                else:
+                    ranked = select(citations, run["question"])
                 if space_ranking:
                     return space_review.rank_observation_findings(citations, run["question"], ranked, draft_context)
                 if excluded_draft and compression_results.scope(run["question"]):
@@ -659,6 +669,8 @@ class ResearchEngine:
                 }
                 if use_protected_recovery:
                     report["supplemental_finding"] = follow_up_evidence
+                if use_review_reserve and more_quotes:
+                    report["review_candidates"] = more_quotes
                 if specialist_domain:
                     report["domain_specialist"] = result["specialist"]
                     report["domain_provenance_critic"] = result["provenance_critic"]
@@ -763,6 +775,10 @@ class ResearchEngine:
                     lines += ["", "## Additional candidate for verification", "",
                               f"[{follow_up_evidence['citation']}] {follow_up_evidence['statement']}",
                               "This extra quote does not replace a finding or change the assessment.", ""]
+                if more_quotes:
+                    lines += ["", "## Other source quotes to check", "",
+                              "These quotes are review suggestions, not additional findings or verdicts.", ""]
+                    lines += [f"- [{row['citation']}] {row['statement']}" for row in more_quotes] + [""]
                 for finding in findings:
                     for field, value in finding['reported_exposure'].items():
                         label = field.replace('_', ' ')

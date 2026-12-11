@@ -48,7 +48,21 @@ def replay_markdown(bundle):
         supporting = citations.get(supplemental["citation"])
         if not supporting or supporting.get("coverage_origin") != POLICY:
             raise ValueError("Archived additional finding has no recovered passage.")
-    for finding in [*report.get('findings', []), *([supplemental] if supplemental else [])]:
+    review = report.get('review_candidates', [])
+    if review:
+        from .evidence_review_reserve import MAX_REVIEW, POLICY, fingerprint
+        from .source_trace import NONPRIMARY
+        fingerprints = [fingerprint(row) for row in review]
+        primary = {fingerprint(row) for row in report.get('findings', [])}
+        if ((report.get('execution') or {}).get('finding_selection') != POLICY or len(review) > MAX_REVIEW
+                or len(set(fingerprints)) != len(fingerprints) or primary.intersection(fingerprints)):
+            raise ValueError('Archived optional quote list violates policy bounds or uniqueness.')
+        for row in review:
+            citation = citations.get(row['citation'], {})
+            if (citation.get('source_trace', {}).get('status') in NONPRIMARY
+                    or citation.get('origin', '').endswith(('_abstract', '_metadata'))):
+                raise ValueError('Archived optional quote is not a primary source span.')
+    for finding in [*report.get('findings', []), *([supplemental] if supplemental else []), *review]:
         citation = citations.get(finding['citation'])
         if not citation or citation['source_id'] != finding['source_id']:
             raise ValueError('Archived finding has no matching citation.')
@@ -110,7 +124,12 @@ def verify_findings(bundle):
     policy = execution.get("finding_selection")
     selector = SELECTORS.get(policy)
     learned = selector is not None
-    if learned:
+    from . import evidence_review_reserve
+    review_match = None
+    if policy == evidence_review_reserve.POLICY and 'review_candidates' in report:
+        rerun, extra = evidence_review_reserve.select(report['citations'], report['question'], include_review=True)
+        review_match = extra == report['review_candidates']
+    elif learned:
         rerun = selector[0](report['citations'], report['question'])
     else:
         rerun = extract(report['citations'], report['question'],
@@ -158,7 +177,8 @@ def verify_findings(bundle):
         identity_verified = current_hash == recorded_hash
     identity_mismatch = (learned or bool(recorded_hash)) and not identity_verified
     return {
-        'match': saved == current and not identity_mismatch,
+        'match': saved == current and not identity_mismatch and review_match is not False,
+        **({'review_candidates_match': review_match} if review_match is not None else {}),
         'saved_count': len(saved),
         'rerun_count': len(current),
         'saved': saved,

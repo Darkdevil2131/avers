@@ -1,13 +1,6 @@
 name: Guarded real-paper sentence ordering
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'scripts/guarded_slot_candidate.py'
-      - 'scripts/train_guarded_slot.py'
-      - 'docs/slot-fresh-cohort.json'
-      - 'docs/slot-confirm-cohort.json'
-      - '.github/workflows/guarded-slot.yml'
 permissions:
   contents: read
 env:

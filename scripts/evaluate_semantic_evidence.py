@@ -17,7 +17,7 @@ from threading import Barrier
 
 from fastapi.testclient import TestClient
 
-from ares import anchored_ranker, protected_evidence, research, semantic_evidence_ranker, study_ranker
+from ares import anchored_ranker, evidence_review_reserve, protected_evidence, research, semantic_evidence_ranker, study_ranker
 from ares.agents import finding_candidates
 from ares.api import create_app
 from ares.replay import verify_findings
@@ -139,7 +139,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                     assert f['source_id'] == citation['source_id'] == source_id
                     assert citation['start_offset'] <= start < end <= citation['end_offset']
                     assert f['statement'] == case['source']['text'][start:end]
-                if policy in (semantic_evidence_ranker.POLICY, protected_evidence.POLICY, *EXPERIMENTS):
+                if policy in (semantic_evidence_ranker.POLICY, protected_evidence.POLICY, evidence_review_reserve.POLICY, *EXPERIMENTS):
                     assert not findings or all(f['method'] == policy for f in findings)
                     # Verify every original selected span, plus replay selected representatives.
                     if i in replay_sample:
@@ -150,7 +150,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                 cited = any(min(end, c['end_offset']) - max(start, c['start_offset']) >= 30
                             for c in report['citations'] for start, end in spans)
                 audit = {}
-                if policy in (semantic_evidence_ranker.POLICY, protected_evidence.POLICY, *EXPERIMENTS):
+                if policy in (semantic_evidence_ranker.POLICY, protected_evidence.POLICY, evidence_review_reserve.POLICY, *EXPERIMENTS):
                     citations = report['citations']
                     primary, eligible = semantic_evidence_ranker.eligible_candidates(citations, case['question'])
                     raw = finding_candidates(primary, case['question'], require_query_term=False)
@@ -176,6 +176,19 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                     audit['protected_recovery'] = recovery
                     audit['additional_candidate_exact'] = bool(additional and match(case, additional))
                     audit['additional_candidate_shown'] = bool(additional)
+                if policy == evidence_review_reserve.POLICY:
+                    extras = report.get('review_candidates', [])
+                    assert len(extras) <= evidence_review_reserve.MAX_REVIEW
+                    texts = {evidence_review_reserve.fingerprint(f) for f in findings}
+                    for f in extras:
+                        text = evidence_review_reserve.fingerprint(f)
+                        assert text not in texts
+                        texts.add(text)
+                        c = evidence[f['citation']]
+                        assert f['source_id'] == c['source_id'] == source_id
+                        assert c['start_offset'] <= f['start_offset'] < f['end_offset'] <= c['end_offset']
+                    audit['review_quotes_shown'] = len(extras)
+                    audit['review_candidate_exact'] = any(match(case, f) for f in extras)
                 audit['citation_coordinates'] = [(c['start_offset'], c['end_offset'],
                                                   hashlib.sha256(c['quote'].encode()).hexdigest())
                                                  for c in report['citations']]
@@ -254,6 +267,8 @@ def compare(cases, *, shared, workers=1, comparison="all"):
         policies = (policies[-1], ('pairwise', pairwise.POLICY, True, False))
     elif comparison == 'guarded':
         policies = (policies[-1], ('guarded', guarded.POLICY, True, False))
+    elif comparison == 'review':
+        policies = (policies[-1], ('review', evidence_review_reserve.POLICY, True, False))
     runtimes = {}
     for name, policy, hybrid, wider in policies:
         coverage = name if name in {'lexical_coverage', 'sparse_dense', 'integrated'} else None
@@ -264,14 +279,14 @@ def compare(cases, *, shared, workers=1, comparison="all"):
             size = (len(cases) + workers - 1) // workers
             with ProcessPoolExecutor(max_workers=workers, mp_context=get_context('spawn')) as pool:
                 futures = [pool.submit(evaluate_partition, cases[i:i + size], policy, hybrid, wider, False, coverage,
-                                       comparison in ("pairwise", "guarded"))
+                                       comparison in ("pairwise", "guarded", "review"))
                            for i in range(0, len(cases), size)]
                 partitions = [future.result() for future in futures]
                 output = [row for rows, _ in partitions for row in rows]
                 durations = [t for _, times in partitions for t in times]
         else:
             output, durations = evaluate_partition(cases, policy, hybrid, wider, shared, coverage,
-                                                    comparison in ("pairwise", "guarded"))
+                                                    comparison in ("pairwise", "guarded", "review"))
         runtimes[name] = {'wall_seconds': time.perf_counter() - started,
                           'worker_seconds': sum(durations), 'worker_jobs': len(durations)}
         if coverage:
@@ -307,12 +322,14 @@ def compare(cases, *, shared, workers=1, comparison="all"):
             assert combined[:len(original)] == original
             assert len(combined) == len(original) + audit['added'] <= 8
             assert new['selected_spans'] == previous['selected_spans']
-    if comparison in ('pairwise', 'guarded'):
+    if comparison in ('pairwise', 'guarded', 'review'):
         for previous, new in zip(base, outputs[comparison], strict=True):
             assert previous['citation_coordinates'] == new['citation_coordinates']
             if comparison == 'guarded':
                 assert previous['selected_spans'][:2] == new['selected_spans'][:2]
                 assert len(previous['selected_spans']) == len(new['selected_spans'])
+            if comparison == 'review':
+                assert previous['selected_spans'] == new['selected_spans']
     scores = {}
     for name, rows in outputs.items():
         assert [(r['paper_id'], r['question_id']) for r in rows] == [
@@ -325,6 +342,10 @@ def compare(cases, *, shared, workers=1, comparison="all"):
             scores[name]['additional_candidates_shown'] = sum(r['additional_candidate_shown'] for r in rows)
             scores[name]['additional_candidate_exact'] = sum(r['additional_candidate_exact'] for r in rows)
             scores[name]['additional_only_match'] = sum(r['additional_candidate_exact'] and not r['any'] for r in rows)
+        if name == 'review':
+            scores[name]['review_quotes_shown'] = sum(r['review_quotes_shown'] for r in rows)
+            scores[name]['review_candidate_exact'] = sum(r['review_candidate_exact'] for r in rows)
+            scores[name]['review_only_match'] = sum(r['review_candidate_exact'] and not r['any'] for r in rows)
         if name == 'guarded':
             scores[name]['last_slot_changes'] = sum(
                 a['selected_spans'] != b['selected_spans'] for a, b in zip(base, rows, strict=True))
@@ -339,10 +360,10 @@ def compare(cases, *, shared, workers=1, comparison="all"):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh', 'slot-confirm'))
+    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh', 'slot-confirm', 'review-confirm'))
     cli.add_argument('output', type=Path)
     cli.add_argument('--train-dev-archive', type=Path)
-    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage', 'sparse', 'integrated', 'protected', 'pairwise', 'guarded'), default='all')
+    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage', 'sparse', 'integrated', 'protected', 'pairwise', 'guarded', 'review'), default='all')
     cli.add_argument('--freeze-only', action='store_true', help='Write the label-free cohort manifest without running workers')
     cli.add_argument('--manifest', type=Path, help='Require an exact match to a predeclared cohort')
     cli.add_argument('--workers', type=int, choices=(1, 2, 3, 4), default=1)
@@ -356,9 +377,9 @@ if __name__ == '__main__':
     else:
         papers = read_papers()
         corpus = select_cases(papers, 110)
-        if args.split in ('new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh', 'slot-confirm'):
+        if args.split in ('new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh', 'slot-confirm', 'review-confirm'):
             already_used = {row['paper_id'] for row in corpus}
-            for _ in range({'new-papers': 0, 'fresh-papers': 1, 'coverage-fresh': 2, 'sparse-fresh': 3, 'integrated-fresh': 4, 'pairwise-fresh': 5, 'slot-fresh': 6, 'slot-confirm': 7}[args.split]):
+            for _ in range({'new-papers': 0, 'fresh-papers': 1, 'coverage-fresh': 2, 'sparse-fresh': 3, 'integrated-fresh': 4, 'pairwise-fresh': 5, 'slot-fresh': 6, 'slot-confirm': 7, 'review-confirm': 8}[args.split]):
                 prior_new = select_cases({key: value for key, value in papers.items() if key not in already_used},
                                          30, topics=None)
                 already_used.update(row['paper_id'] for row in prior_new)
@@ -374,7 +395,7 @@ if __name__ == '__main__':
             json.dump(manifest, stream, indent=2)
             stream.write('\n')
         raise SystemExit(0)
-    if args.split in ('fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh', 'slot-confirm') and not args.manifest:
+    if args.split in ('fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh', 'slot-confirm', 'review-confirm') and not args.manifest:
         cli.error('Fresh splits require --manifest from an earlier --freeze-only invocation')
     identity = implementation_identity()
     started_at = datetime.now(timezone.utc).isoformat()
@@ -428,13 +449,15 @@ if __name__ == '__main__':
         result['coverage_policy'] = sparse_candidate.POLICY
     if args.comparison == 'pairwise':
         result['pairwise_sha256'] = pairwise.load_model()[1]
+    if args.comparison == 'review':
+        result['review_sha256'] = evidence_review_reserve.load_model()[1]
     if args.comparison == 'guarded':
         result['guarded_sha256'] = guarded.load_model()[1]
     if args.comparison == 'protected':
         result['protected_sha256'] = protected_evidence.load_model()[1]
     if args.comparison == 'integrated':
         result['integrated_sha256'] = integrated.load_model()[1]
-    if args.comparison in ('joint', 'coverage', 'sparse', 'integrated', 'protected', 'pairwise', 'guarded') and args.split in ('target', 'other'):
+    if args.comparison in ('joint', 'coverage', 'sparse', 'integrated', 'protected', 'pairwise', 'guarded', 'review') and args.split in ('target', 'other'):
         reference = Path(__file__).resolve().parents[1] / 'docs/context-reserve-results-2026-12-10.json'
         result['historical_baseline_reproduction'] = baseline_agreement(result, json.loads(reference.read_text()))
     with args.output.open('x', encoding='utf-8') as fh:
