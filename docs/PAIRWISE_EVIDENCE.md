@@ -12,7 +12,9 @@ candidate is evaluator-only; the serving selector, protected recovery, claim
 assessment and deployment do not change.
 
 The fit uses the first 64 eligible distinct papers in the pinned official
-QASPER training split (after excluding paper IDs from development and test).
+QASPER training split. Papers and normalized questions repeated in development
+or test are excluded by identity and text only, without reading evaluation
+annotations for the fit.
 Training source text reaches the real authenticated API and worker without gold
 labels. The offline scorer learns pairs from human-annotated paragraph offsets
 after validating the exact sentence bytes against those papers. Evaluation

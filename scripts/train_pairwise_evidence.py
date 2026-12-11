@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
+import hashlib
 import json
 from multiprocessing import get_context
 from pathlib import Path
@@ -51,6 +52,26 @@ def fit(groups):
     return weights.round(8).tolist(), len(diff)
 
 
+def normalized_question(question):
+    return ' '.join(question.casefold().split())
+
+
+def training_cases(train, test, dev):
+    # Reused generic prompts can leak a question pattern across different
+    # papers. Exclude them using text/identities only, never evaluation labels.
+    blocked = set(test) | set(dev)
+    blocked_questions = {
+        normalized_question(qa['question'])
+        for split in (test, dev) for paper in split.values() for qa in paper['qas']
+    }
+    eligible = {
+        key: dict(paper, qas=[qa for qa in paper['qas']
+                              if normalized_question(qa['question']) not in blocked_questions])
+        for key, paper in train.items() if key not in blocked
+    }
+    return select_cases(eligible, 64)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('training_archive', type=Path)
@@ -60,9 +81,7 @@ def main():
     if args.output.exists():
         parser.error('Choose a new model artifact')
     train = load_train(args.training_archive)
-    # Read evaluation IDs, not their labels, to exclude repeated papers.
-    blocked = set(read_papers()) | set(read_dev(args.training_archive))
-    chosen = select_cases({key: paper for key, paper in train.items() if key not in blocked}, 64)
+    chosen = training_cases(train, read_papers(), read_dev(args.training_archive))
     if args.workers == 2:
         with ProcessPoolExecutor(max_workers=2, mp_context=get_context('spawn')) as pool:
             jobs = [pool.submit(collect, chosen[i:i + 32]) for i in (0, 32)]
@@ -73,6 +92,9 @@ def main():
     artifact = {
         'policy': model.POLICY, 'features': list(model.FEATURES), 'weights': weights,
         'training_archive_sha256': TRAIN_SHA256, 'training': cohort_manifest(chosen),
+        'training_questions_normalized_sha256': [
+            hashlib.sha256(normalized_question(c['question']).encode()).hexdigest() for c in chosen
+        ],
         'annotated_training_papers': [g[0] for g in groups], 'training_pairs': pairs,
         'incumbent_sha256': incumbent.load_model()[1], 'implementation': implementation_identity(),
         'fitted_at': datetime.now(timezone.utc).isoformat(),

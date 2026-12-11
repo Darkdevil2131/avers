@@ -370,6 +370,10 @@ if __name__ == '__main__':
                              ('text_sha256', 'text_sha256'), ('question_sha256', 'question_sha256')]:
             if {t[field] for t in provenance} & {r[value] for r in manifest}:
                 cli.error(f'Training/evaluation overlap: {field}')
+        normalized = {hashlib.sha256(' '.join(c['question'].casefold().split()).encode()).hexdigest()
+                      for c in cases}
+        if normalized & set(artifact['training_questions_normalized_sha256']):
+            cli.error('Training/evaluation overlap: normalized question')
     result = compare(cases, shared=args.split == 'target', workers=args.workers, comparison=args.comparison)
     from ares.retrieval import DENSE
     # A partitioned run loaded the models in isolated child processes. Load the
