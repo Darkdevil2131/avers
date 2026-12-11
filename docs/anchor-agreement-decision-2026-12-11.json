@@ -1,0 +1,423 @@
+{
+  "disposition": "rejected for use; no calibration setting gained an aligned extractive answer",
+  "candidate_checkpoint": "1645d551c00796a1fbf36772b63ed4db4cf503f4",
+  "development": {
+    "policy": "extractive-anchor-agreement-v1",
+    "reader_model_sha256": "4db70e7a019e32bf652fb9d30a5c24d18b6949fae2f1dd00d9fe6d43052b77cd",
+    "reader_tokenizer_sha256": "7b62d797c95d1563d3467f48daad0eca3e150f2d587e7e687b557c9ef1b25473",
+    "incumbent_sha256": "467db3b6b2363515afb794ee08e34aa96476cd6db52f7eaf6bca621c7aa91306",
+    "candidate_code_sha256": "7752a876b7f3b540e3678a84ce3485a3472135e7853864d78707e08ad18d39a0",
+    "development_archive_sha256": "a28fdf966db827bcee3d873107d6b6669864fb7ca8fbf73a192f5e39191bdb5a",
+    "git_sha": "a2624b0065ac1844edda6c3b4c8a047d5661bb3d",
+    "implementation_sha256": "e6381ea91fc3f0d92f580985327e8d83978a877050f57fb4a89aec33edb6b8ba",
+    "family": "reader_margin",
+    "threshold": null,
+    "trials": [
+      {
+        "family": "reader_margin",
+        "threshold": 1.0,
+        "changed": 7,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 1,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      },
+      {
+        "family": "reader_margin",
+        "threshold": 2.0,
+        "changed": 6,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 1,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      },
+      {
+        "family": "reader_margin",
+        "threshold": 4.0,
+        "changed": 4,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      },
+      {
+        "family": "reader_margin",
+        "threshold": 6.0,
+        "changed": 3,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      },
+      {
+        "family": "reader_margin",
+        "threshold": 8.0,
+        "changed": 1,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      },
+      {
+        "family": "reader_with_relevance",
+        "threshold": 1.0,
+        "changed": 6,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      },
+      {
+        "family": "reader_with_relevance",
+        "threshold": 2.0,
+        "changed": 5,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      },
+      {
+        "family": "reader_with_relevance",
+        "threshold": 4.0,
+        "changed": 3,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      },
+      {
+        "family": "reader_with_relevance",
+        "threshold": 6.0,
+        "changed": 2,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      },
+      {
+        "family": "reader_with_relevance",
+        "threshold": 8.0,
+        "changed": 0,
+        "gain": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        },
+        "loss": {
+          "paragraph_first": 0,
+          "paragraph_any": 0,
+          "extractive_first": 0,
+          "extractive_any": 0
+        }
+      }
+    ],
+    "candidate_queries": 13
+  },
+  "calibration_questions": 40,
+  "calibration_sha256": "4f39f7353e7ff41ba81a6ac38d088acc100cc0c84b709a328b5d62ce11839000",
+  "replays": [
+    {
+      "arm": "locked_original_citations",
+      "split": "target",
+      "source_receipt_sha256": "88a49b0ed98fd9b4b81e5f63a4b3a2a13502c3d42ee5baf6d9a846d0aae80a31",
+      "test_archive_sha256": "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72",
+      "guard_sha256": "4f39f7353e7ff41ba81a6ac38d088acc100cc0c84b709a328b5d62ce11839000",
+      "questions": 30,
+      "scores": {
+        "aligned": 19,
+        "changed": 0,
+        "paragraph_first_old": 10,
+        "paragraph_first_new": 10,
+        "paragraph_first_gain": 0,
+        "paragraph_first_loss": 0,
+        "paragraph_any_old": 20,
+        "paragraph_any_new": 20,
+        "paragraph_any_gain": 0,
+        "paragraph_any_loss": 0,
+        "extractive_first_old": 4,
+        "extractive_first_new": 4,
+        "extractive_first_gain": 0,
+        "extractive_first_loss": 0,
+        "extractive_any_old": 5,
+        "extractive_any_new": 5,
+        "extractive_any_gain": 0,
+        "extractive_any_loss": 0
+      },
+      "cohort": "fixed30",
+      "full_replay_sha256": "f8e57eab6da24fa3f5fd287a9fd899a8c9bf0801ac4a30c3e89fa6fbdee0524c",
+      "cases": [
+        {"paper_id":"1603.00957","question_id":"55bafa0f7394163f4afd1d73340aac94c2d9f36c","question_sha256":"c2f5959b512f5ede662483de3b5ab1c196e7baa3a596ff786aef1b8bd16c145a","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1603.07252","question_id":"f2bcfdbebb418e7da165c19b8c7167719432ee48","question_sha256":"062b432f3fdfd6abbc13de633bbe4245872b04c56c39b1f1c54691d5107ffb6c","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1604.02201","question_id":"b210c3e48c15cdc8c47cf6f4b6eb1c29a1933654","question_sha256":"597559d7fd93a44c6d577e6953e2a20daa34dc2a079c4691e9613c433d5ef641","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1606.02601","question_id":"2b75df325c98b761faf2fecf6e71ac7366eb15ea","question_sha256":"77d2cae21c549ae447d32b3a98d8f8b748d3b5921f93955863ce763b2ff5eed6","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1606.02892","question_id":"2686e8d51caff9a19684e0c9984bcb5a1937d08d","question_sha256":"88152699eca50dbe6a39729c434c8b1161fdb0b7ed18e969740483e3e4842cf3","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1607.03895","question_id":"f0404673085517eea708c5e91f32fb0f7728fa08","question_sha256":"b11a88e24b3be981fc4e542b9af00c52692937b78b0ddcb8d52f8f5c4e91a2ed","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1610.03955","question_id":"9b1382b44dc69f7ee20acf952f7ceb1c3ef83965","question_sha256":"75f48ac1dd51854203e75fe3771432a3358efbbcdb68732bd1b49fd9bbe3a282","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1610.07149","question_id":"97055ab0227ed6ac7a8eba558b94f01867bb9562","question_sha256":"7840aa2867d9cef2d73ecbe2016caa0d8e14970b9cf234cbe7878416aa725e1a","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1610.09722","question_id":"742d5e182b57bfa5f589fde645717ed0ac3f49c2","question_sha256":"b52fc63c0f1142eed30fa44943354bec1b8d33af01f62121fb3d195b5fde032c","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1611.01884","question_id":"05118578b46e9d93052e8a760019ca735d6513ab","question_sha256":"86e903963d9763a29f8619b077f099216fac2ad5db448a5235453a403aef60af","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1611.04234","question_id":"fcdbaa08cccda9968f3fd433c99338cc60f596a7","question_sha256":"c7964fc6992a045960a56d3c5f32f75d0184dc6dbdcf1c2651d9e4b8c21b8769","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1612.02695","question_id":"bb7c80ab28c2aebfdd0bd90b22a55dbdf3a8ed5b","question_sha256":"5644cb9897c80def359eb33196e6c041264870defda04e047c833eb867042e92","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1701.03578","question_id":"fc62549a8f0922c09996a119b2b6a8b5e829e989","question_sha256":"00a0a08beb3345fa018a9101631ce38ba2b50268bff866def768097f9dc3b1ea","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1703.04357","question_id":"7cf44877dae8873139aede381fb9908dd0c546c4","question_sha256":"a1b4c1813343aa3f6a58e1d73cdfcd0dd6fa25e6b9ca114a5ab4ad9338409b08","aligned":true,"changed":false,"before":[false,true,false,true],"after":[false,true,false,true]},
+        {"paper_id":"1703.05320","question_id":"50bcbb730aa74637503c227f022a10f57d43f1f7","question_sha256":"843207d9d17cc382577f46663c510fe3d97fbcd16a6e0dc2d2ef9f4d1908a21d","aligned":true,"changed":false,"before":[true,true,true,true],"after":[true,true,true,true]},
+        {"paper_id":"1704.03279","question_id":"73d87f6ead32653a518fbe8cdebd81b4a3ffcac0","question_sha256":"a52f66f025c239e498faac27a334d6757633f5be25a262f0060646b6b38e30f9","aligned":true,"changed":false,"before":[true,true,true,true],"after":[true,true,true,true]},
+        {"paper_id":"1704.06851","question_id":"b78bb6fe817c2d4bc69236df998f546e94c3ee21","question_sha256":"3416c929be840e56819464c540e31bb0769ffd8fe8be0a9db78cf670d739ddd8","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1704.08390","question_id":"7b76b8b69246525a48c0a8ca0c42db3319cd10a5","question_sha256":"591e5aec8e6dbb76a07d57a2825aea79e0be199a2796506d11d310c0b5c840de","aligned":true,"changed":false,"before":[true,true,true,true],"after":[true,true,true,true]},
+        {"paper_id":"1705.10272","question_id":"c7d3bccee59ab683e6bf047579bc6eab9de9d973","question_sha256":"371de9a911cc52db759bb5e73431551d65aa06e3c0baeaa7ae7707e98b7403fd","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1706.08568","question_id":"a526c63fc8dc1b79702b481b77e3922d7002d973","question_sha256":"5aa9dcc5a9a06e575c8e35954251f943c4b438997c2d76bee862980b7634dc30","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1707.02892","question_id":"5752c8d333afc1e6c666b18d1477c8f669b7a602","question_sha256":"775267e8c447a3798b6b10669f92c8402b25b7b1d179f4365d0bbdadaa68453a","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1707.05589","question_id":"58a3cfbbf209174fcffe44ce99840c758b448364","question_sha256":"ffcadbbc2590ba590dc46ed5c4705a01c02817a257115f93392b43d53bb78891","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1707.07568","question_id":"79258cea30cd6c0662df4bb712bf667589498a1f","question_sha256":"f0e264302bcaec63b783ed8a1931baf6b354c51f503155c07c2cb6530b4ebbc8","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1708.01065","question_id":"4e63454275380787ebd0e38aa885977332ab33af","question_sha256":"1d1146327c4c84268f3c028c1848b23b87090dc27a086aa7caf98926f3d349b2","aligned":true,"changed":false,"before":[true,true,true,true],"after":[true,true,true,true]},
+        {"paper_id":"1708.05482","question_id":"9ea3669528c2b295f21770cb7f70d0c4b4389223","question_sha256":"e18193732b02758eb72b08bf4863440c146135626521434c426224acc5751886","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1708.07252","question_id":"22375aac4cbafd252436b756bdf492a05f97eed8","question_sha256":"715ca79308612e9372413ec7b48e121abf6437189df0ea3101768c29bbec7348","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1708.07690","question_id":"0bb97991fc297aa5aed784568de52d5b9121f920","question_sha256":"aa14d7a8eac22d0f6263047a06c37034b5c9543d7c31a0f229ab0c3e816b9938","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1709.05295","question_id":"74cc0300e22f60232812019011a09df92bbec803","question_sha256":"69b094ee5512ead3fbabfda641a75d4d36968e099c9a3a258dde3bbbf847699f","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1709.05453","question_id":"3a01dc85ac983002fd631f1c28fc1cbe16094c24","question_sha256":"87cca822cef4d76120499e303f97750f1984d262917a55feaa466823eeb8441f","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1709.06136","question_id":"55e3daecaf8030ed627e037992402dd0a7dd67ff","question_sha256":"891dca1e8b14e0d991f8a3543fbfc0b197cc6455ddaaa89206c774b4c2f38d53","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]}
+      ]
+    },
+    {
+      "arm": "locked_original_citations",
+      "split": "other",
+      "source_receipt_sha256": "002c967c9bfbd05d4942eb0731000e03d4cf59d0f3fe3eb727ed062af671756e",
+      "test_archive_sha256": "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72",
+      "guard_sha256": "4f39f7353e7ff41ba81a6ac38d088acc100cc0c84b709a328b5d62ce11839000",
+      "questions": 80,
+      "scores": {
+        "aligned": 55,
+        "changed": 0,
+        "paragraph_first_old": 22,
+        "paragraph_first_new": 22,
+        "paragraph_first_gain": 0,
+        "paragraph_first_loss": 0,
+        "paragraph_any_old": 49,
+        "paragraph_any_new": 49,
+        "paragraph_any_gain": 0,
+        "paragraph_any_loss": 0,
+        "extractive_first_old": 3,
+        "extractive_first_new": 3,
+        "extractive_first_gain": 0,
+        "extractive_first_loss": 0,
+        "extractive_any_old": 12,
+        "extractive_any_new": 12,
+        "extractive_any_gain": 0,
+        "extractive_any_loss": 0
+      },
+      "cohort": "fixed80",
+      "full_replay_sha256": "dead5e778f7afe418267c94099ae7d9b075d1e0933ba3eb0b10c83ca992180ce",
+      "cases": [
+        {"paper_id":"1710.01789","question_id":"64c45fdb536ae294cf06716ac20d08b5fdb7944d","question_sha256":"a5d32b15c919bf78bb04df5f5a8500017aa425fb6a698404346441ab889a5cc8","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1710.06923","question_id":"00e4c9aa87411dfc5455fc92f10e5c9266e7b95e","question_sha256":"79018420b08b2730ca9cf7a483b4f075a89e09964969ba04c604d54288551441","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1710.11027","question_id":"2d92ae6b36567e7edb6afdd72f97b06ac144fbdf","question_sha256":"47888e3501ecbaae227fb3469824b7c9655effceb851a7ac02cea14bc0645545","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1710.11334","question_id":"2288f567d2f5cfbfc5097d8eddf9abd238ffbe25","question_sha256":"9a7912f1114b3ece453ba6e55526d8c50ebd1d59eb055d4d0447dc7e1e0eb30d","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1711.04964","question_id":"8d3f79620592d040f9f055b4fce0f73cc45aab63","question_sha256":"748973dc0f622dc12249f8544f19a9bbc8366c0b8e791876697df763af35579e","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1801.03615","question_id":"68f1df3fb0703ff694a055d23e7ec3f6fb449b8d","question_sha256":"d489ba73955deec584b9ec7cf62bb038d0915640098022408c0ab904e6b95636","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1802.02614","question_id":"8da8c4651979a4b1d1d3008c1f77bc7e9397183b","question_sha256":"b80d3423749cd03d64925ad822bc9749f5b038ee1b1cc8ac035cc6a84837d172","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1804.09692","question_id":"389ff1927ba9fc8bac50959fc09f30c2143cc14e","question_sha256":"658d5e72d4ecb06d4ce0779594d4006575a86fb6253fc08e554dbda824c82bac","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1805.00195","question_id":"d206f2cbcc3d2a6bd0ccaa3b57fece396159f609","question_sha256":"d40fde9eebb09889355535584cc973371a19ec636e08b39e0150f15882f226e3","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1805.04579","question_id":"6a20a3220c4edad758b912e2d3e5b99b0b295d96","question_sha256":"c427c13752221691a7045a844dd428c5e5c34f9384bf42a2ffc5bf6b8f42e8db","aligned":true,"changed":false,"before":[false,true,false,true],"after":[false,true,false,true]},
+        {"paper_id":"1805.07882","question_id":"3eb107f35f4f5f5f527a93ffb487aa2e3fe51efd","question_sha256":"a28e3092c31a42d49f21cec34fb94fe8ed9fbe577f03e689301cb214403eaa68","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1805.09960","question_id":"74a17eb3bf1d4f36e2db1459a342c529b9785f6e","question_sha256":"10c3d6868665781ca3b2ace4befc5c8e0c8cba84de975244a36f17a75dff1796","aligned":true,"changed":false,"before":[true,true,true,true],"after":[true,true,true,true]},
+        {"paper_id":"1806.09652","question_id":"1f053f338df6d238cb163af1a0b1b073e749ed8a","question_sha256":"ef0321144f59b758251a3ce1bfdfb545f416f230da230da64803321a2e3aba5e","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1808.09180","question_id":"e4f2d59030b17867449cf5456118ab722296bebd","question_sha256":"70fa49304f52cb3656f33f04fba0f936c280dbf523c17bfda4050ca234100e35","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1808.10006","question_id":"5d0a3f8ca3882f87773cf8c2ef1b4f72b9cc241e","question_sha256":"55f7c663ad0782e8b6d22da9d93bd43749c9955bb5763a4b2cd809ea342358c1","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1809.00129","question_id":"bd817a520a62ddd77e65e74e5a7e9006cdfb19b3","question_sha256":"1417bf3d2ce22c64b7b8b492eb6148a2dc4f302bed29ccdb0639a21723974b98","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1809.02208","question_id":"c8cf20afd75eb583aef70fcb508c4f7e37f234e1","question_sha256":"2bff39ee47d2e05a66a1f884d62ae4435d8560b602f3ed90fd0b8051c783cac9","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1810.02268","question_id":"ae2142ee9e093ce485025168f4bcb3da4602739d","question_sha256":"0a3abf4f1eacd25cd6d88e541f1cab805bf339f9143c7247065fb399e9ff4c6d","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1811.00127","question_id":"f93bad406e004014618dd64f6c604b1a9ee6a371","question_sha256":"94c1283a8b936efeb4646084705bd43853b970781abd4895985f34adb5ce0c38","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1901.01590","question_id":"3499d5feeb3a45411d8e893516adbdc14e72002a","question_sha256":"c1718d27d78d2c60e9362953a7222c6a0da73fea4450901140768e7aac36b213","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1901.05415","question_id":"78f8dad0f1acf024f69b3218b2d204b8019bb0d2","question_sha256":"68d79a7a5a85d13eeb0617c0e086f30c6f58fc83176e5d456758ab0f06b787b3","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1902.04094","question_id":"6b1a6517b343fdb79f246955091ff25e440b9511","question_sha256":"cb824979c6f0d636c0ac2f8eaf7a813d4ec931ee068b550b6478754c6ac1e9a3","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1903.02930","question_id":"9b868c7d17852f46a8fe725f24cb9548fdbd2b05","question_sha256":"0dd0f61cf37f476573128278948c9a786954443cf678a6de0ee6644f1b1be255","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1903.10318","question_id":"a6603305f4fd3dd0010ac31243c40999a116537e","question_sha256":"b806f5b3ef514d1905f531a9143e6456e13b051c2aa8c3bf9241e00938924d7d","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1905.00840","question_id":"756a8a9125e6984e0ca768b653c6c760efa3db66","question_sha256":"2cf21728f5cc9617ffcec47966f18b08b03205030fca361ab99a492ada1b62bb","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1905.05644","question_id":"b948bb86855b2c0bfc8fad88ff1e29cd94bb6ada","question_sha256":"e6baf337fd3d8628d8f491e4daf2a1c9968e6991a1965ae6d5af61397a392c59","aligned":true,"changed":false,"before":[true,true,true,true],"after":[true,true,true,true]},
+        {"paper_id":"1906.00424","question_id":"0715d510359eb4c851cf063c8b3a0c61b8a8edc0","question_sha256":"b7933f7cdf3de888ef44564414a54b04679df5f5c7c7697abab6c76e29c87f25","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1906.01749","question_id":"44435fbd4087fa711835d267036b6a1f82336a22","question_sha256":"0bdd87e764ae0ff94401157da5918f2ff4a220ba3f6ebec72758550eb2446727","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1906.05506","question_id":"00db191facf903cef18fb1727d1cab638c277e0a","question_sha256":"77e82a070152db1594abb8b2ffd6667bd5e25dab7719e57c3ac7632130760a24","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1906.05685","question_id":"d2d9c7177728987d9e8b0c44549bbe03c8c00ef2","question_sha256":"c27c24a8d282ba2ab0aafc0229c8bb82fb81730f0dc387eb7182ea64ab4d38e0","aligned":true,"changed":false,"before":[false,true,false,true],"after":[false,true,false,true]},
+        {"paper_id":"1906.08584","question_id":"9686f3ff011bc6e3913c329c6a5671932c27e63e","question_sha256":"eff34dd89be973ab33632683bb1286d083bc4f6f8286ee9d9a25a255d44f5289","aligned":true,"changed":false,"before":[false,true,false,true],"after":[false,true,false,true]},
+        {"paper_id":"1907.01339","question_id":"b065a3f598560fdeba447f0a100dd6c963586268","question_sha256":"c6fec15020fe3a1b8edc5445921510a6ac08baf3c3e22a549ec4cf9aceab5a81","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1907.10676","question_id":"cbb3c1c1e6e1818b6480f929f1c299eaa5ffd07a","question_sha256":"ea27b0d0dda8646e83f8d9a365b141e999ab764d6d90ce4ac9ca83578a1693ae","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1907.12984","question_id":"f3b4e52ba962a0004064132d123fd9b78d9e12e2","question_sha256":"164889020b4486d8c3aa5f1298f7af725931a80a9f8ec6f4dd1af229bd0d2f23","aligned":true,"changed":false,"before":[false,true,false,true],"after":[false,true,false,true]},
+        {"paper_id":"1908.05731","question_id":"8701ec7345ccc2c35eca4e132a8e16d58585cd63","question_sha256":"026b7d5818c1eb0d5249a50c5276f427db4fa8e416ab3574a59741c00fda61a9","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1908.05758","question_id":"a9eb8039431e2cb885cfcf96eb58c0675b36b3bd","question_sha256":"edd21f0c54ba3cd36b4c706b8a556fc891835594500582e17ca4730936ca8d40","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1908.05925","question_id":"ff3e93b9b5f08775ebd1a7408d7f0ed2f6942dde","question_sha256":"795b2a323a841ba6edb028dd60d67fa199447455827e5972fcefa63a8dc04916","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1908.06259","question_id":"fea9b4d136156f23a88e5c7841874a467f2ba86d","question_sha256":"d43bcee04b10ec17d5dd5fb3c554352c3749862d1031d79308ab93f2da09ad60","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1908.08788","question_id":"15aeda407ae3912419fd89211cdb98989d9cde58","question_sha256":"fb7cdfd462c6300371ee2279550d5d137def0d6a8ae369bf09f0ff2d062cca8d","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1908.08917","question_id":"89414ef7fcb2709c47827f30a556f543b9a9e6e0","question_sha256":"4d4888b2de088adf3956e3781d34dedbed966d6c39e5d0e84fa7ca1f7af20576","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1908.10149","question_id":"d418bf6595b1b51a114f28ac8a6909c278838aeb","question_sha256":"7a8edecb3252781accb4dbbb1a17a4b5b00e2f642596f45854dd3cd05133d093","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1908.10461","question_id":"b2dc0c813da92cf13d86528bd32c12286ec9b9cd","question_sha256":"b3f489fe77dc74a2f5e372bbafdd13555c203a6946557704ef5d5ae33d1e6aee","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1908.11053","question_id":"17fd6deb9e10707f9d1b70165dedb045e1889aac","question_sha256":"f84a61143c84b0a021283d17ba21b466511ab8b23f7c91268891483814f651ac","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1908.11664","question_id":"ec70c7c560e08cff2820bad93f5216bc0a469f5a","question_sha256":"2f1147abb8b51c85fdd2ec528ef1fb11ec1eebea2c038f63ba51eba878f74f24","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1909.00369","question_id":"361f330d3232681f1a13c6d59abb6c18246e7b35","question_sha256":"f62e8931a41926cfb424b34bd95641dd6ed9a24629cb217815c08ddf5d5b2490","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1909.00437","question_id":"b70e4c49300dc3eab18e907ab903afd2a0c6075a","question_sha256":"fb84ad5dda4d1e86268a5a83e3f99afa7b847b6a95352b5d5559f38656ea56b1","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1909.01860","question_id":"6167618e0c53964f3a706758bdf5e807bc5d7760","question_sha256":"f950f50139065066da419d404d1e16076afb2951e48e3cfe339f6cf78b30b705","aligned":true,"changed":false,"before":[false,true,false,true],"after":[false,true,false,true]},
+        {"paper_id":"1909.02322","question_id":"ee19fd54997f2eec7c87c7d4a2169026fe208285","question_sha256":"af6fc8cb66eed4948d13551a9e765207b9af2d78927457fcba93a3bfaddf5dc9","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1909.03087","question_id":"78c7318b2218b906a67d8854f3e511034075f79a","question_sha256":"d86772cc41de6a5fca044bc1135cb82d2f5dc5d33a9a8c50f0fe7fe9c3ad3c47","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1909.06708","question_id":"2711ae6dd532d136295c95253dbf202e37ecd3e7","question_sha256":"31354eba67a0dfb87cf1eb5298fcd7d40395624bd6aca3ee085c56bfbee1431a","aligned":true,"changed":false,"before":[true,true,false,true],"after":[true,true,false,true]},
+        {"paper_id":"1909.11706","question_id":"ff36168caf48161db7039e3bd4732cef31d4de99","question_sha256":"fd389a6f42e7fa3659ce83b011ff06a9fba63b03fbe787f5e7db13c08ef826c9","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1909.12016","question_id":"568466c62dd73a025bfd9643417cdb7a611f23a1","question_sha256":"7d48c8af77279074c1d208f0aa029338bb2f6c1757759a8587380e1fc3ed84eb","aligned":true,"changed":false,"before":[true,true,true,true],"after":[true,true,true,true]},
+        {"paper_id":"1909.13466","question_id":"54b25223ab32bf8d9205eaa8a570e99c683f0077","question_sha256":"39219fabed4735a3c977a6cd9b547440fb27ef278ff957ddf788eb206c5798ae","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1910.03177","question_id":"2c4db4398ecff7e4c1c335a2cb3864bfdc31df1a","question_sha256":"2cf1be47a30b72f01bce821080b1002d695b998f15eadb5f01c6af9d79446588","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1910.03355","question_id":"eccbbe3684d0cf6b794cb4eef379bb1c8bcc33bf","question_sha256":"549b1a476a7b9d479379a4212dfd12483bf505585ef1a155ca15af2218163092","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1910.07154","question_id":"e4ea0569b637d5f56f63e933b8f269695fe1a926","question_sha256":"ddd025780197960e74252597e2f3144b9a12fb32ae55f4f467c3cfcf2f2d615b","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1910.07924","question_id":"46aa61557c8d20b1223a30366a0704d7af68bbbe","question_sha256":"2f2ee4c22b5b8a88b375bb00464c400f3260fedb5c1e7b778181d6dcb39df098","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1910.10487","question_id":"ce8d8de78a21a3ba280b658ac898f73d0b52bf1b","question_sha256":"70e4a1e7657530dcb28bd9df2a6b3f88c9b25e2a1835dd7d62fb2d9d3bdccf98","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1910.10670","question_id":"da4d07645edaf7494a8cb5216150a00690da01f7","question_sha256":"099c8f2722000dd338954ada3f55331ac213ec4dc704f3dd11204e207b284e19","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1910.10762","question_id":"7c561db6847fb0416bca8a6cb5eebf689a4b1438","question_sha256":"9c27e787dcdebd2fb8e743cc274c5f85b232ab2ce564fbb5a7b38c15cc55e40f","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1910.14589","question_id":"803babb71e1bdaf507847d6c712585f4128e9f47","question_sha256":"a85e0babfba8c74e921009d97a4d21c1a3f6282842c0e670625df74b20a02608","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1911.01940","question_id":"26e32f24fe0c31ef25de78935daa479534b9dd58","question_sha256":"a798132cfac2f621698594bd1bde26572a92a57ffd820634bcd7d801e2af17a0","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1911.03324","question_id":"c3ce95658eea1e62193570955f105839de3d7e2d","question_sha256":"a51195867d3f8e3d7e2caf25da533211efc9adfeb3ef948a3c148f51fa3cdbf5","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1911.03353","question_id":"0b5a7ccf09810ff5a86162d502697d16b3536249","question_sha256":"15330e45affd5f6c2d2a43ab1b76fb0fed727e7de88690a6d9d748996a80deae","aligned":true,"changed":false,"before":[false,true,false,true],"after":[false,true,false,true]},
+        {"paper_id":"1911.04474","question_id":"6e040e80f2da69d50386a90a38ed6d2fa4f77bbd","question_sha256":"1b4c9120845fe4007d49c2c21dda62c93066052deb9c0efdbc8b3e3e8483a368","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1911.09241","question_id":"8f6b11413a19fe4639b3fba88fc6b3678286fa0c","question_sha256":"0b93141481b4a14f8296e3c7546c8013c77a76a65b63d1a717c5b782b43b8aa5","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1911.10742","question_id":"397a1e851aab41c455c2b284f5e4947500d797f0","question_sha256":"2431e0e9f2c56ae713d9564a2ad3b3f4bcf636fce861b6a1011b5b6768847e40","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1911.12237","question_id":"44bf3047ff7e5c6b727b2aaa0805dd66c907dcd6","question_sha256":"ae2bde817d905fcbaabc5bb9d77859d0b5f127fe9cfa3004248a63162b97e315","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1912.11980","question_id":"a4cf0cf372f62b2dbc7f31c600c6c66246263328","question_sha256":"76264ea0fedaee15262e714dc105e8176380021f0fb521c23937c9c35bffcca5","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"2002.06851","question_id":"7561bd3b8ba7829b3a01ff07f9f3e93a7b8869cc","question_sha256":"4d2138f5b7252848bdd342cf9ecaffe44814b6e294ce748119a13cf8e6914801","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"2002.08902","question_id":"3b8da74f5b359009d188cec02adfe4b9d46a768f","question_sha256":"208f085acf7916898fec4879cebcbbacbdbb23f27577192c372f3463e930b5be","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"2002.09616","question_id":"fa5f5f58f6277a1e433f80c9a92a5629d6d9a271","question_sha256":"c27c24a8d282ba2ab0aafc0229c8bb82fb81730f0dc387eb7182ea64ab4d38e0","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"2003.12660","question_id":"80bb07e553449bde9ac0ff35fcc718d7c161f2d4","question_sha256":"24f267ab71ccfe9aa2a0043fb750f3a38d1724a08d41bd4d6945f05aa04827cf","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"2003.13016","question_id":"c19e9fd2f1c969e023fb99b74e78eb1f3db8e162","question_sha256":"12a7b3f1ae58cea89244d3b07f6bea34335fce227bd71a5f8d387286532d9482","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"2003.13028","question_id":"bd53399be8ff59060792da4c8e42a7fc1e6cbd85","question_sha256":"e3d3728d4f3a884aeccc725849e90b5223a441340945f5de34b75e0fc104f2e5","aligned":true,"changed":false,"before":[true,true,false,true],"after":[true,true,false,true]},
+        {"paper_id":"2004.01970","question_id":"da21bcaa8e3a9eadc8a5194fd57ae797e93c3049","question_sha256":"8072987e937b3ec0cfcf959fdf69cf5ff5a68dbf0b7eeb0d242ede597b3de897","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"2004.02105","question_id":"e25b73f700e8c958b64951f14a71bc60d225125c","question_sha256":"e2d69b8708980e0d7a4b31a1e9f624179a94df17792b229598c476643222e6f0","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"2004.02214","question_id":"f7a27de3eb6447377eb48ef6d2201205ff943751","question_sha256":"ed4b5e19c0328aedbcbabb562f366bad969105ddfb482557778e80f85383737c","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"2004.02334","question_id":"23fe8431058f2a7b7588745766fc715f271aad07","question_sha256":"3ba271f236c4f8d51313290e2f3b1f84663f14f865f729c6f4941ab8da08c7d2","aligned":true,"changed":false,"before":[false,true,false,true],"after":[false,true,false,true]},
+        {"paper_id":"2004.02401","question_id":"230f127e83ac62dd65fccf6b1a4960cf0f7316c7","question_sha256":"aac48d2eebb855aa3d408e3ed35e3e798b9737fdc797b261f3ec92d05270b02e","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]}
+      ]
+    },
+    {
+      "arm": "authenticated_unseen_development_subset",
+      "questions": 20,
+      "holdout_manifest_sha256": "72b637af3d7359f943b92fd9a953b5b56cc68bad1def833516da2d4edc49e7a9",
+      "guard_sha256": "4f39f7353e7ff41ba81a6ac38d088acc100cc0c84b709a328b5d62ce11839000",
+      "scores": {
+        "aligned": 14,
+        "changed": 0,
+        "paragraph_first_old": 5,
+        "paragraph_first_new": 5,
+        "paragraph_first_gain": 0,
+        "paragraph_first_loss": 0,
+        "paragraph_any_old": 10,
+        "paragraph_any_new": 10,
+        "paragraph_any_gain": 0,
+        "paragraph_any_loss": 0,
+        "extractive_first_old": 1,
+        "extractive_first_new": 1,
+        "extractive_first_gain": 0,
+        "extractive_first_loss": 0,
+        "extractive_any_old": 2,
+        "extractive_any_new": 2,
+        "extractive_any_gain": 0,
+        "extractive_any_loss": 0
+      },
+      "cohort": "confirmation20",
+      "full_replay_sha256": "ebbb0d3017493543387d3d9e71efbfc1324dbef6d264eaaf9bc6919063fb6aa6",
+      "cases": [
+        {"paper_id":"1812.06864","question_id":"70e9210fe64f8d71334e5107732d764332a81cb1","question_sha256":"837d2da9da37047787a60202d928a9daf299c7ea6810275cf99c7bdf4b4211ef","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1809.06537","question_id":"aa2948209cc33b071dbf294822e72bb136678345","question_sha256":"3de2bb4f97cf042de1ecc3936b6ccd3202d8961093820f13d9860497688dffac","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1805.10824","question_id":"e1ab11885f72b4658263a60751d956ba661c1d61","question_sha256":"1109bed771eb93e6e6f8f56822f83ab27e23a3dc70d48f3d3de1d469ae97b4fc","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"2003.08380","question_id":"7fb27d8d5a8bb351f97236a1f6dcd8b2613b16f1","question_sha256":"92872229c6e8fe7b9a73790e6e0f8d74377946e015261f63b092043dd828a88d","aligned":true,"changed":false,"before":[true,true,true,true],"after":[true,true,true,true]},
+        {"paper_id":"2002.04095","question_id":"f8da63df16c4c42093e5778c01a8e7e9b270142e","question_sha256":"f522d092db6a8c8a3caab2faa6b8b3cf30c3c48854ac238d436dda27852b2891","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"2002.01207","question_id":"db72a78a7102b5f0e75a4d9e1a06a3c2e7aabb21","question_sha256":"6649a34a6e241d34be6dd8dce12ff593eaa0f1892684f009a8e09a60e0f037f7","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"2003.03014","question_id":"cb384dc5366b693f28680374d31ff45356af0461","question_sha256":"a6c65df5a15a639e9989af4a56ab5b7804fafcfba1ca10f6ef2198a62ae3315d","aligned":false,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1909.05359","question_id":"8b0abc1907c2bf3e0256f8cf85e0ba66a839bd92","question_sha256":"786ab08886f95e07cfe3465d19d5993d201ef73f08b2a9d43348af15d0b65953","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1901.10133","question_id":"559920ebe19e99e43418c2f0455a0ffdc8edaaa2","question_sha256":"2a87ead278fd851ffaf5365baaabffe63ca5990c9df171e11e99caf50afbedbf","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1809.01202","question_id":"4cbe5a36b492b99f9f9fea8081fe4ba10a7a0e94","question_sha256":"a50a73f89a7d87228958877908cc4e521725fa9a627a0815feda75f1584769a3","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1908.06941","question_id":"6b9b9e5d154cb963f6d921093539490daa5ebbae","question_sha256":"a4a4da9f014606469ec3293297bdc35107aeb2ed31c842cf1b9d70d35683a13f","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"2004.01862","question_id":"45f7c03a686b68179cadb1413c5f3c1d373328bd","question_sha256":"a113b2710649dfbe1a8df81c470fd9bf5ecd5a3ff223462fb1184570e60c9b5b","aligned":true,"changed":false,"before":[false,true,false,true],"after":[false,true,false,true]},
+        {"paper_id":"1909.03405","question_id":"bdc91d1283a82226aeeb7a2f79dbbc57d3e84a1a","question_sha256":"7e69a2e1c04a53a269b254a715779ecd1ad3d6db3408a1af6051cea5f3024d3d","aligned":true,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"2001.07786","question_id":"1038542243efe5ab3e65c89385e53c4831cd9981","question_sha256":"1dd6acd8f5b968320f09298aca2b7fdc051522730e7c552b18b153e7917ec56c","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"1809.00540","question_id":"2c78993524ca62bf1f525b60f2220a374d0e3535","question_sha256":"ca19ead5622bd0a5bb52ec72b38b2666866ac79f61af4172c73dd5f6dcc09394","aligned":true,"changed":false,"before":[true,true,false,false],"after":[true,true,false,false]},
+        {"paper_id":"2003.02249","question_id":"b637d6393ef3af7462917b81861531022b291933","question_sha256":"61546dffbee5dfcb9a2f505190ae604bb5735dac521d0697da5b20efa137d901","aligned":false,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"2002.02070","question_id":"25c1c4a91f5dedd4e06d14121af3b5921db125e9","question_sha256":"921a187124b4cc951f49a01e3936a9b62b1a01fa04a4689c74a43c7c699ac00f","aligned":false,"changed":false,"before":[false,true,false,false],"after":[false,true,false,false]},
+        {"paper_id":"1810.12196","question_id":"b962cc817a4baf6c56150f0d97097f18ad6cd9ed","question_sha256":"c3a37ee9102edfbd7b19f266f411530460e983d0b1001e37892a210f598fde6c","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1908.05441","question_id":"df6d327e176740da9edcc111a06374c54c8e809c","question_sha256":"653989bc65d7785f7044aec9b086bdfd6ad9a1b7a11c10cfcb1a0a78beb5dffb","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]},
+        {"paper_id":"1810.04428","question_id":"2c6b50877133a499502feb79a682f4023ddab63e","question_sha256":"b86e81aafd6ce55448dd1a75258ff727f1601b89fa32630413e0d956855722b1","aligned":true,"changed":false,"before":[false,false,false,false],"after":[false,false,false,false]}
+      ]
+    }
+  ],
+  "score_order": [
+    "paragraph_first",
+    "paragraph_any",
+    "extractive_first",
+    "extractive_any"
+  ]
+}
