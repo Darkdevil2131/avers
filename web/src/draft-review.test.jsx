@@ -294,3 +294,23 @@ it('gives cancelled reviews an explicit retry and refreshes the packet',async()=
   expect(JSON.parse(options.body)).toEqual({external:true});
   expect(screen.queryByRole('button',{name:/Retry review/})).toBeNull();
 });
+
+it('isolates the specialist and Critic in the draft card and hides their stale snapshot', async () => {
+  const {default: DraftEvidenceCard} = await import('./DraftEvidenceCard');
+  const location = {citation:'S1', start_offset:10, end_offset:19};
+  const report = {
+    assessment:'inconclusive',
+    domain_specialist:{domain:'technology_materials', scope:'Context only.', candidates:[
+      {...location, checks:{conditions:'reported'}}]},
+    domain_provenance_critic:{scope:'Provenance only.', candidates:[
+      {...location, exact_span:true, review_needed:['independent_corroboration_not_established']}]},
+  };
+  const item = {status:'completed', statement:'A software fixture claim', location:{page:1}, report};
+  const {rerender} = render(<DraftEvidenceCard item={item} ordinal={1}/>);
+  expect(screen.getByRole('heading', {level:5, name:'Materials technology evidence checks'})).toBeTruthy();
+  expect(screen.getByText('conditions: reported')).toBeTruthy();
+  expect(screen.getByText('Independent corroboration was not established')).toBeTruthy();
+  rerender(<DraftEvidenceCard item={{...item, report:{...report, review_links_changed:true}}} ordinal={1}/>);
+  expect(screen.queryByRole('heading', {name:'Materials technology evidence checks'})).toBeNull();
+  expect(screen.getByText(/Evidence or review records changed/)).toBeTruthy();
+});

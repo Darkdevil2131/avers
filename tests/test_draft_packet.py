@@ -300,3 +300,65 @@ def test_draft_retry_after_worker_failure_keeps_original_claim(tmp_path, monkeyp
     [completed] = api.get(path+"/draft-packet").json()["items"]
     assert completed["status"] == "completed" and completed["run_id"] == new["run_id"]
     assert api.get(root+"/runs/"+queued["run_id"]).json()["status"] == "failed"
+
+
+def test_draft_packet_keeps_specialist_and_critic_separate_and_withholds_stale_checks(tmp_path, monkeypatch):
+    """Exercise the actual queue and report routes using a software-only source."""
+    from test_research import source
+
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
+    api = client(tmp_path, auto=False)
+    pid = project(api)
+    root = f"/projects/{pid}"
+    original = fixture_pdf()
+    saved = api.post(root + "/sources/pdf", content=original, params={"license_status": "Software fixture"},
+                     headers={"Content-Type": "application/pdf"}).raise_for_status().json()
+    target = source(api, pid, "The concrete specimen showed improved stability under the standard curing conditions.")
+    draft = root + "/sources/" + saved["id"]
+    preview = api.get(draft + "/draft-excerpts").raise_for_status().json()
+    excerpt = preview["candidates"][0]
+    selection = {key: excerpt[key] for key in ("page", "start_offset", "end_offset")}
+    selection.update(source_digest=preview["source_digest"],
+                     fingerprint={"subject": "concrete", "outcome": "stability", "conditions": "standard curing"})
+    claim = api.post(draft + "/draft-claims", json=selection).raise_for_status().json()
+    run = api.post(root + "/runs", json={
+        "question": "How did the concrete specimen stability change under standard curing?",
+        "mode": "evidence_only", "claim_id": claim["id"],
+    }).raise_for_status().json()
+    assert api.app.state.engine.run_once()
+    report = api.get(root + f"/runs/{run['id']}/report").raise_for_status().json()
+
+    def packet():
+        [item] = api.get(draft + "/draft-packet").raise_for_status().json()["items"]
+        return item["report"]
+
+    def pdf_text():
+        pdf = api.get(draft + "/draft-packet.pdf").raise_for_status().content
+        return " ".join(subprocess.check_output(["pdftotext", "-", "-"], input=pdf).decode().split())
+
+    view = packet()
+    assert view["assessment"] == report["assessment"] == "inconclusive"
+    assert view["domain_specialist"]["domain"] == "technology_materials"
+    [candidate] = view["domain_specialist"]["candidates"]
+    [challenge] = view["domain_provenance_critic"]["candidates"]
+    assert candidate == {key: value for key, value in report["domain_specialist"]["candidates"][0].items()
+                         if key != "source_id"}
+    assert challenge == report["domain_provenance_critic"]["candidates"][0]
+    assert challenge["exact_span"] and "independent_corroboration_not_established" in challenge["review_needed"]
+    assert set(candidate) == {"citation", "start_offset", "end_offset", "checks"}
+    assert set(challenge) == {"citation", "start_offset", "end_offset", "exact_span", "review_needed"}
+    assert "Domain specialist" in pdf_text() and "Provenance Critic" in pdf_text()
+    assert api.get(draft + "/original.pdf").raise_for_status().content == original
+    outsider = {"Authorization": "Bearer " + KEYS["bob"]}
+    assert api.get(draft + "/draft-packet", headers=outsider).status_code == 404
+    assert api.get(draft + "/draft-packet.pdf", headers=outsider).status_code == 404
+
+    api.post(root + "/sources/" + target["id"] + "/review", json={
+        "status": "retracted", "reason": "Test stale-source handling",
+    }).raise_for_status()
+    stale = packet()
+    assert stale["outdated_sources"] == [target["id"]]
+    assert "domain_specialist" not in stale and "domain_provenance_critic" not in stale
+    exported = pdf_text()
+    assert "evidence or review records changed" in exported
+    assert "Domain specialist" not in exported and "Provenance Critic" not in exported

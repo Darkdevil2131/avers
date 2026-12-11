@@ -1,5 +1,6 @@
 import React, {useId} from 'react';
 import DataLocations from './DataLocations';
+import DomainChecks from './DomainChecks';
 import SourceTrace from './SourceTrace';
 
 const assessmentScope = {
@@ -34,6 +35,7 @@ export default function DraftEvidenceCard({item, ordinal}) {
       {report.summary && <p>{report.summary}</p>}
       {stale ?
         <p className="warning">Evidence or review records changed. Rerun this claim before relying on the assessment.</p> : null}
+      {!stale && <DomainChecks heading="h5" specialist={report.domain_specialist} critic={report.domain_provenance_critic}/>}
       {!stale && report.reviewed_evidence && <details>
         <summary>Reviewed evidence relationships</summary>
         <p>{report.reviewed_evidence.scope}</p>

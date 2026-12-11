@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from .database import AccessDenied, StorageBudget, StorageUnavailable, Database, now
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
 from .draft_review import DRAFT_RATIONALE, compact_measurement, draft_excerpts, draft_review_coverage, recover_excerpt, suggest_claims
-from .draft_packet import packet_markdown, reviewed_evidence_locators
+from .draft_packet import packet_markdown, reviewed_evidence_locators, saved_domain_checks
 from .observation_provenance import compare_observation_pointers
 from .draft_revision import reusable_quote, revision_candidates, revision_markdown
 from .providers import EuropePMC
@@ -732,6 +732,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                                    ("assessment", "summary", "evidence_next_steps", "outdated_sources",
                                     "review_links_changed")}
                 if include_review_locators:
+                    entry["report"].update(saved_domain_checks(report))
                     reviewed = reviewed_evidence_locators(report)
                     if reviewed:
                         entry["report"]["reviewed_evidence"] = reviewed

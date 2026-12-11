@@ -86,3 +86,27 @@ It verifies one standard suggestion versus two quantitative suggestions,
 authenticated queue and completion counts, original bytes, and the review PDF.
 It runs no external discovery or model; the two completed reports remain
 inconclusive rather than allowing the report to cite itself as proof.
+
+
+## Inspect the specialist and Critic for each claim
+
+For runs with a recognized domain, the combined review and its PDF show the
+specialist's literal context checks and the separate Critic's provenance
+checks next to each other. Candidates use the same citation and extracted
+character coordinates as the individual report. The packet does not add
+candidate text, a new stance, or evidence of independent confirmation. When
+the source or review links change, these saved checks are withheld until a
+fresh report is available. A run without a bounded specialist does not gain
+a specialist result just because it appears in the packet.
+
+To replay the two stages using the genuine CC BY materials archive above:
+
+```sh
+python -m scripts.draft_domain_checks_case --archive /tmp/ares-draft-coverage-source.xml
+```
+
+The authenticated batch run exercised three candidate checks, verified exact
+archive text for at least one candidate, preserved the original uploaded PDF,
+and exported both stages. All candidates still required independent
+corroboration; the claim remained inconclusive. This was a known-source
+development replay, without autonomous discovery or scientific acceptance.

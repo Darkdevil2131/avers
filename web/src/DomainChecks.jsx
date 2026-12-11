@@ -17,14 +17,14 @@ const blockers = {
 
 const readable = value => value.replaceAll('_', ' ');
 
-export default function DomainChecks({specialist, critic}) {
+export default function DomainChecks({specialist, critic, heading: Heading = 'h3'}) {
   if (!specialist) return null;
   const candidates = specialist.candidates ?? [];
   const challenges = new Map((critic?.candidates ?? []).map(row => [
     [row.citation, row.start_offset, row.end_offset].join(':'), row
   ]));
   return <section aria-label="Domain context and provenance" className="citation">
-    <h3>{domains[specialist.domain] ?? 'Domain'} evidence checks</h3>
+    <Heading>{domains[specialist.domain] ?? 'Domain'} evidence checks</Heading>
     <p>{specialist.scope}</p>
     {critic?.scope && <p>{critic.scope}</p>}
     {candidates.length === 0 && <p>No candidate finding was available for these checks.</p>}

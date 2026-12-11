@@ -46,6 +46,31 @@ def reviewed_evidence_locators(report):
             "snapshot_truncated": reviewed.get("link_count", 0) > len(reviewed.get("evidence", []))}
 
 
+def saved_domain_checks(report):
+    """Project the current, paired specialist and provenance stage records."""
+    specialist = report.get("domain_specialist")
+    critic = report.get("domain_provenance_critic")
+    if not specialist or not critic or report.get("outdated_sources") or report.get("review_links_changed"):
+        return {}
+    locations = ("citation", "start_offset", "end_offset")
+    candidates = specialist["candidates"][:8]
+    challenges = critic["candidates"][:8]
+    if ([tuple(row[key] for key in locations) for row in candidates]
+            != [tuple(row[key] for key in locations) for row in challenges]):
+        return {}
+    return {
+        "domain_specialist": {
+            **{key: specialist[key] for key in ("policy", "domain", "scope")},
+            "candidates": [{key: row[key] for key in (*locations, "checks")} for row in candidates],
+        },
+        "domain_provenance_critic": {
+            **{key: critic[key] for key in ("policy", "scope")},
+            "candidates": [{key: row[key] for key in (*locations, "exact_span", "review_needed")}
+                           for row in challenges],
+        },
+    }
+
+
 def packet_markdown(items, truncated=False, coverage=None):
     counts = Counter(item["status"] for item in items)
     lines = ["# ARES draft evidence review", "",
@@ -100,6 +125,23 @@ def packet_markdown(items, truncated=False, coverage=None):
                   "This assessment applies only to the cited research run.", report["summary"]]
         if report["outdated_sources"] or report["review_links_changed"]:
             lines += ["WARNING: evidence or review records changed since this run. Rerun before relying on it."]
+        domain_checks = saved_domain_checks(report)
+        if domain_checks:
+            specialist = domain_checks["domain_specialist"]
+            critic = domain_checks["domain_provenance_critic"]
+            lines += ["Domain specialist · " + specialist["domain"].replace("_", " "),
+                      specialist["scope"], "Provenance Critic", critic["scope"]]
+            if not specialist["candidates"]:
+                lines.append("No candidate finding was available for these checks.")
+            for candidate, challenge in zip(specialist["candidates"], critic["candidates"], strict=True):
+                conditions = ", ".join(f"{key.replace('_', ' ')}: {value}"
+                                       for key, value in candidate["checks"].items())
+                needed = ", ".join(reason.replace("_", " ") for reason in challenge["review_needed"])
+                exact = "Exact cited span checked." if challenge["exact_span"] else "Exact cited span not verified."
+                lines += [f"- [{candidate['citation']}] Extracted characters "
+                          f"{candidate['start_offset']}–{candidate['end_offset']}.",
+                          f"  Specialist: {conditions}.",
+                          f"  Critic: {exact} Review needed: {needed}."]
         reviewed = report.get("reviewed_evidence")
         if reviewed:
             lines += ["Reviewed evidence relationships", reviewed["scope"]]
