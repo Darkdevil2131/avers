@@ -120,7 +120,7 @@ def main():
         'normalized_question_sha256': [
             hashlib.sha256(normalized_question(c['question']).encode()).hexdigest() for c in cases
         ],
-        'comparisons': variants, 'candidates_available': sum(bool(rows) for rows, _ in results),
+        'comparisons': variants, 'candidates_available': sum(bool(options) for options, _, _ in results),
         'implementation': implementation_identity(),
         'scope': 'Calibrated only on development for exact original-source relevance, not truth.',
     }
