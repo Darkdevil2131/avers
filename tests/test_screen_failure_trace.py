@@ -70,3 +70,38 @@ def test_export_rejects_stale_manual_capture(tmp_path):
     api['outdated_sources'] = ['a']
     with pytest.raises(ValueError, match='changed source or review context'):
         export_case(case, ledger, replay, api, tmp_path, set())
+
+
+def test_failed_worker_screen_retains_replay_without_publishing_a_verdict(tmp_path, monkeypatch):
+    from ares.replay import replay_markdown
+    from test_research import client, project, source
+
+    monkeypatch.setenv('ARES_CLAIM_REVIEW', review.POLICY)
+    monkeypatch.setenv('ARES_LEXICAL_ONLY', '1')
+    monkeypatch.setattr(review, 'load', lambda: object())
+    calls = []
+    def classify(_model, premise, _claim):
+        calls.append(premise)
+        if len(calls) == 2:
+            raise RuntimeError('software fixture failure')
+        return 'possible_support'
+    monkeypatch.setattr(review, 'classify', classify)
+    api = client(tmp_path, auto=False)
+    pid = project(api)
+    source(api, pid, 'Humidity reduces coating adhesion during prolonged exposure.')
+    source(api, pid, 'Coating adhesion decreased after humidity exposure under dry conditions.')
+    root = '/projects/' + pid
+    claim = 'Humidity reduces coating adhesion.'
+    cid = api.post(root + '/claims', json={'statement': claim, 'fingerprint': {}}).raise_for_status().json()['id']
+    rid = api.post(root + '/runs', json={'question': claim, 'claim_id': cid,
+                                       'mode': 'evidence_only'}).raise_for_status().json()['id']
+    assert api.app.state.engine.run_once()
+    report = api.get(root + '/runs/' + rid + '/report').raise_for_status().json()
+    assert report['claim_screen']['status'] == 'inference_failed'
+    assert report['claim_screen']['attempted'] == 2
+    assert len(report['claim_screen']['items']) == 2
+    assert report['assessment'] == 'inconclusive'
+    bundle = api.get(root + '/runs/' + rid + '/replay.json').raise_for_status().json()
+    assert bundle['report']['claim_screen'] == report['claim_screen']
+    assert 'inference failed' in replay_markdown(bundle)
+    assert automated_stance(report, {c['source_id']: {} for c in report['citations']})[0] is None
