@@ -6,7 +6,7 @@ import os
 from ares.retrieval import DENSE
 from ares.study_ranker import SELECTORS
 from scripts import joint_context_candidate as candidate
-from scripts.evaluate_semantic_evidence import cohort_manifest, evaluate_partition
+from scripts.evaluate_semantic_evidence import baseline_agreement, cohort_manifest, evaluate_partition
 
 
 def citation(text, **changes):
@@ -91,3 +91,23 @@ def test_manifest_excludes_labels_and_binds_input_bytes():
     assert cohort_manifest([dict(case, gold=['changed'], gold_spans=[(1, 3)])]) == original
     assert cohort_manifest([dict(case, question='Another question')]) != original
     assert 'secret' not in str(original) and 'gold' not in str(original)
+
+
+def test_baseline_reproduction_checks_cases_and_model_identity():
+    import copy
+    row = {'paper_id': 'p', 'question_id': 'q', 'first': False, 'any': True,
+           'cited_annotated_context': True, 'evidence_stage': 'rank_two_or_three'}
+    identities = {key: 'a' * 64 for key in ('selector_sha256', 'reranker_sha256',
+                                           'embedding_sha256', 'evaluated_archive_sha256')}
+    result = {'split': 'target', **identities, 'cases': {'hybrid_semantic_selector': [row]}}
+    reference = {'evaluation_identities': identities,
+                 'cohorts': {'target': {'cases': copy.deepcopy(result['cases'])}}}
+    assert baseline_agreement(result, reference)['matched']
+    result['cases']['hybrid_semantic_selector'][0]['first'] = True
+    assert not baseline_agreement(result, reference)['matched']
+    result['cases'] = copy.deepcopy(reference['cohorts']['target']['cases'])
+    result['reranker_sha256'] = 'b' * 64
+    assert not baseline_agreement(result, reference)['matched']
+    result['reranker_sha256'] = 'a' * 64
+    result['cases']['hybrid_semantic_selector'] = []
+    assert not baseline_agreement(result, reference)['matched']

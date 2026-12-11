@@ -51,6 +51,22 @@ def implementation_identity():
             'implementation_sha256': digest.hexdigest()}
 
 
+def baseline_agreement(result, reference):
+    """Compare locked outputs offline; reference labels never enter workers."""
+    previous = reference['cohorts'][result['split']]['cases']['hybrid_semantic_selector']
+    current = result['cases']['hybrid_semantic_selector']
+    fields = ('paper_id', 'question_id', 'first', 'any', 'cited_annotated_context', 'evidence_stage')
+    expected = [{key: row[key] for key in fields} for row in previous]
+    actual = [{key: row[key] for key in fields} for row in current]
+    identities = reference['evaluation_identities']
+    same_models = all(result[key] == identities[key]
+                      for key in ('selector_sha256', 'reranker_sha256', 'embedding_sha256', 'evaluated_archive_sha256'))
+    return {'matched': expected == actual and same_models,
+            'model_and_corpus_identity_match': same_models,
+            'cases': len(actual), 'expected_cases': len(expected),
+            'matching_case_results': sum(a == b for a, b in zip(expected, actual))}
+
+
 def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=False):
     os.environ.update(ARES_FINDING_SELECTOR=policy, ARES_LEXICAL_ONLY='0' if hybrid else '1',
                       ARES_CLAIM_REVIEW='off', ARES_PASSAGE_BACKFILL='1' if backfill else '0',
@@ -282,7 +298,12 @@ if __name__ == '__main__':
         result['evaluated_archive_sha256'] = TRAIN_SHA256
     else:
         result['evaluated_archive_sha256'] = SHA256
+    if args.comparison == 'joint' and args.split in ('target', 'other'):
+        reference = Path(__file__).resolve().parents[1] / 'docs/context-reserve-results-2026-12-10.json'
+        result['historical_baseline_reproduction'] = baseline_agreement(result, json.loads(reference.read_text()))
     with args.output.open('x', encoding='utf-8') as fh:
         json.dump(result, fh, indent=2)
         fh.write('\n')
     print(json.dumps(result['scores'], sort_keys=True))
+    if not result.get('historical_baseline_reproduction', {'matched': True})['matched']:
+        raise ValueError('Historical baseline did not reproduce; inspect the saved receipt before interpreting gains')

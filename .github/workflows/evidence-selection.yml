@@ -13,6 +13,7 @@ on:
       - 'scripts/evaluate_question_ranker.py'
       - 'scripts/qasper_workload.py'
       - 'scripts/evaluate_semantic_evidence.py'
+      - 'scripts/evaluate_semantic_originals.py'
       - 'scripts/joint_context_candidate.py'
       - 'scripts/evidence_stage_audit.py'
       - 'docs/joint-context-fresh-cohort.json'
@@ -69,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        split: [target, other, fresh-papers]
+        split: [dev, target, other, fresh-papers]
     env:
       PYTHONPATH: .
       OPENBLAS_NUM_THREADS: '1'
@@ -92,11 +93,48 @@ jobs:
           extra=()
           if [ "$SPLIT" = fresh-papers ]; then
             extra=(--manifest docs/joint-context-fresh-cohort.json)
+          elif [ "$SPLIT" = dev ]; then
+            curl -fsSL --max-time 60 https://qasper-dataset.s3.us-west-2.amazonaws.com/qasper-train-dev-v0.3.tgz -o /tmp/qasper-train-dev.tgz
+            extra=(--train-dev-archive /tmp/qasper-train-dev.tgz)
           fi
           python -m scripts.evaluate_semantic_evidence "$SPLIT" /tmp/semantic-selection.json --comparison joint --workers 2 "${extra[@]}"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: semantic-selection-${{ matrix.split }}
           path: /tmp/semantic-selection.json
+          if-no-files-found: error
+          retention-days: 14
+  semantic-originals:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: .
+      OPENBLAS_NUM_THREADS: '1'
+      ARES_MODEL_CACHE: /tmp/ares-models
+      HF_HOME: /tmp/ares-hf
+      HF_HUB_DISABLE_XET: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr-eng fonts-dejavu-core
+      - run: python scripts/prepare_models.py
+      - name: Check primary-source regressions and original PDF preservation
+        env:
+          HF_HUB_OFFLINE: '1'
+        run: |
+          mkdir -p /tmp/originals
+          for pmc in 11424479 11277989 6329418; do
+            curl -fsSL --max-time 60 "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A${pmc}" -o "/tmp/originals/PMC${pmc}.xml"
+          done
+          python -m scripts.evaluate_semantic_originals /tmp/originals /tmp/semantic-originals.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: semantic-originals
+          path: /tmp/semantic-originals.json
           if-no-files-found: error
           retention-days: 14

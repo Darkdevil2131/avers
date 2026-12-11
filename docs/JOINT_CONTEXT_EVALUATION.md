@@ -66,13 +66,33 @@ recorded in each result. Workers receive only the question and uploaded
 public source; labels remain in the evaluator. Failures abort the run and
 cannot be counted as correct abstentions.
 
+## Measured development result
+
+The 40-question official development run reproduced 14/40 first and 20/40
+any matches for the incumbent semantic selector. The joint candidate also
+returned 14/40 and 20/40, with no paired first/any gains or losses. Its
+worker time increased from 194.35 to 242.38 seconds on this cloud workspace.
+The fixed and fresh CI replays are recorded separately; no candidate has
+been promoted. These timings include this workload and runtime conditions,
+not a general performance guarantee.
+
 ## Acceptance status
 
 - Verified: baseline backend suite, 475 passed / 9 skipped; frontend 41
   tests passed and production build completed in the cloud workspace.
 - Verified: candidate software boundary tests, including the authenticated
   API/queue, exact offsets, invalid scores and exclusion of unverified text.
-- Not Run: completed paired cohort measurements (results to be attached).
-- Not Run: PostgreSQL and browser/worker CI on this branch.
+- Verified: separate official development replay; paired fixed/fresh CI
+  measurements are being attached.
+- Verified: first PR revision passed PostgreSQL isolation, backup restore,
+  authenticated browser/queued-worker checks, container and core PR gate.
+- Verified: 484 backend tests passed / 9 skipped in the cloud workspace;
+  skipped PostgreSQL tests are exercised separately in CI.
+- Verified: both selectors preserve 3/3 known-original **citation-level**
+  evidence checks, original PDF bytes and replay (Webb, curing table, adult
+  step counts). This does not establish fresh discovery or broader accuracy.
+- Not Run: new no-paper-ID discovery cases, broader negative-control
+  scientific evaluation and bounded retrieval variants. These remain
+  separate work; the ranking candidate cannot recover absent passages.
 - Blocked: independent qualified reviewers and an authorized permanent
   zero-cost intended host. No provisioning, merge or deployment is authorized.
