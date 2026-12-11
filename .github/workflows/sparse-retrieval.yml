@@ -1,0 +1,48 @@
+name: Real-paper sparse retrieval
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/sparse_dense_candidate.py'
+      - 'docs/sparse-dense-fresh-cohort.json'
+      - '.github/workflows/sparse-retrieval.yml'
+permissions:
+  contents: read
+jobs:
+  real-papers:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        split: [target, other, sparse-fresh]
+    env:
+      PYTHONPATH: .
+      OPENBLAS_NUM_THREADS: '1'
+      ARES_MODEL_CACHE: /tmp/ares-models
+      HF_HOME: /tmp/ares-hf
+      HF_HUB_DISABLE_XET: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: python scripts/prepare_models.py
+      - name: Compare exact evidence without giving labels to the worker
+        env:
+          HF_HUB_OFFLINE: '1'
+          SPLIT: ${{ matrix.split }}
+        run: |
+          extra=()
+          if [ "$SPLIT" = sparse-fresh ]; then
+            extra=(--manifest docs/sparse-dense-fresh-cohort.json)
+          fi
+          python -m scripts.evaluate_semantic_evidence "$SPLIT" /tmp/sparse-retrieval.json --comparison sparse --workers 2 "${extra[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sparse-retrieval-${{ matrix.split }}
+          path: /tmp/sparse-retrieval.json
+          if-no-files-found: error
+          retention-days: 14
