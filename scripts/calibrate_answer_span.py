@@ -31,7 +31,9 @@ def collect(rows, reorder):
             before = any(match(case, f) for f in baseline)
             protected = any(match(case, f) for f in baseline[:2])
             effect = [int(protected or match(case, f)) - int(before) for f, _, _ in alternatives]
-        measured.append(([(None, g, r) for _, g, r in alternatives], effect))
+        # Retain only the validation flag and numeric signals; source text stays local.
+        measured.append(([(dict(unresolved_reference=candidate.anchor_is_reference(f)), g, r)
+                          for f, g, r in alternatives], effect))
 
     with TemporaryDirectory(prefix='ares-reader-cal-') as d:
         evaluate_group(Path(d), rows, study_ranker.POLICY, hybrid=True, observer=observe,

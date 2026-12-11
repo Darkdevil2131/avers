@@ -1,0 +1,212 @@
+{
+  "dataset": "QASPER v0.3 test",
+  "dataset_sha256": "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72",
+  "scope": "Offline diagnosis of locked receipts. Paragraph and phrase counts are not scientific validity.",
+  "reports": [
+    {
+      "mode": "answer-span",
+      "split": "other",
+      "source_receipt_sha256": "002c967c9bfbd05d4942eb0731000e03d4cf59d0f3fe3eb727ed062af671756e",
+      "questions_verified": 80,
+      "changed_selections": 14,
+      "scores_verified": {
+        "hybrid_semantic_selector": {
+          "first": 22,
+          "any": 49
+        },
+        "answer-span": {
+          "first": 22,
+          "any": 49
+        }
+      },
+      "decisive_cases": [
+        {
+          "paper_url": "https://arxiv.org/abs/1804.09692",
+          "paper_id": "1804.09692",
+          "question_id": "389ff1927ba9fc8bac50959fc09f30c2143cc14e",
+          "question_sha256": "658d5e72d4ecb06d4ce0779594d4006575a86fb6253fc08e554dbda824c82bac",
+          "before_first": false,
+          "after_first": false,
+          "before_any": false,
+          "after_any": true,
+          "displaced": {
+            "start_offset": 13963,
+            "end_offset": 14146,
+            "statement_sha256": "1bae6bc1c0dfb3ab11666c2867f7a9794496972a16ff8fc177139b85b2b24a0c",
+            "annotated_match": false
+          },
+          "promoted": {
+            "start_offset": 21551,
+            "end_offset": 21723,
+            "statement_sha256": "909bf16f40fefd7189dc7b02a50f00bfd4d2794055da85cfbff6e4e37d8617ad",
+            "annotated_match": true
+          },
+          "before_slot_phrase_support": [
+            {
+              "matched_phrases": 0,
+              "annotated_phrases": 2
+            },
+            {
+              "matched_phrases": 0,
+              "annotated_phrases": 2
+            }
+          ],
+          "after_slot_phrase_support": [
+            {
+              "matched_phrases": 2,
+              "annotated_phrases": 2
+            },
+            {
+              "matched_phrases": 2,
+              "annotated_phrases": 2
+            }
+          ],
+          "reader_replay": {
+            "same_selected_offsets": true,
+            "answer_anchor": {
+              "start_offset": 21691,
+              "end_offset": 21722,
+              "text_sha256": "7dca4a45c2b13cb26aab8d5b469fa7f6933bf8076fcde49b3a16f0a171707416"
+            },
+            "unresolved_reference_anchor": false,
+            "guarded_kept_incumbent": false,
+            "guarded_kept_historical_candidate": true,
+            "guarded_first": false,
+            "guarded_any": true
+          }
+        },
+        {
+          "paper_url": "https://arxiv.org/abs/1906.01749",
+          "paper_id": "1906.01749",
+          "question_id": "44435fbd4087fa711835d267036b6a1f82336a22",
+          "question_sha256": "0bdd87e764ae0ff94401157da5918f2ff4a220ba3f6ebec72758550eb2446727",
+          "before_first": false,
+          "after_first": false,
+          "before_any": true,
+          "after_any": false,
+          "displaced": {
+            "start_offset": 24347,
+            "end_offset": 24510,
+            "statement_sha256": "99164398f6fa5bce1973e2f4c69886712097ccfc59f4783d5bc5d05e6ceefd5a",
+            "annotated_match": true
+          },
+          "promoted": {
+            "start_offset": 26117,
+            "end_offset": 26432,
+            "statement_sha256": "b088c0fe2e00046184bda4c7a29fb68c0d1d8322511e64a8c0105ef592071dd1",
+            "annotated_match": false
+          },
+          "before_slot_phrase_support": [
+            {
+              "matched_phrases": 0,
+              "annotated_phrases": 2
+            }
+          ],
+          "after_slot_phrase_support": [
+            {
+              "matched_phrases": 0,
+              "annotated_phrases": 2
+            }
+          ],
+          "reader_replay": {
+            "same_selected_offsets": true,
+            "answer_anchor": {
+              "start_offset": 26126,
+              "end_offset": 26226,
+              "text_sha256": "f13c5319f3956898a48109381688a7b25ff8a1618ee2b6da41ca1fd1b5525354"
+            },
+            "unresolved_reference_anchor": false,
+            "guarded_kept_incumbent": false,
+            "guarded_kept_historical_candidate": true,
+            "guarded_first": false,
+            "guarded_any": false
+          }
+        }
+      ]
+    },
+    {
+      "mode": "answer-order",
+      "split": "qa-fresh",
+      "source_receipt_sha256": "e674bcc1ae3ba56b098f20e1153b3449cfebd5144a68536b5d2e878fb3d61485",
+      "questions_verified": 26,
+      "changed_selections": 1,
+      "scores_verified": {
+        "hybrid_semantic_selector": {
+          "first": 9,
+          "any": 12
+        },
+        "answer-order": {
+          "first": 8,
+          "any": 12
+        }
+      },
+      "decisive_cases": [
+        {
+          "paper_url": "https://arxiv.org/abs/2003.08437",
+          "paper_id": "2003.08437",
+          "question_id": "7d539258b948cd5b5ad1230a15e4b739f29ed947",
+          "question_sha256": "0cd7e6418adf4a63a3fe5e86ab0d87e9e3d83ab91379fb121d46b6528a81a987",
+          "before_first": true,
+          "after_first": false,
+          "before_any": true,
+          "after_any": true,
+          "displaced": {
+            "start_offset": 14023,
+            "end_offset": 14224,
+            "statement_sha256": "231854901adb45f06559e1c9c9e9f3d79ca177eb5c97a0b37cd53d05f7113773",
+            "annotated_match": true
+          },
+          "promoted": {
+            "start_offset": 2489,
+            "end_offset": 2769,
+            "statement_sha256": "48bf6e908700cf30deffe81e0065f5280aa0d7e88d1a840f8eb1f54eaf86da51",
+            "annotated_match": false
+          },
+          "before_slot_phrase_support": [
+            {
+              "matched_phrases": 1,
+              "annotated_phrases": 2
+            }
+          ],
+          "after_slot_phrase_support": [
+            {
+              "matched_phrases": 0,
+              "annotated_phrases": 2
+            }
+          ],
+          "reader_replay": {
+            "same_selected_offsets": true,
+            "answer_anchor": {
+              "start_offset": 2746,
+              "end_offset": 2767,
+              "text_sha256": "c5e3e8d0f9dbfa7a2266b126d60fe81edd124064cd49130f16195e0495767a2e"
+            },
+            "unresolved_reference_anchor": true,
+            "guarded_kept_incumbent": true,
+            "guarded_kept_historical_candidate": false,
+            "guarded_first": true,
+            "guarded_any": true
+          }
+        }
+      ]
+    },
+    {
+      "mode": "answer-order",
+      "split": "other",
+      "source_receipt_sha256": "53110fbd3c8c9c8e74cb38cd32cbcb9875ccff13a9629fa76237f579196fe8d4",
+      "questions_verified": 80,
+      "changed_selections": 2,
+      "scores_verified": {
+        "hybrid_semantic_selector": {
+          "first": 22,
+          "any": 49
+        },
+        "answer-order": {
+          "first": 22,
+          "any": 49
+        }
+      },
+      "decisive_cases": []
+    }
+  ]
+}

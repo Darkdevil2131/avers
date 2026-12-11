@@ -52,12 +52,12 @@ def load_model():
     return (data['family'], data['threshold']), digest
 
 
-def extract(citations, question):
+def extract(citations, question, *, legacy_reference_anchors=False):
     (family, threshold), _ = load_model()
     if threshold is None:
         return [dict(f, method=POLICY) for f in incumbent.extract(citations, question)]
     findings, choices = options(citations, question)
-    i = pick(choices, family, threshold)
+    i = pick(choices, family, threshold, legacy_reference_anchors=legacy_reference_anchors)
     if i is not None:
         row = choices[i][0]
         findings = [row] + [f for f in findings if reader.identity(f) != reader.identity(row)]

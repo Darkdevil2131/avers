@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +28,12 @@ MAX_CITATIONS = 8
 MAX_QUESTION_TOKENS = 64
 MAX_TOKENS = 384
 MAX_ANSWER_TOKENS = 24
+# Serialization placeholders are directions to another location, not the
+# evidence at that location. Plain human-readable “Figure 2” stays valid.
+REFERENCE_MARKER = re.compile(
+    r'(?<!\w)(?:(?:sec|fig|tab|eq|app|alg|lst):[A-Za-z0-9][A-Za-z0-9._/-]*'
+    r'|(?:BIBREF|FIGREF|TABREF|SECREF|EQREF)[0-9]+\b)', re.I)
+
 
 
 def check_file(path, sha, size):
@@ -167,12 +174,27 @@ def options(citations, question):
     return findings, trials
 
 
-def pick(trials, family, threshold):
+def anchor_is_reference(row):
+    if 'unresolved_reference' in row:
+        return row['unresolved_reference'] is True
+    anchor = row.get('answer_anchor')
+    if not anchor:
+        return False
+    origin = row['start_offset']
+    a, b = anchor['start_offset'] - origin, anchor['end_offset'] - origin
+    if not 0 <= a < b <= len(row['statement']):
+        return True
+    return any(m.start() < b and a < m.end() for m in REFERENCE_MARKER.finditer(row['statement']))
+
+
+def pick(trials, family, threshold, *, legacy_reference_anchors=False):
     if threshold is None or not trials:
         return None
     weight = FAMILIES[family]
     i = max(range(len(trials)), key=lambda i: (trials[i][1] + weight * trials[i][2]))
-    _, advantage, relevance = trials[i]
+    row, advantage, relevance = trials[i]
+    if not legacy_reference_anchors and anchor_is_reference(row):
+        return None
     return i if advantage >= 1. and advantage + weight * relevance >= threshold else None
 
 
@@ -191,12 +213,12 @@ def load_model():
     return (data['family'], data['threshold']), h
 
 
-def extract(citations, question):
+def extract(citations, question, *, legacy_reference_anchors=False):
     (family, threshold), _ = load_model()
     if threshold is None:
         return [dict(f, method=POLICY) for f in incumbent.extract(citations, question)]
     findings, choices = options(citations, question)
-    i = pick(choices, family, threshold)
+    i = pick(choices, family, threshold, legacy_reference_anchors=legacy_reference_anchors)
     if i is not None:
         primary, _ = incumbent.eligible_candidates(citations, question)
         selected = select_findings([choices[i][0]], primary, diversify=False)
