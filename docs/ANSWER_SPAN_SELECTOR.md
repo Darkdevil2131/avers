@@ -52,3 +52,6 @@ runs fixed 30 and 80, the prior 26 as a fixed control, and a separate sealed
 for either calibration. It keeps original-archive replay and byte-for-byte
 citation/quote membership checks. The first placement result, not a change
 to top-three coverage, is the metric of interest. No serving setting changes.
+
+[Extractive coverage audit and optional stricter calibration](EXTRACTIVE_EVIDENCE_COVERAGE.md)
+separate a complete exact answer fragment match from a nearby paragraph match.

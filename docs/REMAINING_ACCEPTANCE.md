@@ -2,6 +2,10 @@
 
 ## December 11 reader regression diagnostic
 
+The [extractive coverage audit](EXTRACTIVE_EVIDENCE_COVERAGE.md) separates
+unavailable source data, omitted passages, candidate filtering and ranking.
+It is an additional development diagnostic, not a release test.
+
 The [locked receipt audit](ANSWER_READER_REGRESSION_AUDIT.md) traced the
 reader's first-slot loss to an unresolved section label and verified a narrow
 reference veto on the exposed case without changing the live selector. The
