@@ -11,21 +11,26 @@ from tempfile import TemporaryDirectory
 
 from ares import semantic_evidence_ranker as incumbent, study_ranker
 from scripts import answer_span_candidate as candidate
-from scripts.evaluate_question_context import match, read_dev
+from scripts import answer_order_candidate as order
+from scripts.evaluate_question_context import match, reader_development_cases
 from scripts.evaluate_question_ranker import TRAIN_SHA256
 from scripts.evaluate_semantic_evidence import cohort_manifest, evaluate_group, implementation_identity
-from scripts.qasper_workload import read_papers, select_cases
 from scripts.train_pairwise_evidence import normalized_question
 
 
-def collect(rows):
+def collect(rows, reorder):
     measured = []
+    model = order if reorder else candidate
 
     def observe(case, report):
-        baseline, alternatives = candidate.options(report['citations'], case['question'])
-        before = any(match(case, f) for f in baseline)
-        protected = any(match(case, f) for f in baseline[:2])
-        effect = [int(protected or match(case, f)) - int(before) for f, _, _ in alternatives]
+        baseline, alternatives = model.options(report['citations'], case['question'])
+        if reorder:
+            before = bool(baseline and match(case, baseline[0]))
+            effect = [int(match(case, f)) - int(before) for f, _, _ in alternatives]
+        else:
+            before = any(match(case, f) for f in baseline)
+            protected = any(match(case, f) for f in baseline[:2])
+            effect = [int(protected or match(case, f)) - int(before) for f, _, _ in alternatives]
         measured.append(([(None, g, r) for _, g, r in alternatives], effect))
 
     with TemporaryDirectory(prefix='ares-reader-cal-') as d:
@@ -59,21 +64,19 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('archive', type=Path)
     p.add_argument('output', type=Path)
+    p.add_argument('--order', action='store_true', help='Calibrate ordering only, preserving all quotes')
     args = p.parse_args()
     if args.output.exists():
         p.error('Choose a new calibration artifact')
-    all_test, dev = read_papers(), read_dev(args.archive)
-    seen_q = {normalized_question(qa['question']) for paper in all_test.values() for qa in paper['qas']}
-    clean_dev = {key: dict(paper, qas=[qa for qa in paper['qas']
-                                     if normalized_question(qa['question']) not in seen_q])
-                 for key, paper in dev.items() if key not in all_test}
-    cases = select_cases(clean_dev, 40)
+    model = order if args.order else candidate
+    development = reader_development_cases(args.archive)
+    cases = development[40:72] if args.order else development[:40]
     with ProcessPoolExecutor(max_workers=2, mp_context=get_context('spawn')) as pool:
-        jobs = [pool.submit(collect, cases[i::2]) for i in range(2)]
+        jobs = [pool.submit(collect, cases[i::2], args.order) for i in range(2)]
         results = [x for job in jobs for x in job.result()]
     family, threshold, variants = choose(results)
     artifact = {
-        'policy': candidate.POLICY, 'family': family, 'threshold': threshold,
+        'policy': model.POLICY, 'family': family, 'threshold': threshold,
         'reader_model': candidate.REPO, 'reader_revision': candidate.REVISION,
         'model_sha256': candidate.MODEL_SHA, 'tokenizer_sha256': candidate.TOKENIZER_SHA,
         'incumbent_sha256': incumbent.load_model()[1], 'development_archive_sha256': TRAIN_SHA256,

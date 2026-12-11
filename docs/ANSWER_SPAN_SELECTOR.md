@@ -32,3 +32,23 @@ as well. Losses across held-out papers block adoption.
 
 The repo’s public evidence benchmark fits no reader weights and does not
 prove scientific validity, all-domain readiness, or deployment acceptance.
+
+## Ordering only, with no quote removed
+
+The last-slot candidate did not improve top-three coverage on the fixed 30
+or the 26 remaining held-out papers. A separate fallback tests an **answer-first
+ordering** without replacing any of the three selected quotes. The reader
+checks only those already-selected sentences against the same archived citation
+windows. When a calibrated answer margin qualifies, its quote can move up;
+all others stay present. The candidate cannot lose a top-three match by
+construction, but it can still get the first quote wrong, so first-place gains
+and losses are scored, and any first-place loss blocks adoption.
+
+Threshold choice for ordering uses **32 official development papers** that
+are distinct from the original 40 calibration cases and all official test
+papers/questions. The [ordering workflow](../.github/workflows/answer-order.yml)
+runs fixed 30 and 80, the prior 26 as a fixed control, and a separate sealed
+28-paper confirmation subset of the official development corpus, never used
+for either calibration. It keeps original-archive replay and byte-for-byte
+citation/quote membership checks. The first placement result, not a change
+to top-three coverage, is the metric of interest. No serving setting changes.

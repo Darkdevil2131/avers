@@ -95,15 +95,20 @@ def identity(row):
     return row['source_id'], row['start_offset'], row['end_offset']
 
 
-def options(citations, question):
+def assess(citations, question, *, primary_only=False):
     primary, ranked = incumbent._rank(citations, question)
     findings = select_findings([f for f, _, _ in ranked], primary, diversify=True)
     if (len(findings) != 3 or not 1 <= len(primary) <= MAX_CITATIONS
             or len({c['source_id'] for c in primary}) != 1):
-        return findings, []
+        return findings, ranked, {}
+    if primary_only:
+        kept = {identity(f) for f in findings}
+        ranked = [entry for entry in ranked if identity(entry[0]) in kept]
+        labels = {row[0]["citation"] for row in ranked}
+        primary = [c for c in primary if c["label"] in labels]
     tokenizer, reader = open_reader()
     if len(tokenizer.encode(question, add_special_tokens=False).ids) > MAX_QUESTION_TOKENS:
-        return findings, []
+        return findings, ranked, {}
     anchors = {}
     book = {}
     for i in range(0, len(primary), 4):
@@ -133,6 +138,13 @@ def options(citations, question):
             margin, left, right = anchor
             anchors[identity(row)] = margin, origin + left, origin + right
 
+    return findings, ranked, anchors
+
+
+def options(citations, question):
+    findings, ranked, anchors = assess(citations, question)
+    if len(findings) != 3 or not anchors:
+        return findings, []
     held = {identity(row) for row in findings}
     excluded_contexts = {key for row, key, _ in ranked if identity(row) in held - {identity(findings[2])}}
     old = findings[2]

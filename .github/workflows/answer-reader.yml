@@ -1,13 +1,6 @@
 name: Reader-guided original evidence
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'scripts/answer_span_candidate.py'
-      - 'scripts/prepare_answer_reader.py'
-      - 'scripts/calibrate_answer_span.py'
-      - 'docs/qa-fresh-cohort.json'
-      - '.github/workflows/answer-reader.yml'
 permissions:
   contents: read
 env:
