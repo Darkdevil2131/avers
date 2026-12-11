@@ -1,5 +1,4 @@
 import asyncio
-import base64
 import hashlib
 import json
 import os
@@ -200,6 +199,21 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                        (project_id, body.username, body.role))
             storage.audit(db, project_id, user, "membership_changed", body.model_dump())
         return {"status": "saved"}
+    @app.delete("/projects/{project_id}/members")
+    def revoke_membership(project_id: str, username: str = Query(min_length=1, max_length=200),
+                          user=Depends(limited)):
+        with storage.connect() as db:
+            storage.authorize(db, project_id, user, owner=True)
+            if username == user:
+                raise HTTPException(422, "Owner membership cannot be revoked")
+            removed = db.execute(
+                "DELETE FROM memberships WHERE project_id=? AND username=? AND role IN ('editor','viewer') "
+                "RETURNING username", (project_id, username),
+            ).fetchone()
+            if removed:
+                storage.audit(db, project_id, user, "membership_revoked", {"username": username})
+        return {"status": "revoked"}
+
     def lock_project_queue(db, project_id):
         if getattr(db, "is_postgres", False):
             db.execute("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", (project_id,))
@@ -866,23 +880,47 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             return [{**dict(row), "status": "hypothesis", "experiment_executed": False} for row in db.execute(
                 "SELECT * FROM hypotheses WHERE project_id=? ORDER BY created_at DESC LIMIT 100", (project_id,)
             )]
-    @app.get("/projects/{project_id}/sources/{source_id}/document")
-    def original_document(project_id: str, source_id: str, user=Depends(authenticate)):
+    def load_source_document(project_id, source_id, user):
         with storage.connect() as db:
-            storage.authorize(db,project_id,user)
-            row=db.execute("SELECT d.metadata FROM documents d JOIN sources s ON s.id=d.source_id WHERE s.project_id=? AND s.id=?",(project_id,source_id)).fetchone()
-            if not row:raise HTTPException(404,"Original structured document not available")
-            return json.loads(row['metadata'])
+            storage.authorize(db, project_id, user)
+            row = db.execute("""
+                SELECT d.metadata, s.license_status, coalesce(x.origin,'user_supplied') AS origin
+                FROM documents d JOIN sources s ON s.id=d.source_id
+                LEFT JOIN source_details x ON x.source_id=s.id
+                WHERE s.project_id=? AND s.id=?
+                """, (project_id, source_id)).fetchone()
+        if not row:
+            raise HTTPException(404, "Original structured document not available")
+        document = json.loads(row["metadata"])
+        return document, artifact_descriptor(row["origin"], row["license_status"], document)
+
+    @app.get("/projects/{project_id}/sources/{source_id}/document")
+    def original_document(project_id: str, source_id: str, user=Depends(limited)):
+        document, descriptor = load_source_document(project_id, source_id, user)
+        structured = {key: value for key, value in document.items()
+                      if key not in {"original_xml_base64", "original_content_base64"}}
+        if descriptor:
+            try:
+                verified_artifact(descriptor, document)
+            except ValueError:
+                # Preserve inspectable metadata; never return damaged archive bytes.
+                return structured
+            key = "original_xml_base64" if descriptor["format"] == "xml" else "original_content_base64"
+            structured[key] = document[key]
+        return structured
+
     @app.get("/projects/{project_id}/sources/{source_id}/original.pdf")
     def download_source_pdf(project_id: str, source_id: str, user=Depends(limited)):
-        document = original_document(project_id, source_id, user)
-        if document.get("original_format") != "pdf":
+        document, descriptor = load_source_document(project_id, source_id, user)
+        if not descriptor or descriptor["format"] != "pdf":
             raise HTTPException(404, "Original PDF not available")
-        content = base64.b64decode(document["original_content_base64"], validate=True)
-        if hashlib.sha256(content).hexdigest() != document["original_sha256"]:
-            raise HTTPException(409, "Stored PDF integrity check failed")
+        try:
+            content = verified_artifact(descriptor, document)
+        except ValueError as exc:
+            raise HTTPException(409, "Stored PDF integrity check failed") from exc
         return Response(content, media_type="application/pdf",
                         headers={"Content-Disposition": 'attachment; filename="ares-source.pdf"'})
+
     @app.get("/projects/{project_id}/retrieve")
     def retrieve(project_id: str, q: str = Query(min_length=3,max_length=2000), user=Depends(limited)):
         with storage.connect() as db:

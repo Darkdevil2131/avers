@@ -40,7 +40,7 @@ before running the following checklist.
    with the verified local model and LangGraph. Require all 30 queued jobs
    to return real model inference with citation integrity and no fallback.
    This script uses SQLite. Also run equivalent jobs through the actual host's
-   PostgreSQL-backed API and worker. Record elapsed times, queue latency,
+   PostgreSQL-backed API and worker. Record server-side queue and completion timestamps, elapsed times, queue latency,
    CPU, memory, peak disk use, and each job's generation/fallback status.
    An evidence-only report, available text, or a green SQLite run does not
    substitute for actual hosted PostgreSQL/worker inference.
@@ -63,7 +63,7 @@ host, deployment and model digest:
 | --- | --- |
 | Eligibility | Plan/region, architecture and quotas; no trial or paid resources; actual usage and cost over the measured interval. |
 | Live workflow and isolation | Authenticated test-user browser flow and two distinct test tenants; original/report downloads; unauthorized access denied before and after restore. |
-| Local inference | 30/30 real queued generations on the hosted worker, model checksum, completion/latency and resource measurements; no hidden fallback. |
+| Local inference | 30/30 real queued generations on the hosted worker, a provable 30-caller overlap, model checksum, completion/latency and resource measurements; no hidden fallback. |
 | Durable recovery | Backup hash and retention; successful restore into a different database; verified source/report/archive contents, isolation, measured recovery time and data loss. |
 | Rollback | Known-compatible previous image and configuration, including database-schema compatibility; repeat workload and isolation; measured rollback time. |
 
@@ -83,10 +83,10 @@ receipts against the account, deployment, worker logs, and recovery
 evidence. No host has passed this checklist at this writing.
 
 1. Freeze a plan **before** measurement and record its SHA-256 separately.
-   It contains `schema: "ares-intended-host-v1"`,
+   It contains `schema: "ares-intended-host-v2"`,
    `target_kind: "intended_host"`, a sanitized `host_alias`,
    `app_sha256`, `model_sha256`, ISO-offset `frozen_at`, and integer
-   `limits`: `max_queue_ms`, `max_inference_ms`, `max_restore_ms`,
+   `limits`: `max_submission_spread_ms`, `max_queue_ms`, `max_inference_ms`, `max_restore_ms`,
    `max_rollback_ms`, `max_data_loss_seconds`, and
    `min_backup_retention_seconds`.
 2. The measured record repeats the schema, kind, alias, app/model hashes,
@@ -97,7 +97,7 @@ evidence. No host has passed this checklist at this writing.
    | --- | --- |
    | `cost` | `plan_eligible`, `paid_or_trial`, `budget_stop_verified`, `architecture_verified`, `charged_minor_units`, `currency` |
    | `resources` | `memory_peak_bytes`, `memory_limit_bytes`, `disk_peak_bytes`, `disk_limit_bytes`, `peak_cpu_millicores`, `cpu_limit_millicores`, `worker_private`, `database_private`, `db_backend` |
-   | `workload` | `verified_real_public_sources`, `mode`, `jobs`; each of 30 different jobs has `job_alias`, `state`, `local_inference_status`, `fallback`, `source_citations_verified`, `queue_ms`, `generation_ms` |
+   | `workload` | `verified_real_public_sources`, `authenticated_test_callers_verified`, `mode`, `jobs`; each of 30 different jobs has `job_alias`, unique authenticated `caller_alias`, `state`, `local_inference_status`, `fallback`, `source_citations_verified`, `queued_at`, `completed_at`, `queue_ms`, `generation_ms` |
    | `isolation` | `distinct_test_tenants`, `authenticated_browser`, `outsider_denied_before_and_after_restore`, `artifact_downloads_checked` |
    | `recovery` | `backup_sha256`, `separate_restore_target`, `backup_digest_verified`, `roles_and_artifacts_verified`, `backup_retention_seconds`, `restore_ms`, `data_loss_seconds` |
    | `rollback` | `previous_app_sha256`, `isolated_restore_copy`, `schema_compatible`, `workload_and_isolation_rechecked`, `rollback_ms` |
@@ -129,3 +129,15 @@ its pinned-model attempt record verifies that a generation occurred with
 no fallback. A completed queue job, configured model path, or retained
 candidate count is not enough on its own. Preserve the private original
 workload export so the normalized receipt can be audited.
+
+
+In v2, use ISO-offset times from the same host's recorded enqueue and report
+completion events. Assign a different sanitized caller alias to each
+authenticated test principal; independently verify the mapping against private
+server-side authorization records without publishing identifiers or credentials.
+Require all 30 jobs to have been accepted before any finished, their enqueue
+spread to stay within the frozen plan, and each elapsed time to be at least its
+combined queue and generation time. This tests
+concurrently outstanding jobs, not 30 workers generating at the same instant.
+A count-only v1 packet cannot prove this condition; do not backfill timestamps
+from guesses or reconstruct a burst that did not happen.

@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA = "ares-intended-host-v1"
+SCHEMA = "ares-intended-host-v2"
 MODEL_SHA256 = "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
 HASH = re.compile(r"[0-9a-f]{64}")
 MAX_JSON = 1_000_000
@@ -77,7 +77,8 @@ def verify(plan, record, receipts):
             "measurement must follow a frozen plan")
     limits = plan["limits"]
     # Require measurements against all precommitted limits; never silently default a threshold.
-    constraints = ("max_queue_ms", "max_inference_ms", "max_restore_ms", "max_rollback_ms",
+    constraints = ("max_submission_spread_ms", "max_queue_ms", "max_inference_ms",
+                   "max_restore_ms", "max_rollback_ms",
                    "max_data_loss_seconds", "min_backup_retention_seconds")
     for field in constraints:
         whole(limits[field], field, minimum=1 if field != "max_data_loss_seconds" else 0)
@@ -103,21 +104,46 @@ def verify(plan, record, receipts):
     workload = record["workload"]
     require(workload["verified_real_public_sources"] is True and workload["mode"] == "investigate",
             "synthetic/evidence-only workload is not host inference proof")
+    require(workload["authenticated_test_callers_verified"] is True,
+            "authenticated test callers not verified")
     proof(receipts, "workload", record)
     jobs = workload["jobs"]
     require(isinstance(jobs, list) and len(jobs) == JOBS, "require exactly 30 queued generation observations")
-    aliases = set()
+    aliases, callers, queued, completed = set(), set(), [], []
+    measurement_start = instant(record["measured_from"])
+    measurement_end = instant(record["measured_to"])
     for job in jobs:
         alias = job["job_alias"]
         require(isinstance(alias, str) and re.fullmatch(r"[a-z0-9-]{1,48}", alias) and alias not in aliases,
                 "missing or duplicate sanitized job alias")
         aliases.add(alias)
+        caller = job["caller_alias"]
+        require(isinstance(caller, str) and re.fullmatch(r"[a-z0-9-]{1,48}", caller) and caller not in callers,
+                "missing or duplicate authenticated test caller alias")
+        callers.add(caller)
+        enqueued, finished = instant(job["queued_at"]), instant(job["completed_at"])
+        require(measurement_start <= enqueued < finished <= measurement_end,
+                "job queue/completion timestamps outside measurement window or inverted")
+        queued.append(enqueued)
+        completed.append(finished)
         require(job["state"] == "completed" and job["local_inference_status"] == "generated"
                 and job["fallback"] is False and job["source_citations_verified"] is True,
                 "a queued job failed actual local generation or citation verification")
-        require(whole(job["queue_ms"], "queue time") <= limits["max_queue_ms"], "queue limit exceeded")
-        require(whole(job["generation_ms"], "generation time", minimum=1) <= limits["max_inference_ms"],
-                "inference limit exceeded")
+        queue_ms = whole(job["queue_ms"], "queue time")
+        generation_ms = whole(job["generation_ms"], "generation time", minimum=1)
+        require(queue_ms <= limits["max_queue_ms"], "queue limit exceeded")
+        require(generation_ms <= limits["max_inference_ms"], "inference limit exceeded")
+        elapsed = finished - enqueued
+        elapsed_us = (elapsed.days * 86400 + elapsed.seconds) * 1_000_000 + elapsed.microseconds
+        require((queue_ms + generation_ms) * 1000 <= elapsed_us,
+                "elapsed job time shorter than recorded queue plus generation")
+
+    # Neither 30 sequential reports nor a client-side submission claim proves
+    # this workload. Require a shared instant with all 30 admitted and pending.
+    require(max(queued) < min(completed), "30 jobs not concurrently outstanding")
+    spread = max(queued) - min(queued)
+    spread_us = (spread.days * 86400 + spread.seconds) * 1_000_000 + spread.microseconds
+    require(spread_us <= limits["max_submission_spread_ms"] * 1000, "submission spread limit exceeded")
 
     isolation, recovery, rollback = (record[key] for key in ("isolation", "recovery", "rollback"))
     whole(isolation["distinct_test_tenants"], "test tenants", minimum=2)
