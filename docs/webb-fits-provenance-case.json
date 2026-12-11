@@ -1,0 +1,118 @@
+{
+  "products": {
+    "2023_f1065c": {
+      "bytes": 1379520,
+      "header": {
+        "CORONMSK": "4QPM_1065",
+        "DATE-OBS": "2023-07-03",
+        "EXP_TYPE": "MIR_4QPM",
+        "FILENAME": "jw02243008001_04101_00001_mirimage_rate.fits",
+        "FILTER": "F1065C",
+        "INSTRUME": "MIRI",
+        "OBSERVTN": "008",
+        "PROGRAM": "02243",
+        "TARGNAME": "* eps Ind",
+        "TELESCOP": "JWST",
+        "VISIT_ID": "02243008001"
+      },
+      "sha256": "860be20214e84eb2a0f68c687e66af4a75e4e7e73cd97d8268427d4b684b36a0",
+      "url": "https://stpubdata.s3.amazonaws.com/jwst/public/jw02243/jw02243008001/jw02243008001_04101_00001_mirimage_rate.fits"
+    },
+    "2023_f1550c": {
+      "bytes": 1376640,
+      "header": {
+        "CORONMSK": "4QPM_1550",
+        "DATE-OBS": "2023-07-03",
+        "EXP_TYPE": "MIR_4QPM",
+        "FILENAME": "jw02243007001_04101_00001_mirimage_rate.fits",
+        "FILTER": "F1550C",
+        "INSTRUME": "MIRI",
+        "OBSERVTN": "007",
+        "PROGRAM": "02243",
+        "TARGNAME": "* eps Ind",
+        "TELESCOP": "JWST",
+        "VISIT_ID": "02243007001"
+      },
+      "sha256": "5e07295ce1954e166c2dad09e7fa047a1827e31841a58b14d877670d9f9a525b",
+      "url": "https://stpubdata.s3.amazonaws.com/jwst/public/jw02243/jw02243007001/jw02243007001_04101_00001_mirimage_rate.fits"
+    },
+    "2025_f1140c": {
+      "bytes": 1376640,
+      "header": {
+        "CORONMSK": "4QPM_1140",
+        "DATE-OBS": "2025-05-10",
+        "EXP_TYPE": "MIR_4QPM",
+        "FILENAME": "jw05037002001_04101_00001_mirimage_rate.fits",
+        "FILTER": "F1140C",
+        "INSTRUME": "MIRI",
+        "OBSERVTN": "002",
+        "PROGRAM": "05037",
+        "TARGNAME": "* eps Ind",
+        "TELESCOP": "JWST",
+        "VISIT_ID": "05037002001"
+      },
+      "sha256": "81df686cca2f76d13cb352410a8ece81fd653139b30525dda154e1a6dbe76a98",
+      "url": "https://stpubdata.s3.amazonaws.com/jwst/public/jw05037/jw05037002001/jw05037002001_04101_00001_mirimage_rate.fits"
+    },
+    "reference_2025": {
+      "bytes": 1376640,
+      "header": {
+        "CORONMSK": "4QPM_1140",
+        "DATE-OBS": "2025-05-10",
+        "EXP_TYPE": "MIR_4QPM",
+        "FILENAME": "jw05037003001_04101_00001_mirimage_rate.fits",
+        "FILTER": "F1140C",
+        "INSTRUME": "MIRI",
+        "OBSERVTN": "003",
+        "PROGRAM": "05037",
+        "TARGNAME": "V* DI Tuc",
+        "TELESCOP": "JWST",
+        "VISIT_ID": "05037003001"
+      },
+      "sha256": "4267d19b40923b33eaa4e1cc6fc0027df4f986d4185a1d2229c0dd8e5d30e6ed",
+      "url": "https://stpubdata.s3.amazonaws.com/jwst/public/jw05037/jw05037003001/jw05037003001_04101_00001_mirimage_rate.fits"
+    }
+  },
+  "rejected_as_2025_science_product": {
+    "same_epoch_reference_star": [
+      "FILENAME",
+      "OBSERVTN",
+      "TARGNAME",
+      "VISIT_ID"
+    ],
+    "same_visit_target_acquisition": [
+      "CORONMSK",
+      "EXP_TYPE",
+      "FILENAME",
+      "FILTER"
+    ],
+    "wrong_epoch_product": [
+      "CORONMSK",
+      "DATE-OBS",
+      "FILENAME",
+      "FILTER",
+      "OBSERVTN",
+      "PROGRAM",
+      "VISIT_ID"
+    ]
+  },
+  "scientific_verdict": null,
+  "scope": "original_public_fits_primary_header_identity_development_only",
+  "target_acquisition_control": {
+    "bytes": 1679040,
+    "header": {
+      "DATE-OBS": "2025-05-10",
+      "EXP_TYPE": "MIR_TACQ",
+      "FILENAME": "jw05037002001_02101_00001_mirimage_cal.fits",
+      "FILTER": "FND",
+      "INSTRUME": "MIRI",
+      "OBSERVTN": "002",
+      "PROGRAM": "05037",
+      "TARGNAME": "* eps Ind",
+      "TELESCOP": "JWST",
+      "VISIT_ID": "05037002001"
+    },
+    "sha256": "badaeed19a5f9098ecd836550666fc8bac6f7005fa5f130906acf752be56c750",
+    "url": "https://stpubdata.s3.amazonaws.com/jwst/public/jw05037/jw05037002001/jw05037002001_02101_00001_mirimage_cal.fits"
+  }
+}

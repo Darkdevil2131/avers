@@ -28,14 +28,24 @@ def read_papers():
         return json.loads(archive.extractfile(member).read())
 
 
-def select_cases(papers, count):
+def select_cases(papers, count, *, topics=TOPICS):
     cases = []
     for paper_id, paper in sorted(papers.items()):
-        if not TOPICS.search(paper['title']):
+        if topics is not None and not topics.search(paper['title']):
             continue
         paragraphs = [s for block in paper['full_text'] for s in
                       [block.get('section_name'), *block['paragraphs']] if s]
-        text = '\n\n'.join([paper['abstract'] or '', *paragraphs]).strip()
+        parts = [paper['abstract'] or '', *paragraphs]
+        combined = '\n\n'.join(parts)
+        text = combined.strip()
+        span_by_text = {}
+        start = len(text) - len(combined.rstrip())
+        for part in parts:
+            left = start + len(part) - len(part.lstrip())
+            end = start + len(part.rstrip())
+            if part.strip():
+                span_by_text.setdefault(part.strip(), []).append((left, end))
+            start += len(part) + 2
         if not 1 <= len(text) <= 100_000:
             continue
         for qa in paper['qas']:
@@ -43,12 +53,13 @@ def select_cases(papers, count):
             if not 8 <= len(question) <= 2000:
                 continue
             # Labels stay in the evaluator, never in either the submitted question or the source metadata.
-            gold = sorted({para for annotation in qa['answers'] for para in annotation['answer']['evidence']
-                           if isinstance(para, str) and len(para) >= 30 and para in text})
+            gold = sorted({para.strip() for annotation in qa['answers'] for para in annotation['answer']['evidence']
+                           if isinstance(para, str) and len(para.strip()) >= 30 and para.strip() in span_by_text})
             if not gold:
                 continue
             cases.append({'paper_id': paper_id, 'question_id': qa['question_id'],
                           'question': question, 'gold': gold,
+                          'gold_spans': sorted(span for para in gold for span in span_by_text[para]),
                           'source': {'url': 'https://arxiv.org/abs/' + paper_id,
                                      'study_id': paper_id, 'title': paper['title'], 'text': text,
                                      'license_status': 'QASPER v0.3, Dasigi et al. 2021, CC BY 4.0 (dataset).'}})
