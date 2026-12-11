@@ -27,11 +27,12 @@ from scripts import lexical_coverage_candidate as coverage_candidate
 from scripts import sparse_dense_candidate as sparse_candidate
 from scripts import integrated_evidence_candidate as integrated
 from scripts import pairwise_evidence_candidate as pairwise
+from scripts import guarded_slot_candidate as guarded
 from scripts.evidence_stage_audit import evidence_stage
 from scripts.evaluate_question_context import read_dev, match
 from scripts.qasper_workload import read_papers, select_cases, SHA256
 
-EXPERIMENTS = {module.POLICY: module for module in (candidate, joint_candidate, integrated, pairwise)}
+EXPERIMENTS = {module.POLICY: module for module in (candidate, joint_candidate, integrated, pairwise, guarded)}
 
 
 def cohort_manifest(cases):
@@ -251,6 +252,8 @@ def compare(cases, *, shared, workers=1, comparison="all"):
         policies = (policies[-1], ('protected', protected_evidence.POLICY, True, False))
     elif comparison == 'pairwise':
         policies = (policies[-1], ('pairwise', pairwise.POLICY, True, False))
+    elif comparison == 'guarded':
+        policies = (policies[-1], ('guarded', guarded.POLICY, True, False))
     runtimes = {}
     for name, policy, hybrid, wider in policies:
         coverage = name if name in {'lexical_coverage', 'sparse_dense', 'integrated'} else None
@@ -261,14 +264,14 @@ def compare(cases, *, shared, workers=1, comparison="all"):
             size = (len(cases) + workers - 1) // workers
             with ProcessPoolExecutor(max_workers=workers, mp_context=get_context('spawn')) as pool:
                 futures = [pool.submit(evaluate_partition, cases[i:i + size], policy, hybrid, wider, False, coverage,
-                                       comparison == "pairwise")
+                                       comparison in ("pairwise", "guarded"))
                            for i in range(0, len(cases), size)]
                 partitions = [future.result() for future in futures]
                 output = [row for rows, _ in partitions for row in rows]
                 durations = [t for _, times in partitions for t in times]
         else:
             output, durations = evaluate_partition(cases, policy, hybrid, wider, shared, coverage,
-                                                    comparison == "pairwise")
+                                                    comparison in ("pairwise", "guarded"))
         runtimes[name] = {'wall_seconds': time.perf_counter() - started,
                           'worker_seconds': sum(durations), 'worker_jobs': len(durations)}
         if coverage:
@@ -304,9 +307,12 @@ def compare(cases, *, shared, workers=1, comparison="all"):
             assert combined[:len(original)] == original
             assert len(combined) == len(original) + audit['added'] <= 8
             assert new['selected_spans'] == previous['selected_spans']
-    if comparison == 'pairwise':
-        for previous, new in zip(base, outputs['pairwise'], strict=True):
+    if comparison in ('pairwise', 'guarded'):
+        for previous, new in zip(base, outputs[comparison], strict=True):
             assert previous['citation_coordinates'] == new['citation_coordinates']
+            if comparison == 'guarded':
+                assert previous['selected_spans'][:2] == new['selected_spans'][:2]
+                assert len(previous['selected_spans']) == len(new['selected_spans'])
     scores = {}
     for name, rows in outputs.items():
         assert [(r['paper_id'], r['question_id']) for r in rows] == [
@@ -319,6 +325,9 @@ def compare(cases, *, shared, workers=1, comparison="all"):
             scores[name]['additional_candidates_shown'] = sum(r['additional_candidate_shown'] for r in rows)
             scores[name]['additional_candidate_exact'] = sum(r['additional_candidate_exact'] for r in rows)
             scores[name]['additional_only_match'] = sum(r['additional_candidate_exact'] and not r['any'] for r in rows)
+        if name == 'guarded':
+            scores[name]['last_slot_changes'] = sum(
+                a['selected_spans'] != b['selected_spans'] for a, b in zip(base, rows, strict=True))
         for metric in ('first', 'any'):
             scores[name][metric+'_gains'] = sum(b[metric] and not a[metric] for a, b in zip(base, rows, strict=True))
             scores[name][metric+'_losses'] = sum(a[metric] and not b[metric] for a, b in zip(base, rows, strict=True))
@@ -330,10 +339,10 @@ def compare(cases, *, shared, workers=1, comparison="all"):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh'))
+    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh'))
     cli.add_argument('output', type=Path)
     cli.add_argument('--train-dev-archive', type=Path)
-    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage', 'sparse', 'integrated', 'protected', 'pairwise'), default='all')
+    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage', 'sparse', 'integrated', 'protected', 'pairwise', 'guarded'), default='all')
     cli.add_argument('--freeze-only', action='store_true', help='Write the label-free cohort manifest without running workers')
     cli.add_argument('--manifest', type=Path, help='Require an exact match to a predeclared cohort')
     cli.add_argument('--workers', type=int, choices=(1, 2, 3, 4), default=1)
@@ -347,9 +356,9 @@ if __name__ == '__main__':
     else:
         papers = read_papers()
         corpus = select_cases(papers, 110)
-        if args.split in ('new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh'):
+        if args.split in ('new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh'):
             already_used = {row['paper_id'] for row in corpus}
-            for _ in range({'new-papers': 0, 'fresh-papers': 1, 'coverage-fresh': 2, 'sparse-fresh': 3, 'integrated-fresh': 4, 'pairwise-fresh': 5}[args.split]):
+            for _ in range({'new-papers': 0, 'fresh-papers': 1, 'coverage-fresh': 2, 'sparse-fresh': 3, 'integrated-fresh': 4, 'pairwise-fresh': 5, 'slot-fresh': 6}[args.split]):
                 prior_new = select_cases({key: value for key, value in papers.items() if key not in already_used},
                                          30, topics=None)
                 already_used.update(row['paper_id'] for row in prior_new)
@@ -365,7 +374,7 @@ if __name__ == '__main__':
             json.dump(manifest, stream, indent=2)
             stream.write('\n')
         raise SystemExit(0)
-    if args.split in ('fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh') and not args.manifest:
+    if args.split in ('fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh') and not args.manifest:
         cli.error('Fresh splits require --manifest from an earlier --freeze-only invocation')
     identity = implementation_identity()
     started_at = datetime.now(timezone.utc).isoformat()
@@ -380,6 +389,16 @@ if __name__ == '__main__':
                       for c in cases}
         if normalized & set(artifact['training_questions_normalized_sha256']):
             cli.error('Training/evaluation overlap: normalized question')
+    if args.comparison == 'guarded':
+        artifact = json.loads(Path(os.environ['ARES_SLOT_ARTIFACT']).read_text())
+        reserved = artifact['training'] + artifact['calibration']
+        for field in ('paper_id', 'question_id', 'text_sha256', 'question_sha256'):
+            if {t[field] for t in reserved} & {r[field] for r in manifest}:
+                cli.error(f'Training/calibration overlap: {field}')
+        normalized = {hashlib.sha256(' '.join(c['question'].casefold().split()).encode()).hexdigest()
+                      for c in cases}
+        if normalized & set(artifact['reserved_questions_normalized_sha256']):
+            cli.error('Training/calibration overlap: normalized question')
     result = compare(cases, shared=args.split == 'target', workers=args.workers, comparison=args.comparison)
     from ares.retrieval import DENSE
     # A partitioned run loaded the models in isolated child processes. Load the
@@ -409,11 +428,13 @@ if __name__ == '__main__':
         result['coverage_policy'] = sparse_candidate.POLICY
     if args.comparison == 'pairwise':
         result['pairwise_sha256'] = pairwise.load_model()[1]
+    if args.comparison == 'guarded':
+        result['guarded_sha256'] = guarded.load_model()[1]
     if args.comparison == 'protected':
         result['protected_sha256'] = protected_evidence.load_model()[1]
     if args.comparison == 'integrated':
         result['integrated_sha256'] = integrated.load_model()[1]
-    if args.comparison in ('joint', 'coverage', 'sparse', 'integrated', 'protected', 'pairwise') and args.split in ('target', 'other'):
+    if args.comparison in ('joint', 'coverage', 'sparse', 'integrated', 'protected', 'pairwise', 'guarded') and args.split in ('target', 'other'):
         reference = Path(__file__).resolve().parents[1] / 'docs/context-reserve-results-2026-12-10.json'
         result['historical_baseline_reproduction'] = baseline_agreement(result, json.loads(reference.read_text()))
     with args.output.open('x', encoding='utf-8') as fh:
