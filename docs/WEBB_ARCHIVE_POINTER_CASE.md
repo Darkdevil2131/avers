@@ -48,3 +48,8 @@ It retains exact offsets for replay. A companion-only mention, a model
 discussion or catalogue metadata cannot stand in for that sentence. This is
 retrieval, not a reviewed scientific verdict; the archive pointer is not
 proof that the observation files were downloaded or independently verified.
+
+A [separate original-file development replay](WEBB_FITS_PROVENANCE_CASE.md)
+also downloaded public GO 2243 and GO 5037 FITS products and checked the
+primary-header identities. It does not change the publisher-pointer route
+or certify scientific corroboration.
