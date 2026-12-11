@@ -202,3 +202,64 @@ def test_unauthorized_requests_cannot_dispatch_research(tmp_path, monkeypatch):
         assert requester.post(root + '/runs', json={'question': 'What does this software test verify?'}).status_code == status
         assert requester.post(draft + '/draft-batch', json={'excerpts': [selection]}).status_code == status
     assert api.get(root + '/runs').json() == []
+
+
+def test_scoped_table_cell_authentication_lookup_and_original_spans(tmp_path):
+    api = client(tmp_path, auto=False)
+    pid = project(api)
+    root = f'/projects/{pid}/sources'
+    raw = table_pdf()
+    upload = api.post(root + '/pdf', params={'license_status': 'Synthetic test fixture'},
+                      content=raw, headers={'Content-Type': 'application/pdf'})
+    source_id = upload.raise_for_status().json()['id']
+    route = root + f'/{source_id}/pdf-table-cell'
+    query = dict(page=1, table='Table 1', scope='Coating measurements', row='B', column='Adhesion')
+    response = api.get(route, params=query).raise_for_status()
+    assert response.headers['Cache-Control'] == 'no-store'
+    cell = response.json()
+    assert cell['status'] == 'review_candidate' and cell['requires_review']
+    assert (cell['row_index'], cell['column_index'], cell['value']['text']) == (2, 3, '8 MPa')
+    assert cell['original_sha256'] == sha256(raw).hexdigest()
+    source = next(s for s in api.get(root).raise_for_status().json() if s['id'] == source_id)
+    text = source['text']
+    assert cell['source_text_sha256'] == sha256(text.encode()).hexdigest()
+    for s in [*cell['caption_spans'], cell['row_label'], cell['column_label'], cell['value']]:
+        assert text[s['start']:s['end']] == s['text']
+    for name, invalid in [('scope', 'unrelated coating'), ('page', 2), ('table', 'Table 2'),
+                          ('row', 'C'), ('column', 'Density')]:
+        assert api.get(route, params=query | {name: invalid}).raise_for_status().json()['status'] == 'inconclusive'
+    assert TestClient(api.app).get(route, params=query).status_code == 401
+    outsider = TestClient(api.app, headers={'Authorization': 'Bearer ' + KEYS['bob']})
+    assert outsider.get(route, params=query).status_code == 404
+
+
+def test_numeric_table_abstains_on_wrap_with_a_complete_prefix():
+    from ares.pdf_tables import table_candidates
+
+    text = ('Table 1. Synthetic observations\n'
+            'Name      Result\n'
+            'A             1\n'
+            'B             2\n'
+            'This wrapped name has no clear row\n'
+            'C             3\n')
+    assert table_candidates(text, [dict(page=1, start=0, end=len(text), method='text_layer')]) == ([], False)
+
+
+def test_numeric_table_does_not_treat_prose_as_a_scope_or_choose_duplicate_row():
+    from ares.pdf_tables import select_table_cell, table_candidates
+
+    text = ('Name      Metric\n'
+            'A             1\n'
+            'A             2\n'
+            'Table 1. Original dataset.\n'
+            'An unrelated dataset was also studied.\n')
+    page = dict(page=1, start=0, end=len(text), method='text_layer')
+    tables, _ = table_candidates(text, [page])
+    assert len(tables) == 1
+    assert len(tables[0]['caption_spans']) == 1
+    document = dict(tables=tables, locations=[page], original_sha256='a' * 64)
+    assert select_table_cell(text, document, page=1, table='Table 1',
+                             scope='Original dataset', row='A', column='Metric') is None
+    tables[0]['rows'].pop()
+    assert select_table_cell(text, document, page=1, table='Table 1',
+                             scope='unrelated dataset', row='A', column='Metric') is None

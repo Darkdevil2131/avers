@@ -20,6 +20,7 @@ from .observation_provenance import compare_observation_pointers
 from .draft_revision import reusable_quote, revision_candidates, revision_markdown
 from .providers import EuropePMC
 from .pdf_documents import DocumentError, DocumentUnavailable, parse_pdf
+from .pdf_tables import select_table_cell
 from .pdf_export import FONT_PATH, MAX_REPORT_CHARS, PDF_EXPORT_SLOTS, render_report
 from .research import ResearchEngine
 from .replay import FORMAT as REPLAY_FORMAT, MAX_BUNDLE_BYTES, MAX_SOURCE_BYTES, replay_markdown, source_references
@@ -884,7 +885,7 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
         with storage.connect() as db:
             storage.authorize(db, project_id, user)
             row = db.execute("""
-                SELECT d.metadata, s.license_status, coalesce(x.origin,'user_supplied') AS origin
+                SELECT d.metadata, s.text, s.license_status, coalesce(x.origin,'user_supplied') AS origin
                 FROM documents d JOIN sources s ON s.id=d.source_id
                 LEFT JOIN source_details x ON x.source_id=s.id
                 WHERE s.project_id=? AND s.id=?
@@ -892,11 +893,12 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
         if not row:
             raise HTTPException(404, "Original structured document not available")
         document = json.loads(row["metadata"])
-        return document, artifact_descriptor(row["origin"], row["license_status"], document)
+        descriptor = artifact_descriptor(row["origin"], row["license_status"], document)
+        return document, descriptor, row["text"]
 
     @app.get("/projects/{project_id}/sources/{source_id}/document")
     def original_document(project_id: str, source_id: str, user=Depends(limited)):
-        document, descriptor = load_source_document(project_id, source_id, user)
+        document, descriptor, _ = load_source_document(project_id, source_id, user)
         structured = {key: value for key, value in document.items()
                       if key not in {"original_xml_base64", "original_content_base64"}}
         if descriptor:
@@ -909,9 +911,29 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             structured[key] = document[key]
         return structured
 
+    @app.get("/projects/{project_id}/sources/{source_id}/pdf-table-cell")
+    def pdf_table_cell(project_id: str, source_id: str, page: int = Query(ge=1, le=40),
+                       table: str = Query(min_length=1, max_length=20),
+                       scope: str = Query(min_length=1, max_length=200),
+                       row: str = Query(min_length=1, max_length=160),
+                       column: str = Query(min_length=1, max_length=100), user=Depends(limited)):
+        document, descriptor, text = load_source_document(project_id, source_id, user)
+        if not descriptor or descriptor["format"] != "pdf":
+            raise HTTPException(404, "Original PDF not available")
+        try:
+            verified_artifact(descriptor, document)
+        except ValueError as exc:
+            raise HTTPException(409, "Stored PDF integrity check failed") from exc
+        result = select_table_cell(text, document, page=page, table=table, scope=scope, row=row, column=column)
+        if result is None:
+            payload = {"status": "inconclusive", "reason": "No unique exact table cell matched the requested scope."}
+        else:
+            payload = {"source_id": source_id, "source_text_sha256": hashlib.sha256(text.encode()).hexdigest(), **result}
+        return JSONResponse(payload, headers={"Cache-Control": "no-store"})
+
     @app.get("/projects/{project_id}/sources/{source_id}/original.pdf")
     def download_source_pdf(project_id: str, source_id: str, user=Depends(limited)):
-        document, descriptor = load_source_document(project_id, source_id, user)
+        document, descriptor, _ = load_source_document(project_id, source_id, user)
         if not descriptor or descriptor["format"] != "pdf":
             raise HTTPException(404, "Original PDF not available")
         try:
