@@ -1,4 +1,5 @@
 import DraftEvidenceCard from './DraftEvidenceCard';
+import PdfTableReview from './PdfTableReview';
 import React, {useEffect, useRef, useState} from 'react';
 import {fields as contextFields} from './Evidence.jsx';
 
@@ -6,7 +7,7 @@ const ACTIVE = new Set(['queued', 'running']);
 const REFRESH_MS = 5000;
 const WATCH_MS = 120000;
 
-export default function DraftReview({api, project, source, onClaim, onDownload}) {
+export default function DraftReview({api, project, source, sources = [], onClaim, onDownload}) {
   const [page,setPage]=useState(''),[draft,setDraft]=useState(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [selected,setSelected]=useState([]),[external,setExternal]=useState(false),[packet,setPacket]=useState(null);
@@ -235,6 +236,7 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
           Download proposed revised PDF ({changes.length})
         </button>}
     </section>}
+    <PdfTableReview api={api} project={project} draftId={source.id} sources={sources} onDownload={onDownload}/>
     <label><input type="checkbox" checked={quantitative} disabled={busy}
       onChange={e=>setQuantitative(e.target.checked)}/> Include quantitative comparisons and measurements (experimental)</label>
     {draft?<><label>PDF page<select value={page} onChange={e=>setPage(e.target.value)} disabled={busy}>

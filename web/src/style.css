@@ -39,3 +39,7 @@
   .app-sidebar{grid-template-columns:auto minmax(0,1fr)}
   .app-sidebar nav{flex-wrap:wrap;justify-content:flex-start;gap:4px 8px}
 }
+
+.pdf-table-review{margin-block:16px;overflow-wrap:anywhere}
+.pdf-table-review[open]>summary{margin-bottom:12px}
+.pdf-table-review>form{margin-block:12px}

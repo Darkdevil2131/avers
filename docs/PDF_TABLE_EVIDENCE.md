@@ -23,6 +23,34 @@ Nonunique or mismatched qualifiers are inconclusive; a corrupt archived
 PDF is not served as evidence. Existing generic layout hints remain
 available under their previous method and are not eligible for this lookup.
 
+## In the draft review workspace
+
+From **Source library → Review draft claims**, open **Check a value in an
+original PDF table**. Choose an active PDF in the same project, then enter
+the physical PDF page, printed table label, literal caption words, exact
+row label, and column heading. The panel shows the literal value and its
+source location, lets you download the original, and keeps lookup results
+out of the assessment, report, and revision. Selecting the draft itself
+does not make it independent evidence. Retracted and excluded sources no
+longer qualify for a table lookup, though their archived originals remain
+inspectable to authorized project members. No unique match is inconclusive;
+an unavailable source or failed integrity check is reported separately.
+
+To replay the browser path in a disposable workspace with the same two
+publisher originals, build the UI with `cd web && npm ci && npm run build`.
+From the repository root, with the existing backend and PDF tooling
+installed, run:
+
+```bash
+python -m pip install playwright==1.57.0
+python -m playwright install chromium
+python -m scripts.browser_publisher_tables /path/to/P19-1102.pdf /path/to/N18-1202.pdf
+```
+
+The browser replay uses real login, uploads, the draft-review screen, and
+original downloads. It checks the four exact values, all ten mismatched
+lookups, identical downloaded bytes, and no report or draft writes.
+
 ## Two publisher-original replays
 
 | Source | Page/table | Literal scope and row | Result |
@@ -51,4 +79,4 @@ OCR-derived tables, grouped/multiline headers, missing values, complex and
 merged cells, figures and table-free pages may be skipped. A missing match
 is not evidence against the requested value. Existing uploads are not
 rewritten or silently reprocessed. No ranker, assessment or deployment
-behavior changes, and there is no new browser interface in this slice.
+behavior changes.
