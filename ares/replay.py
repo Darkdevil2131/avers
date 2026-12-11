@@ -42,7 +42,13 @@ def replay_markdown(bundle):
         if reference['quote'] != expected:
             raise ValueError('Archived quote does not match the referenced source span.')
     citations = {citation['label']: citation for citation in report['citations']}
-    for finding in report.get('findings', []):
+    supplemental = report.get('supplemental_finding')
+    if supplemental:
+        from .protected_evidence import POLICY
+        supporting = citations.get(supplemental["citation"])
+        if not supporting or supporting.get("coverage_origin") != POLICY:
+            raise ValueError("Archived additional finding has no recovered passage.")
+    for finding in [*report.get('findings', []), *([supplemental] if supplemental else [])]:
         citation = citations.get(finding['citation'])
         if not citation or citation['source_id'] != finding['source_id']:
             raise ValueError('Archived finding has no matching citation.')
