@@ -49,6 +49,14 @@ reference-star, and target-acquisition files as the 2025 science product.
 Automatic artifact verification in ARES and independent Space acceptance
 remain open; no scientific verdict or deployment is implied.
 
+## Real-publication reasoner development check
+
+The [paired three-domain smoke](REAL_PUBLICATION_REASONER_SMOKE.md) runs
+the local model on Space, Technology and nonclinical observational-health
+cases, beside evidence-only controls. The older 30-user QASPER run used
+real NLP papers. Neither case demonstrates current cross-domain inference
+capacity, independently measured scientific quality, or intended-host operation.
+
 ## Four-gate checkpoint
 
 - **Evidence selection:** on the strict 50-case public development replay,

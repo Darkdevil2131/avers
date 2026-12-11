@@ -60,6 +60,26 @@ PYTHONPATH=. python scripts/benchmark_rationale_ranker.py evaluate --output /tmp
 
 The public runner also supports `scripts/inference_soak_check.py --corpus qasper --users 30 --rounds 1 --output /tmp/qasper.json` with the pinned local model. The corpus is the SHA-256-verified QASPER v0.3 test archive. The first eligible reader question for each of 30 distinct NLP papers is submitted as written. Each project contains only its own complete extracted paper within the application's source-size limit. Answer annotations stay with the evaluator. The selection includes only questions with at least one available annotated text paragraph. The output separately records report completion, pinned inference-process returns, rejected proposals, citation integrity, and whether a selected sentence occurred in an annotated paragraph. This is paper-conditioned question answering with SQLite and one worker. It does not test live discovery, scientific correctness of a generated hypothesis, or deployed capacity. Questions and papers come from Dasigi et al. (2021), [QASPER](https://huggingface.co/datasets/allenai/qasper), CC BY 4.0 dataset.
 
+The receipt separates a completed report, a verified return from the
+configured local model, and a retained model candidate. A digest alone, a
+timeout, or a fallback candidate does not prove a model return. A model
+return can still be rejected or abstain; the workload's return check is
+not a no-fallback or accuracy check. QASPER relevance is scored at the exact
+stored offsets within annotated paragraphs and reports first and any finding
+matches. The earlier text-overlap results are not directly comparable. An
+eligible candidate that points to the wrong passage is still an evidence
+miss even when its quotation is real.
+
+The [December 10 evidence-only baseline](qasper-current-evidence-baseline-2026-12-10.json)
+on application revision `9f03a5b` used the current default finding selector
+(`scifact-study-v2`) with lexical retrieval. It issued 30 authenticated
+requests on distinct QASPER papers within 41 ms. All 30 reports completed
+with exact citations; the first finding was in an annotated paragraph for
+9/30 questions and any finding matched for 13/30. Citation integrity is
+not evidence relevance. The baseline did not invoke the model. The paired
+investigate run should use the same cohort, selector and retrieval so
+inference results can be separated from retrieval.
+
 The optional evidence critic `ARES_EVIDENCE_CRITIC=outcome-clauses-v1` compares simple English clauses with explicitly named outcomes. It handles leading or trailing exposure clauses, opposing exposure changes, changed outcomes, and ambiguous negation. Different reviewed conditions and conflicting reviewer records are routed to context review. Both Markdown/PDF and the workspace disclose these notes. The default is `lexical-v1`. Remove the setting and restart to roll back. This is a bounded review rule. Performance on expert-labeled contradictions and the proposed macro-F1 gate remain unmeasured.
 
 The first real QASPER run completed all 30 jobs. Eight outputs failed the model's verbatim quotation check. The optional `ARES_PROPOSAL_GROUNDING=sentence-id-v1` protocol gives the local model up to four bounded source sentences per passage and an explicit abstention option. ARES resolves a selected ID to the stored quote and original character offsets. Unknown IDs are rejected. The export discloses who selected and copied the quotation. Replay checks the span in retained and critic-rejected proposals. A valid ID only establishes provenance. The QASPER workload separately measures whether the selected model basis falls within a reader-annotated paragraph. Remove the setting and restart to restore the baseline protocol.
