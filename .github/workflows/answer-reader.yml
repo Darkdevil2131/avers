@@ -1,0 +1,84 @@
+name: Reader-guided original evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PYTHONPATH: .
+  OPENBLAS_NUM_THREADS: '1'
+  ARES_MODEL_CACHE: /tmp/ares-models
+  HF_HUB_DISABLE_XET: '1'
+  HF_HOME: /tmp/ares-hf
+  ARES_ANSWER_READER: /tmp/ares-answer-reader
+jobs:
+  fit:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: python scripts/prepare_models.py
+      - run: python -m scripts.prepare_answer_reader "$ARES_ANSWER_READER"
+      - name: Calibrate only on official development papers
+        env:
+          HF_HUB_OFFLINE: '1'
+        run: |
+          curl -fsSL --retry 2 --max-time 60 https://qasper-dataset.s3.us-west-2.amazonaws.com/qasper-train-dev-v0.3.tgz -o /tmp/train-dev.tgz
+          python -m scripts.calibrate_answer_span /tmp/train-dev.tgz /tmp/answer-guard.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: answer-reader-calibration
+          path: /tmp/answer-guard.json
+          if-no-files-found: error
+          retention-days: 14
+  compare:
+    needs: fit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        corpus: [target, other, qa-fresh, original-archives]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: answer-reader-calibration
+          path: /tmp/fit
+      - run: python -m pip install -r requirements.lock
+      - run: python scripts/prepare_models.py
+      - run: python -m scripts.prepare_answer_reader "$ARES_ANSWER_READER"
+      - if: matrix.corpus == 'original-archives'
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr-eng fonts-dejavu-core
+      - name: Compare both selectors at the same citation coordinates
+        env:
+          HF_HUB_OFFLINE: '1'
+          CORPUS: ${{ matrix.corpus }}
+          ARES_ANSWER_GUARD: /tmp/fit/answer-guard.json
+        run: |
+          extra=()
+          if [[ "$CORPUS" == qa-fresh ]]; then
+            extra=(--manifest docs/qa-fresh-cohort.json)
+          elif [[ "$CORPUS" == original-archives ]]; then
+            mkdir -p /tmp/originals
+            for id in 11424479 11277989 6329418; do
+              curl -fsSL --retry 2 --max-time 60 "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A$id" -o "/tmp/originals/PMC$id.xml"
+            done
+            python -m scripts.evaluate_semantic_originals /tmp/originals /tmp/answer-span-results.json --answer-span
+            exit
+          fi
+          python -m scripts.evaluate_semantic_evidence "$CORPUS" /tmp/answer-span-results.json --comparison answer-span --workers 2 "${extra[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: answer-span-${{ matrix.corpus }}
+          path: /tmp/answer-span-results.json
+          if-no-files-found: error
+          retention-days: 14

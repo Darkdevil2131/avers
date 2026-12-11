@@ -31,6 +31,32 @@ def read_dev(archive_path):
             return json.load(stream)
 
 
+def reader_development_cases(archive_path):
+    # Reserve disjoint paper blocks for third-slot calibration, first-slot
+    # calibration, and the first-slot confirmation. None supplies test labels
+    # to model fitting.
+    from scripts.train_pairwise_evidence import normalized_question
+
+    all_test, dev = read_papers(), read_dev(archive_path)
+    test_question_text = {normalized_question(qa['question'])
+                          for paper in all_test.values() for qa in paper['qas']}
+    clean = {key: dict(paper, qas=[qa for qa in paper['qas']
+                                 if normalized_question(qa['question']) not in test_question_text])
+             for key, paper in dev.items() if key not in all_test}
+    first = select_cases(clean, 40)
+
+    def exclude(group, papers):
+        ids = {item['paper_id'] for item in group}
+        questions = {normalized_question(item['question']) for item in group}
+        return {key: dict(paper, qas=[qa for qa in paper['qas']
+                                     if normalized_question(qa['question']) not in questions])
+                for key, paper in papers.items() if key not in ids}
+
+    side = select_cases(exclude(first, clean), 32, topics=None)
+    confirmation = select_cases(exclude(first + side, clean), 28, topics=None)
+    return first + side + confirmation
+
+
 def match(case, finding):
     left, right = finding['start_offset'], finding['end_offset']
     if not 0 <= left < right <= len(case['source']['text']) or (
