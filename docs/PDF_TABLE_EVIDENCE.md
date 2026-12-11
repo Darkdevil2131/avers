@@ -1,0 +1,54 @@
+# Original PDF table evidence (development verification)
+
+The authenticated PDF upload pipeline preserves simple numeric text-layer
+grids next to a literal table caption above or below the grid. It checks
+stable row/column alignment, nonoverlapping columns, and consistently
+numeric values. The new extractor handles some two-column pages and
+side-by-side tables. It does not interpret a caption or infer which
+missing or merged header belongs to a score.
+
+After uploading a permitted PDF, inspect the existing
+`GET /projects/{project_id}/sources/{source_id}/document` response for
+candidates and their offsets. For new uploads, use
+`GET /projects/{project_id}/sources/{source_id}/pdf-table-cell` with
+`page` (1-based), the explicit `table` label such as `Table 6`, a
+literal caption `scope`, the literal `row` label, and a `column` header.
+Rows are numbered from the first data row; column 1 is the row label.
+Offsets are zero-based Unicode slices in the stored layout-preserving
+source text (end exclusive), not PDF graphics coordinates. A candidate
+returns literal caption, row/header, and value spans, the page and
+coordinates, and both the archived PDF SHA-256 and the extracted text
+SHA-256. It requires reviewer verification and is never a verdict.
+Nonunique or mismatched qualifiers are inconclusive; a corrupt archived
+PDF is not served as evidence. Existing generic layout hints remain
+available under their previous method and are not eligible for this lookup.
+
+## Two publisher-original replays
+
+| Source | Page/table | Literal scope and row | Result |
+| --- | --- | --- | --- |
+| [Fabbri et al., Multi-News](https://aclanthology.org/P19-1102.pdf#page=7) | PDF p. 7, Table 6 | Multi-News dataset, Hi-MAP (Our Model) | R-1 43.47; R-2 14.89; R-SU 17.41 |
+| [Peters et al., ELMo](https://aclanthology.org/N18-1202.pdf#page=7) | PDF p. 7, Table 5 | WSD F1, CoVe, First Layer | F1 59.4 |
+
+The first page layout interleaves one right-column table with left-column
+prose. The second places two distinct tables side by side, and both use
+the same model names. Each lookup abstained on wrong page, table, scope,
+row or metric controls (10 total). The verified response spans matched
+the stored source text and the archived PDF download matched the
+publisher bytes. These are exposed, user-supplied development PDFs, not
+autonomous discovery, ranker accuracy, or scientific sign-off.
+
+To replay with publisher downloads on disk, without redistributing
+either PDF, install the existing dependencies and PDF tools, then run:
+
+```bash
+python -m scripts.replay_publisher_tables /path/to/P19-1102.pdf /path/to/N18-1202.pdf
+```
+
+The replay pins both original SHA-256 hashes and uses the real authenticated
+upload, lookup and original-download endpoints in a temporary project.
+OCR-derived tables, grouped/multiline headers, missing values, complex and
+merged cells, figures and table-free pages may be skipped. A missing match
+is not evidence against the requested value. Existing uploads are not
+rewritten or silently reprocessed. No ranker, assessment or deployment
+behavior changes, and there is no new browser interface in this slice.

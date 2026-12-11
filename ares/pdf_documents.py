@@ -11,19 +11,23 @@ import threading
 import time
 from pathlib import Path
 
+from .pdf_tables import table_candidates as _table_candidates
+
 PDF_MAX_MB = 10
 PDF_BYTES = PDF_MAX_MB * 1_000_000
 MAX_PAGES = 40
 MAX_TEXT = 250_000
 MAX_OCR_PAGES = 8
 PARSER_SLOTS = threading.BoundedSemaphore(2)
+
+
 TABLE_CAPTION = re.compile(r'^\s*Table\s+\d+[\w.:-]*\b', re.I)
 TABLE_CELL = re.compile(r'\S(?:.*?\S)??(?=\s{2,}|$)')
 MAX_TABLES = 20
 MAX_TABLE_ROWS = 100
 
 
-def _table_candidates(text, locations):
+def _legacy_tables(text, locations):
     """Identify simple captioned tables in layout-preserving PDF text."""
     tables = []
     bounded = False
@@ -163,6 +167,12 @@ def _parse(raw, license_status, title, study_id):
             raise DocumentError('No readable text was found. Scanned pages use English OCR.')
     text = '\n\n'.join(chunks)
     tables, tables_bounded = _table_candidates(text, locations)
+    if not tables_bounded:
+        modern = {(t['page'], t['caption_start']) for t in tables}
+        legacy, legacy_bounded = _legacy_tables(text, locations)
+        tables.extend(t for t in legacy if (t['page'], t['caption_start']) not in modern)
+        tables_bounded = legacy_bounded or len(tables) >= MAX_TABLES
+        del tables[MAX_TABLES:]
     return {
         'title': title or f'PDF document {digest[:12]}',
         'url': f'urn:sha256:{digest}',
@@ -176,7 +186,7 @@ def _parse(raw, license_status, title, study_id):
             'page_count': page_count, 'locations': locations, 'blank_pages': blank_pages,
             'tables': tables, 'tables_bounded': tables_bounded,
             'table_extraction': {
-                'scope': 'Captioned tables with consistently aligned text-layer rows.',
+                'scope': 'Captioned tables with consistently aligned numeric text-layer rows.',
                 'ocr_pages_skipped': ocr_pages,
                 'limitations': 'Candidates require page review; merged cells and scanned tables are unsupported.',
             },
