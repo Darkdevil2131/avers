@@ -106,12 +106,17 @@ def evidence_context(citation, finding):
     return {'quote': text[left:right], 'start_offset': offset + left, 'end_offset': offset + right}
 
 
-def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_POLICY, policy=POLICY):
+def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_POLICY, policy=POLICY,
+           population_review_required=False):
     if policy not in {POLICY, CONTEXT_POLICY}:
         raise ValueError('Unknown claim screening policy')
     by_label = {c['label']: c for c in citations}
     result = {'policy': policy, 'revision': REVISION, 'model_sha256': MODEL_SHA, 'items': [],
               'selector': selector_policy, 'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
+    if population_review_required:
+        # Do not pass out-of-scope populations into the direction model or
+        # treat a policy hold as a successful model prediction.
+        return dict(result, status="population_review_required")
     # Stance models can rate unrelated observations as opposites. Preserve the
     # published evidence selector's ordering; stance cannot promote a passage.
     select, _ = SELECTORS[selector_policy]

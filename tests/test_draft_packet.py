@@ -15,12 +15,12 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def fixture_pdf():
+def fixture_pdf(suffix=""):
     stream = BytesIO()
     pdf = canvas.Canvas(stream)
     for line in ("The first draft sentence is only a software test fixture, not scientific evidence.",
                  "The second draft sentence must remain separate in the combined review packet."):
-        pdf.drawString(40, 740, line)
+        pdf.drawString(40, 740, line + suffix)
         pdf.showPage()
     pdf.save()
     return stream.getvalue()
@@ -207,3 +207,96 @@ def test_suggestion_coverage_distinguishes_modes_unique_saved_spans_and_pending(
                           "not_in_packet": 1, "offer_capped": False}}
     ]
     assert "not a count of true claims" in result["suggestions_scope"]
+
+
+@pytest.mark.parametrize("external", [False, True])
+def test_draft_retry_is_explicit_and_idempotent(tmp_path, monkeypatch, external):
+    monkeypatch.setenv("ARES_LEXICAL_ONLY", "1")
+    check_draft_retry(client(tmp_path, auto=False), external)
+
+
+def check_draft_retry(api, external):
+    from concurrent.futures import ThreadPoolExecutor
+
+    root = f"/projects/{project(api)}"
+    original = fixture_pdf()
+    def upload():
+        return api.post(root+"/sources/pdf", content=original, headers={"Content-Type": "application/pdf"},
+                        params={"license_status": "Software fixture"}).raise_for_status().json()["id"]
+
+    path = root+"/sources/"+upload()
+    other_path = root+"/sources/"+api.post(
+        root+"/sources/pdf", content=fixture_pdf(" Other draft."), headers={"Content-Type": "application/pdf"},
+        params={"license_status": "Software fixture", "title": "Other draft"},
+    ).raise_for_status().json()["id"]
+    draft = api.get(path+"/draft-excerpts").raise_for_status().json()
+    selection = {k: draft["candidates"][0][k] for k in ("page", "start_offset", "end_offset")}
+    body = {"external": external, "excerpts": [{**selection, "source_digest": draft["source_digest"]}]}
+    [old] = api.post(path+"/draft-batch", json=body).raise_for_status().json()["runs"]
+    original_run = root+"/runs/"+old["run_id"]
+    retry = "/draft-reviews/"+old["run_id"]+"/retry"
+    assert api.post(path+retry, json={"external": external}).status_code == 409
+    assert api.post(original_run+"/cancel").raise_for_status().json()["status"] == "cancelled"
+    assert api.post(path+"/draft-batch", json=body).raise_for_status().json()["jobs_created"] == 0
+    assert api.post(path+retry, json={"external": not external}).status_code == 409
+    assert api.post(path+retry, json={"external": external}, headers={
+        "Authorization": "Bearer "+KEYS["bob"]}).status_code == 404
+    assert other_path != path
+    assert api.post(other_path+retry, json={"external": external}).status_code == 404
+    [entry] = api.get(path+"/draft-packet").json()["items"]
+    assert entry["status"] == "cancelled" and entry["retry"] == {"external": external}
+
+    def click_retry(_):
+        return api.post(path+retry, json={"external": external}).raise_for_status().json()
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(click_retry, range(4)))
+    new, *_ = results
+    assert results == [new] * 4
+    assert new["claim_id"] == old["claim_id"] and new["run_id"] != old["run_id"]
+    [entry] = api.get(path+"/draft-packet").json()["items"]
+    assert entry["status"] == "queued" and entry["run_id"] == new["run_id"] and "retry" not in entry
+    assert original == api.get(path+"/original.pdf").raise_for_status().content
+    before = api.get(original_run).json()
+    after = api.get(root+"/runs/"+new["run_id"]).json()
+    assert before["status"] == "cancelled" and after["status"] == "queued"
+    assert before["question"] == after["question"] and bool(after["crossref"]) == external
+    assert len(api.get(root+"/runs").json()) == 2
+    if not external:
+        assert api.app.state.engine.run_once()
+        [entry] = api.get(path+"/draft-packet").json()["items"]
+        assert entry["status"] == "completed"
+        assert entry["report"]["assessment"] == "inconclusive"
+        assert api.post(path+"/draft-reviews/"+new["run_id"]+"/retry", json={}).status_code == 409
+
+
+def test_draft_retry_after_worker_failure_keeps_original_claim(tmp_path, monkeypatch):
+    from ares import research
+
+    api = client(tmp_path, auto=False)
+    root = f"/projects/{project(api)}"
+    saved = api.post(root+"/sources/pdf", content=fixture_pdf(), headers={"Content-Type": "application/pdf"},
+                     params={"license_status": "Software fixture"}).raise_for_status().json()
+    path = root+"/sources/"+saved["id"]
+    offered = api.get(path+"/draft-excerpts").json()
+    selection = {k: offered["candidates"][0][k] for k in ("page", "start_offset", "end_offset")}
+    [queued] = api.post(path+"/draft-batch", json={"excerpts": [dict(selection, source_digest=offered["source_digest"])]}
+                       ).raise_for_status().json()["runs"]
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("Simulated worker failure for a software retry test")
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(research, "hybrid_search", fail)
+        with pytest.raises(RuntimeError, match="software retry test"):
+            api.app.state.engine.execute(queued["run_id"])
+
+    [failed] = api.get(path+"/draft-packet").json()["items"]
+    assert failed["status"] == "failed"
+    retry = path+"/draft-reviews/"+queued["run_id"]+"/retry"
+    new = api.post(retry, json={}).raise_for_status().json()
+    assert new["claim_id"] == queued["claim_id"]
+    assert api.app.state.engine.run_once()
+    [completed] = api.get(path+"/draft-packet").json()["items"]
+    assert completed["status"] == "completed" and completed["run_id"] == new["run_id"]
+    assert api.get(root+"/runs/"+queued["run_id"]).json()["status"] == "failed"

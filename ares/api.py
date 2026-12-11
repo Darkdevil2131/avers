@@ -59,6 +59,9 @@ class DraftBatchInput(BaseModel):
     excerpts: list[DraftClaimInput] = Field(min_length=1, max_length=8)
     external: bool = False
 
+class DraftRetryInput(BaseModel):
+    external: bool = False
+
 class DraftRevisionEdit(BaseModel):
     claim_id: str = Field(min_length=1, max_length=64)
     candidate_id: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -226,6 +229,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                    user=Depends(limited), idempotency_key: str | None = Header(default=None, max_length=100)):
         if body.crossref and not body.external:
             raise HTTPException(422, "Crossref requires external literature collection")
+        if idempotency_key and idempotency_key.startswith("draft-retry:"):
+            raise HTTPException(422, "This idempotency key prefix is reserved")
         identifier = str(uuid4())
         with storage.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -634,6 +639,49 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                 tasks.add_task(engine.execute, run_id)
         return {"source_id": source_id, "runs": results, "jobs_created": len(new_run_ids)}
 
+    @app.post("/projects/{project_id}/sources/{source_id}/draft-reviews/{run_id}/retry", status_code=201)
+    def retry_draft_review(project_id: str, source_id: str, run_id: str, body: DraftRetryInput,
+                           tasks: BackgroundTasks, user=Depends(limited)):
+        key = "draft-retry:" + hashlib.sha256(run_id.encode()).hexdigest()
+        with storage.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            storage.authorize(db, project_id, user, write=True)
+            lock_project_queue(db, project_id)
+            pdf_draft_row(db, project_id, source_id)
+            previous = require_run(db, project_id, run_id)
+            claim_id = previous["claim_id"]
+            if previous["mode"] != "evidence_only" or not claim_id or not db.execute("""
+                SELECT 1 FROM evidence_links e JOIN claims c ON c.id=e.claim_id
+                WHERE c.project_id=? AND e.claim_id=? AND e.source_id=? AND e.stance='neutral' AND e.rationale=?
+                """, (project_id, claim_id, source_id, DRAFT_RATIONALE)).fetchone():
+                raise HTTPException(404, "Draft review not found")
+            if bool(previous["external"]) != body.external:
+                raise HTTPException(409, "Retry must explicitly use the original external collection setting")
+            existing = db.execute("SELECT run_id,status FROM run_state WHERE project_id=? AND request_key=?",
+                                  (project_id, key)).fetchone()
+            if existing:
+                return {**dict(existing), "claim_id": claim_id}
+            if previous["status"] not in {"cancelled", "failed"}:
+                raise HTTPException(409, "Only cancelled or failed draft reviews can be retried")
+            latest = db.execute("""
+                SELECT r.id FROM runs r JOIN run_claims rc ON rc.run_id=r.id
+                WHERE rc.project_id=? AND rc.claim_id=?
+                ORDER BY r.created_at DESC,r.id DESC LIMIT 1
+                """, (project_id, claim_id)).fetchone()
+            if latest["id"] != run_id:
+                raise HTTPException(409, "This draft review has a newer run; refresh the packet")
+            ensure_queue_space(db, project_id)
+            new_id = str(uuid4())
+            request = RunInput(question=previous["question"], mode="evidence_only", claim_id=claim_id,
+                               external=body.external, crossref=bool(previous["crossref"]))
+            persist_queued_run(db, project_id, new_id, request, user, key)
+            storage.audit(db, project_id, user, "draft_review_retried", {
+                "previous_run_id": run_id, "run_id": new_id, "source_id": source_id, "claim_id": claim_id,
+            })
+        if auto_process:
+            tasks.add_task(engine.execute, new_id)
+        return {"run_id": new_id, "claim_id": claim_id, "status": "queued"}
+
     @app.get("/projects/{project_id}/sources/{source_id}/draft-packet")
     def draft_packet(project_id: str, source_id: str, user=Depends(limited)):
         with storage.connect() as db:
@@ -662,6 +710,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             entry = {"claim_id": row["id"], "statement": row["statement"], "draft_quote": row["draft_quote"], "run_id": row["run_id"],
                      "status": state["status"] if state else "not_started",
                      "location": {"page":page, "start_offset":start, "end_offset":end}}
+            if state and state["mode"] == "evidence_only" and state["status"] in {"cancelled", "failed"}:
+                entry["retry"] = {"external": bool(state["external"])}
             if report:
                 entry["revision_candidates"] = revision_candidates(report, source["digest"], source["study_id"])
                 entry["report"] = {key: report.get(key, []) for key in

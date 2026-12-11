@@ -275,3 +275,22 @@ it('stages at most eight visible suggestions without queueing or restaging saved
   expect(boxes.at(-1).checked).toBe(false);
   expect(api).toHaveBeenCalledTimes(2);
 });
+
+it('gives cancelled reviews an explicit retry and refreshes the packet',async()=>{
+  const item={claim_id:'c1',run_id:'old',statement:'A draft statement',status:'cancelled',
+    location:{page:1},retry:{external:true}};
+  const api=vi.fn()
+    .mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[]})
+    .mockResolvedValueOnce({items:[item]})
+    .mockResolvedValueOnce({run_id:'new',claim_id:'c1',status:'queued'})
+    .mockResolvedValueOnce({items:[{...item,run_id:'new',status:'queued',retry:undefined}]});
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
+  await screen.findByLabelText('PDF page');
+  fireEvent.click(screen.getByRole('button',{name:'View or refresh combined review'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Retry review with external sources'}));
+  expect(await screen.findByText('queued · Page 1')).toBeTruthy();
+  const [path,options]=api.mock.calls[2];
+  expect(path).toBe('/projects/p1/sources/s1/draft-reviews/old/retry');
+  expect(JSON.parse(options.body)).toEqual({external:true});
+  expect(screen.queryByRole('button',{name:/Retry review/})).toBeNull();
+});

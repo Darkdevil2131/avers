@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'ares/claim_review.py'
+      - 'ares/step_comparison.py'
+      - 'ares/api.py'
       - 'ares/source_trace.py'
       - 'ares/pdf_documents.py'
       - 'scripts/local_screening_development_case.py'
@@ -53,6 +55,7 @@ jobs:
         run: |
           curl --fail --location --retry 2 --max-time 60 'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A6329418' -o original.xml
           python -m scripts.local_screening_development_case --archive original.xml --output claim-review-original.json --require-screen
+          python -m scripts.local_screening_development_case --batch --archive original.xml --output claim-review-batch.json --require-screen
       - name: Preserve per-case development diagnostics
         if: always()
         uses: actions/upload-artifact@v4

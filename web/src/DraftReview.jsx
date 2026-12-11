@@ -149,6 +149,16 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
     } catch(e) { setError(e.message); }
     finally { setBusy(false); }
   }
+  async function retryReview(item) {
+    setBusy(true);setError('');
+    try {
+      await api(path+'/draft-reviews/'+encodeURIComponent(item.run_id)+'/retry',{
+        method:'POST',body:JSON.stringify({external:item.retry.external}),
+      });
+      await viewPacket();
+    } catch(e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
   return <section aria-label="Draft claim review">
     <h2>Review a draft claim</h2>
     <p>{source.title}</p>
@@ -195,6 +205,10 @@ export default function DraftReview({api, project, source, onClaim, onDownload})
       {!packet.items.length&&<p>No claims have been saved yet.</p>}
       <ol className="draft-claim-cards">{packet.items.map((item, index)=><li key={item.claim_id}>
         <DraftEvidenceCard item={item} ordinal={index + 1}/>
+        {project.role !== 'viewer' && item.retry && <button type="button" className="secondary"
+          disabled={busy} onClick={()=>retryReview(item)}>
+          {item.retry.external ? 'Retry review with external sources' : 'Retry review'}
+        </button>}
         {project.role !== 'viewer' && item.report?.assessment === 'inconclusive' &&
           <label>Researcher follow-up for PDF
             <textarea maxLength={600} value={followUps[item.claim_id] || ''} disabled={busy}
