@@ -102,7 +102,14 @@ def matching_feedback(db, project_id, question):
     return matched
 
 
-def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False, exclude_digest=None, exclude_draft_inputs=False):
+def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False,
+                   exclude_digest=None, exclude_draft_inputs=False, trace=None):
+    # Optional in-process observer for evaluation. Worker requests never set it.
+    # Pass coordinates only, not document text or labels.
+    def record(stage, items):
+        if trace is not None:
+            trace(stage, tuple((row['source_id'], row['start_offset'], row['end_offset'])
+                               for row in items))
     scope = {"exclude_digest": exclude_digest} if exclude_digest else {}
     if exclude_draft_inputs:
         scope["exclude_draft_inputs"] = True
@@ -126,6 +133,7 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, b
                     'expanded_candidates':len(lexical),'per_snapshot_limit':min(limit,40)}}
         if backfill_sparse == 'anchored-v1':
             backfill['sparse_backfill']['policy'] = anchored_ranker.POLICY
+    record('lexical', lexical)
     reviews = matching_feedback(db, project_id, question)
     def select(rows):
         if not diversify:
@@ -140,7 +148,9 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, b
         # A vote moves a passage up or down by at most two ranking positions
         # relative to an unreviewed passage. It cannot introduce a new source.
         ordered = sorted(enumerate(lexical), key=lambda pair: pair[0] - 2 * votes.get(pair[1]['source_id'], 0))
-        return select([row for _, row in ordered]), {
+        selected = select([row for _, row in ordered])
+        record('selected', selected)
+        return selected, {
             'mode': 'lexical', 'dense_available': False, 'reason': reason,
             'reviewed_feedback_used': len(votes), 'applied_feedback': applied, **backfill, **details,
         }
@@ -158,6 +168,7 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, b
         dense_sql += ' AND NOT ' + DRAFT_INPUT_EXISTS
         dense_params += (DRAFT_RATIONALE,)
     rows = [dict(row) for row in db.execute(dense_sql + ' ORDER BY p.id LIMIT 10001', dense_params)]
+    record('indexed', rows)
     if not rows:return [],{'mode':'hybrid','indexed_passages':0,'dense_available':False}
     if len(rows)>MAX_PASSAGES:
         return lexical_result('Dense corpus limit exceeded (10000 passages)')
@@ -187,6 +198,8 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, b
         matrix=np.asarray([np.frombuffer(cached[r['id']],dtype='<f4') for r in rows])
         similarity=(matrix@query)/(np.linalg.norm(matrix,axis=1)*np.linalg.norm(query)+1e-12)
         order = np.argsort(-similarity)
+        if trace is not None:
+            record('dense_before_threshold', (rows[i] for i in order))
         if diversify:
             eligible = [dict(rows[i], semantic_similarity=float(similarity[i]))
                         for i in order if similarity[i] >= 0.20]
@@ -194,14 +207,18 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, b
         else:
             dense = [dict(rows[i], semantic_similarity=float(similarity[i]))
                      for i in order[:40] if similarity[i] >= 0.20]
+        record('dense', dense)
         by_id={r['id']:r for r in rows};scores={}
         for ranking in (lexical,dense):
             for rank,r in enumerate(ranking,1):
                 scores[r['id']]=scores.get(r['id'],0)+1/(60+rank)
                 by_id[r['id']].update({k:v for k,v in r.items() if k in {'semantic_similarity','rank'}})
         results=[]
-        for pid in sorted(scores,key=lambda p:(-scores[p],p))[:40 if diversify else 24]:
+        fused = sorted(scores,key=lambda p:(-scores[p],p))
+        record('fusion', (by_id[pid] for pid in fused))
+        for pid in fused[:40 if diversify else 24]:
             results.append(dict(by_id[pid],retrieval_score=scores[pid]))
+        record('shortlist', results)
         reranked=False
         try:
             relevance=DENSE.rerank(question,[r['text'] for r in results]) if results else []
@@ -209,7 +226,10 @@ def _hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, b
             results.sort(key=lambda r:-r['rerank_score'])
             reranked=bool(results)
         except (ImportError,OSError,ValueError,RuntimeError):pass
-        return select(results),{'reviewed_feedback_used':len(adjustments),'applied_feedback':applied,'reranked':reranked,'mode':'hybrid','dense_available':True,'model':MODEL,'model_sha256':DENSE.artifact_hash,'indexed_passages':len(rows),'fusion':'RRF k=60','similarity_is_truth_probability':False}
+        record('reranked', results)
+        selected = select(results)
+        record('selected', selected)
+        return selected,{'reviewed_feedback_used':len(adjustments),'applied_feedback':applied,'reranked':reranked,'mode':'hybrid','dense_available':True,'model':MODEL,'model_sha256':DENSE.artifact_hash,'indexed_passages':len(rows),'fusion':'RRF k=60','similarity_is_truth_probability':False}
     except (ImportError,OSError,ValueError,RuntimeError) as exc:
         return lexical_result('Embedding model unavailable; run model preparation on the host', error_type=type(exc).__name__)
 
@@ -366,9 +386,10 @@ def _backfill_veneer_pair(db, passages, question):
             {"veneer_measurement_backfill": veneer_measurements.POLICY})
 
 
-def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False, exclude_digest=None, exclude_draft_inputs=False):
+def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, backfill_sparse=False,
+                  exclude_digest=None, exclude_draft_inputs=False, trace=None):
     passages,details=_hybrid_search(storage,db,project_id,question,limit,diversify=diversify,backfill_sparse=backfill_sparse,exclude_digest=exclude_digest,
-                                    exclude_draft_inputs=exclude_draft_inputs)
+                                    exclude_draft_inputs=exclude_draft_inputs,trace=trace)
     if diversify:
         details['selection_policy'] = 'study-diverse-v1'
     expanded = expand_passages(db, passages)
@@ -379,4 +400,7 @@ def hybrid_search(storage,db,project_id,question,limit=8, *, diversify=False, ba
         details.update(backfill)
         expanded, backfill = _backfill_veneer_pair(db, expanded, question)
         details.update(backfill)
+    if trace is not None:
+        trace('expanded', tuple((row['source_id'], row['start_offset'], row['end_offset'])
+                                for row in expanded))
     return expanded, dict(details, passage_boundaries='bounded-sentence-expansion-v1')

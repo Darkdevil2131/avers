@@ -1,0 +1,313 @@
+{
+  "git_sha": "e909f9b04a79e406eee26f59b68a3578515752eb",
+  "scope": "Known historical misses only; trace diagnostic, not an accuracy benchmark.",
+  "archive_sha256": "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72",
+  "embedding_sha256": "09697d311c5b7cc77ee81000158c5d2f41739328b5b0e12e43ab558130a70301",
+  "reranker_sha256": "418f5e7668dd81b33fd7b5a09fe59c53448ca80b380dc754d7529d433ec428bb",
+  "missing_stages": {
+    "outside_lexical_and_dense_pool": 7,
+    "below_final_passage_budget": 3
+  },
+  "cases": [
+    {
+      "cohort": "target",
+      "paper_id": "1708.05482",
+      "question_id": "9ea3669528c2b295f21770cb7f70d0c4b4389223",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 11,
+        "dense_before_threshold": 2,
+        "dense": null,
+        "fusion": null,
+        "shortlist": null,
+        "reranked": null,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": 6
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 31,
+        "dense_before_threshold": 31,
+        "dense": 0,
+        "fusion": 3,
+        "shortlist": 3,
+        "reranked": 3,
+        "selected": 3,
+        "expanded": 3,
+        "wide_lexical_probe": 9
+      },
+      "first_missing_stage": "outside_lexical_and_dense_pool"
+    },
+    {
+      "cohort": "other",
+      "paper_id": "1801.03615",
+      "question_id": "68f1df3fb0703ff694a055d23e7ec3f6fb449b8d",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 15,
+        "dense_before_threshold": 3,
+        "dense": null,
+        "fusion": null,
+        "shortlist": null,
+        "reranked": null,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": 7
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 31,
+        "dense_before_threshold": 31,
+        "dense": 1,
+        "fusion": 4,
+        "shortlist": 4,
+        "reranked": 4,
+        "selected": 4,
+        "expanded": 4,
+        "wide_lexical_probe": 16
+      },
+      "first_missing_stage": "outside_lexical_and_dense_pool"
+    },
+    {
+      "cohort": "other",
+      "paper_id": "1805.07882",
+      "question_id": "3eb107f35f4f5f5f527a93ffb487aa2e3fe51efd",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 5,
+        "dense_before_threshold": 2,
+        "dense": 2,
+        "fusion": 5,
+        "shortlist": 5,
+        "reranked": 15,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": 13
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 27,
+        "dense_before_threshold": 27,
+        "dense": 27,
+        "fusion": 27,
+        "shortlist": 27,
+        "reranked": 27,
+        "selected": 8,
+        "expanded": 8,
+        "wide_lexical_probe": 16
+      },
+      "first_missing_stage": "below_final_passage_budget"
+    },
+    {
+      "cohort": "other",
+      "paper_id": "1908.10461",
+      "question_id": "b2dc0c813da92cf13d86528bd32c12286ec9b9cd",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 9,
+        "dense_before_threshold": 3,
+        "dense": 3,
+        "fusion": 5,
+        "shortlist": 5,
+        "reranked": 11,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": 8
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 16,
+        "dense_before_threshold": 16,
+        "dense": 16,
+        "fusion": 16,
+        "shortlist": 16,
+        "reranked": 16,
+        "selected": 8,
+        "expanded": 8,
+        "wide_lexical_probe": 11
+      },
+      "first_missing_stage": "below_final_passage_budget"
+    },
+    {
+      "cohort": "other",
+      "paper_id": "1908.11664",
+      "question_id": "ec70c7c560e08cff2820bad93f5216bc0a469f5a",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 9,
+        "dense_before_threshold": 3,
+        "dense": null,
+        "fusion": null,
+        "shortlist": null,
+        "reranked": null,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": 4
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 32,
+        "dense_before_threshold": 32,
+        "dense": 0,
+        "fusion": 3,
+        "shortlist": 3,
+        "reranked": 3,
+        "selected": 3,
+        "expanded": 3,
+        "wide_lexical_probe": 16
+      },
+      "first_missing_stage": "outside_lexical_and_dense_pool"
+    },
+    {
+      "cohort": "other",
+      "paper_id": "1909.02322",
+      "question_id": "ee19fd54997f2eec7c87c7d4a2169026fe208285",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 11,
+        "dense_before_threshold": 5,
+        "dense": null,
+        "fusion": null,
+        "shortlist": null,
+        "reranked": null,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": null
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 31,
+        "dense_before_threshold": 31,
+        "dense": 0,
+        "fusion": 3,
+        "shortlist": 3,
+        "reranked": 3,
+        "selected": 3,
+        "expanded": 3,
+        "wide_lexical_probe": 12
+      },
+      "first_missing_stage": "outside_lexical_and_dense_pool"
+    },
+    {
+      "cohort": "other",
+      "paper_id": "1909.13466",
+      "question_id": "54b25223ab32bf8d9205eaa8a570e99c683f0077",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 4,
+        "dense_before_threshold": 24,
+        "dense": null,
+        "fusion": null,
+        "shortlist": null,
+        "reranked": null,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": 9
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 46,
+        "dense_before_threshold": 46,
+        "dense": 21,
+        "fusion": 23,
+        "shortlist": 23,
+        "reranked": 23,
+        "selected": 8,
+        "expanded": 8,
+        "wide_lexical_probe": 11
+      },
+      "first_missing_stage": "outside_lexical_and_dense_pool"
+    },
+    {
+      "cohort": "other",
+      "paper_id": "1910.07154",
+      "question_id": "e4ea0569b637d5f56f63e933b8f269695fe1a926",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 2,
+        "dense_before_threshold": 3,
+        "dense": null,
+        "fusion": null,
+        "shortlist": null,
+        "reranked": null,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": null
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 16,
+        "dense_before_threshold": 16,
+        "dense": 1,
+        "fusion": 4,
+        "shortlist": 4,
+        "reranked": 4,
+        "selected": 4,
+        "expanded": 4,
+        "wide_lexical_probe": 9
+      },
+      "first_missing_stage": "outside_lexical_and_dense_pool"
+    },
+    {
+      "cohort": "other",
+      "paper_id": "1910.10762",
+      "question_id": "7c561db6847fb0416bca8a6cb5eebf689a4b1438",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 16,
+        "dense_before_threshold": 11,
+        "dense": null,
+        "fusion": null,
+        "shortlist": null,
+        "reranked": null,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": 9
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 24,
+        "dense_before_threshold": 24,
+        "dense": 2,
+        "fusion": 5,
+        "shortlist": 5,
+        "reranked": 5,
+        "selected": 5,
+        "expanded": 5,
+        "wide_lexical_probe": 12
+      },
+      "first_missing_stage": "outside_lexical_and_dense_pool"
+    },
+    {
+      "cohort": "other",
+      "paper_id": "1911.12237",
+      "question_id": "44bf3047ff7e5c6b727b2aaa0805dd66c907dcd6",
+      "eligible_chunk_first_rank": {
+        "lexical": null,
+        "indexed": 22,
+        "dense_before_threshold": 14,
+        "dense": 14,
+        "fusion": 14,
+        "shortlist": 14,
+        "reranked": 10,
+        "selected": null,
+        "expanded": null,
+        "wide_lexical_probe": 6
+      },
+      "pool_sizes": {
+        "lexical": 3,
+        "indexed": 28,
+        "dense_before_threshold": 28,
+        "dense": 28,
+        "fusion": 28,
+        "shortlist": 28,
+        "reranked": 28,
+        "selected": 8,
+        "expanded": 8,
+        "wide_lexical_probe": 16
+      },
+      "first_missing_stage": "below_final_passage_budget"
+    }
+  ]
+}
