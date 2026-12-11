@@ -1,5 +1,13 @@
 # Release acceptance update, 3 December 2026
 
+## December 11 reader regression diagnostic
+
+The [locked receipt audit](ANSWER_READER_REGRESSION_AUDIT.md) traced the
+reader's first-slot loss to an unresolved section label and verified a narrow
+reference veto on the exposed case without changing the live selector. The
+other outcome-scope mismatch is still open. This is evidence-ranking
+diagnosis on a public benchmark, not independent scientific sign-off.
+
 ## December 5 development checkpoint
 
 | Gate | Verified on the development branch | Still open |
