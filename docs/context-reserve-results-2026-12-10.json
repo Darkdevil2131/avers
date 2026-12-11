@@ -1,0 +1,2776 @@
+{
+  "parent_sha": "a5336865de47706db37ca08cda4c6719d2d0a21a",
+  "scope": "Paired authenticated evidence-only QASPER replay. Original offsets, not scientific truth, live discovery, or model inference.",
+  "evaluation_identities": {
+    "selector_sha256": "467db3b6b2363515afb794ee08e34aa96476cd6db52f7eaf6bca621c7aa91306",
+    "reranker_sha256": "418f5e7668dd81b33fd7b5a09fe59c53448ca80b380dc754d7529d433ec428bb",
+    "embedding_sha256": "09697d311c5b7cc77ee81000158c5d2f41739328b5b0e12e43ab558130a70301",
+    "reserve_sha256": "b197ab837981ca917b535b5ba4fb9512264558f4bbe67300c802eec8093b4989",
+    "evaluated_archive_sha256": "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72"
+  },
+  "cohorts": {
+    "target": {
+      "questions": 30,
+      "shared_database": true,
+      "scores": {
+        "hybrid_semantic_selector": {
+          "first": 10,
+          "any": 20,
+          "cited_annotated_context": 29,
+          "first_gains": 0,
+          "first_losses": 0,
+          "any_gains": 0,
+          "any_losses": 0
+        },
+        "context_reserve": {
+          "first": 10,
+          "any": 16,
+          "cited_annotated_context": 29,
+          "first_gains": 0,
+          "first_losses": 0,
+          "any_gains": 0,
+          "any_losses": 4
+        }
+      },
+      "cases": {
+        "hybrid_semantic_selector": [
+          {
+            "paper_id": "1603.00957",
+            "question_id": "55bafa0f7394163f4afd1d73340aac94c2d9f36c",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 4,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1603.07252",
+            "question_id": "f2bcfdbebb418e7da165c19b8c7167719432ee48",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1604.02201",
+            "question_id": "b210c3e48c15cdc8c47cf6f4b6eb1c29a1933654",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1606.02601",
+            "question_id": "2b75df325c98b761faf2fecf6e71ac7366eb15ea",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1606.02892",
+            "question_id": "2686e8d51caff9a19684e0c9984bcb5a1937d08d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1607.03895",
+            "question_id": "f0404673085517eea708c5e91f32fb0f7728fa08",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1610.03955",
+            "question_id": "9b1382b44dc69f7ee20acf952f7ceb1c3ef83965",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1610.07149",
+            "question_id": "97055ab0227ed6ac7a8eba558b94f01867bb9562",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1610.09722",
+            "question_id": "742d5e182b57bfa5f589fde645717ed0ac3f49c2",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1611.01884",
+            "question_id": "05118578b46e9d93052e8a760019ca735d6513ab",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1611.04234",
+            "question_id": "fcdbaa08cccda9968f3fd433c99338cc60f596a7",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1612.02695",
+            "question_id": "bb7c80ab28c2aebfdd0bd90b22a55dbdf3a8ed5b",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1701.03578",
+            "question_id": "fc62549a8f0922c09996a119b2b6a8b5e829e989",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 5,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1703.04357",
+            "question_id": "7cf44877dae8873139aede381fb9908dd0c546c4",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1703.05320",
+            "question_id": "50bcbb730aa74637503c227f022a10f57d43f1f7",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1704.03279",
+            "question_id": "73d87f6ead32653a518fbe8cdebd81b4a3ffcac0",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1704.06851",
+            "question_id": "b78bb6fe817c2d4bc69236df998f546e94c3ee21",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1704.08390",
+            "question_id": "7b76b8b69246525a48c0a8ca0c42db3319cd10a5",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1705.10272",
+            "question_id": "c7d3bccee59ab683e6bf047579bc6eab9de9d973",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1706.08568",
+            "question_id": "a526c63fc8dc1b79702b481b77e3922d7002d973",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1707.02892",
+            "question_id": "5752c8d333afc1e6c666b18d1477c8f669b7a602",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1707.05589",
+            "question_id": "58a3cfbbf209174fcffe44ce99840c758b448364",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1707.07568",
+            "question_id": "79258cea30cd6c0662df4bb712bf667589498a1f",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 5,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1708.01065",
+            "question_id": "4e63454275380787ebd0e38aa885977332ab33af",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 4,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1708.05482",
+            "question_id": "9ea3669528c2b295f21770cb7f70d0c4b4389223",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1708.07252",
+            "question_id": "22375aac4cbafd252436b756bdf492a05f97eed8",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1708.07690",
+            "question_id": "0bb97991fc297aa5aed784568de52d5b9121f920",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1709.05295",
+            "question_id": "74cc0300e22f60232812019011a09df92bbec803",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1709.05453",
+            "question_id": "3a01dc85ac983002fd631f1c28fc1cbe16094c24",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1709.06136",
+            "question_id": "55e3daecaf8030ed627e037992402dd0a7dd67ff",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "top_three"
+          }
+        ],
+        "context_reserve": [
+          {
+            "paper_id": "1603.00957",
+            "question_id": "55bafa0f7394163f4afd1d73340aac94c2d9f36c",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 4,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1603.07252",
+            "question_id": "f2bcfdbebb418e7da165c19b8c7167719432ee48",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1604.02201",
+            "question_id": "b210c3e48c15cdc8c47cf6f4b6eb1c29a1933654",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1606.02601",
+            "question_id": "2b75df325c98b761faf2fecf6e71ac7366eb15ea",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1606.02892",
+            "question_id": "2686e8d51caff9a19684e0c9984bcb5a1937d08d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1607.03895",
+            "question_id": "f0404673085517eea708c5e91f32fb0f7728fa08",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1610.03955",
+            "question_id": "9b1382b44dc69f7ee20acf952f7ceb1c3ef83965",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1610.07149",
+            "question_id": "97055ab0227ed6ac7a8eba558b94f01867bb9562",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1610.09722",
+            "question_id": "742d5e182b57bfa5f589fde645717ed0ac3f49c2",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1611.01884",
+            "question_id": "05118578b46e9d93052e8a760019ca735d6513ab",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1611.04234",
+            "question_id": "fcdbaa08cccda9968f3fd433c99338cc60f596a7",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1612.02695",
+            "question_id": "bb7c80ab28c2aebfdd0bd90b22a55dbdf3a8ed5b",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1701.03578",
+            "question_id": "fc62549a8f0922c09996a119b2b6a8b5e829e989",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 5,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1703.04357",
+            "question_id": "7cf44877dae8873139aede381fb9908dd0c546c4",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1703.05320",
+            "question_id": "50bcbb730aa74637503c227f022a10f57d43f1f7",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1704.03279",
+            "question_id": "73d87f6ead32653a518fbe8cdebd81b4a3ffcac0",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1704.06851",
+            "question_id": "b78bb6fe817c2d4bc69236df998f546e94c3ee21",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1704.08390",
+            "question_id": "7b76b8b69246525a48c0a8ca0c42db3319cd10a5",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1705.10272",
+            "question_id": "c7d3bccee59ab683e6bf047579bc6eab9de9d973",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1706.08568",
+            "question_id": "a526c63fc8dc1b79702b481b77e3922d7002d973",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1707.02892",
+            "question_id": "5752c8d333afc1e6c666b18d1477c8f669b7a602",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1707.05589",
+            "question_id": "58a3cfbbf209174fcffe44ce99840c758b448364",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1707.07568",
+            "question_id": "79258cea30cd6c0662df4bb712bf667589498a1f",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 5,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1708.01065",
+            "question_id": "4e63454275380787ebd0e38aa885977332ab33af",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 4,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1708.05482",
+            "question_id": "9ea3669528c2b295f21770cb7f70d0c4b4389223",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1708.07252",
+            "question_id": "22375aac4cbafd252436b756bdf492a05f97eed8",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1708.07690",
+            "question_id": "0bb97991fc297aa5aed784568de52d5b9121f920",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1709.05295",
+            "question_id": "74cc0300e22f60232812019011a09df92bbec803",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1709.05453",
+            "question_id": "3a01dc85ac983002fd631f1c28fc1cbe16094c24",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1709.06136",
+            "question_id": "55e3daecaf8030ed627e037992402dd0a7dd67ff",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "top_three"
+          }
+        ]
+      },
+      "evidence_stages": {
+        "hybrid_semantic_selector": {
+          "rank_two_or_three": 10,
+          "top_three": 9,
+          "rank_one": 10,
+          "retrieval": 1
+        },
+        "context_reserve": {
+          "rank_two_or_three": 6,
+          "top_three": 13,
+          "rank_one": 10,
+          "retrieval": 1
+        }
+      }
+    },
+    "other": {
+      "questions": 80,
+      "shared_database": false,
+      "scores": {
+        "hybrid_semantic_selector": {
+          "first": 22,
+          "any": 49,
+          "cited_annotated_context": 71,
+          "first_gains": 0,
+          "first_losses": 0,
+          "any_gains": 0,
+          "any_losses": 0
+        },
+        "context_reserve": {
+          "first": 22,
+          "any": 49,
+          "cited_annotated_context": 71,
+          "first_gains": 0,
+          "first_losses": 0,
+          "any_gains": 5,
+          "any_losses": 5
+        }
+      },
+      "cases": {
+        "hybrid_semantic_selector": [
+          {
+            "paper_id": "1710.01789",
+            "question_id": "64c45fdb536ae294cf06716ac20d08b5fdb7944d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1710.06923",
+            "question_id": "00e4c9aa87411dfc5455fc92f10e5c9266e7b95e",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1710.11027",
+            "question_id": "2d92ae6b36567e7edb6afdd72f97b06ac144fbdf",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1710.11334",
+            "question_id": "2288f567d2f5cfbfc5097d8eddf9abd238ffbe25",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1711.04964",
+            "question_id": "8d3f79620592d040f9f055b4fce0f73cc45aab63",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1801.03615",
+            "question_id": "68f1df3fb0703ff694a055d23e7ec3f6fb449b8d",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 4,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1802.02614",
+            "question_id": "8da8c4651979a4b1d1d3008c1f77bc7e9397183b",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1804.09692",
+            "question_id": "389ff1927ba9fc8bac50959fc09f30c2143cc14e",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1805.00195",
+            "question_id": "d206f2cbcc3d2a6bd0ccaa3b57fece396159f609",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1805.04579",
+            "question_id": "6a20a3220c4edad758b912e2d3e5b99b0b295d96",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1805.07882",
+            "question_id": "3eb107f35f4f5f5f527a93ffb487aa2e3fe51efd",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1805.09960",
+            "question_id": "74a17eb3bf1d4f36e2db1459a342c529b9785f6e",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1806.09652",
+            "question_id": "1f053f338df6d238cb163af1a0b1b073e749ed8a",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1808.09180",
+            "question_id": "e4f2d59030b17867449cf5456118ab722296bebd",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1808.10006",
+            "question_id": "5d0a3f8ca3882f87773cf8c2ef1b4f72b9cc241e",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1809.00129",
+            "question_id": "bd817a520a62ddd77e65e74e5a7e9006cdfb19b3",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1809.02208",
+            "question_id": "c8cf20afd75eb583aef70fcb508c4f7e37f234e1",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1810.02268",
+            "question_id": "ae2142ee9e093ce485025168f4bcb3da4602739d",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1811.00127",
+            "question_id": "f93bad406e004014618dd64f6c604b1a9ee6a371",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1901.01590",
+            "question_id": "3499d5feeb3a45411d8e893516adbdc14e72002a",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1901.05415",
+            "question_id": "78f8dad0f1acf024f69b3218b2d204b8019bb0d2",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1902.04094",
+            "question_id": "6b1a6517b343fdb79f246955091ff25e440b9511",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1903.02930",
+            "question_id": "9b868c7d17852f46a8fe725f24cb9548fdbd2b05",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1903.10318",
+            "question_id": "a6603305f4fd3dd0010ac31243c40999a116537e",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1905.00840",
+            "question_id": "756a8a9125e6984e0ca768b653c6c760efa3db66",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1905.05644",
+            "question_id": "b948bb86855b2c0bfc8fad88ff1e29cd94bb6ada",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1906.00424",
+            "question_id": "0715d510359eb4c851cf063c8b3a0c61b8a8edc0",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1906.01749",
+            "question_id": "44435fbd4087fa711835d267036b6a1f82336a22",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1906.05506",
+            "question_id": "00db191facf903cef18fb1727d1cab638c277e0a",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1906.05685",
+            "question_id": "d2d9c7177728987d9e8b0c44549bbe03c8c00ef2",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1906.08584",
+            "question_id": "9686f3ff011bc6e3913c329c6a5671932c27e63e",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1907.01339",
+            "question_id": "b065a3f598560fdeba447f0a100dd6c963586268",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1907.10676",
+            "question_id": "cbb3c1c1e6e1818b6480f929f1c299eaa5ffd07a",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1907.12984",
+            "question_id": "f3b4e52ba962a0004064132d123fd9b78d9e12e2",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1908.05731",
+            "question_id": "8701ec7345ccc2c35eca4e132a8e16d58585cd63",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1908.05758",
+            "question_id": "a9eb8039431e2cb885cfcf96eb58c0675b36b3bd",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1908.05925",
+            "question_id": "ff3e93b9b5f08775ebd1a7408d7f0ed2f6942dde",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1908.06259",
+            "question_id": "fea9b4d136156f23a88e5c7841874a467f2ba86d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1908.08788",
+            "question_id": "15aeda407ae3912419fd89211cdb98989d9cde58",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1908.08917",
+            "question_id": "89414ef7fcb2709c47827f30a556f543b9a9e6e0",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1908.10149",
+            "question_id": "d418bf6595b1b51a114f28ac8a6909c278838aeb",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1908.10461",
+            "question_id": "b2dc0c813da92cf13d86528bd32c12286ec9b9cd",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1908.11053",
+            "question_id": "17fd6deb9e10707f9d1b70165dedb045e1889aac",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1908.11664",
+            "question_id": "ec70c7c560e08cff2820bad93f5216bc0a469f5a",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1909.00369",
+            "question_id": "361f330d3232681f1a13c6d59abb6c18246e7b35",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1909.00437",
+            "question_id": "b70e4c49300dc3eab18e907ab903afd2a0c6075a",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1909.01860",
+            "question_id": "6167618e0c53964f3a706758bdf5e807bc5d7760",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1909.02322",
+            "question_id": "ee19fd54997f2eec7c87c7d4a2169026fe208285",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1909.03087",
+            "question_id": "78c7318b2218b906a67d8854f3e511034075f79a",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1909.06708",
+            "question_id": "2711ae6dd532d136295c95253dbf202e37ecd3e7",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1909.11706",
+            "question_id": "ff36168caf48161db7039e3bd4732cef31d4de99",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1909.12016",
+            "question_id": "568466c62dd73a025bfd9643417cdb7a611f23a1",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1909.13466",
+            "question_id": "54b25223ab32bf8d9205eaa8a570e99c683f0077",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1910.03177",
+            "question_id": "2c4db4398ecff7e4c1c335a2cb3864bfdc31df1a",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1910.03355",
+            "question_id": "eccbbe3684d0cf6b794cb4eef379bb1c8bcc33bf",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1910.07154",
+            "question_id": "e4ea0569b637d5f56f63e933b8f269695fe1a926",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 4,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1910.07924",
+            "question_id": "46aa61557c8d20b1223a30366a0704d7af68bbbe",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1910.10487",
+            "question_id": "ce8d8de78a21a3ba280b658ac898f73d0b52bf1b",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1910.10670",
+            "question_id": "da4d07645edaf7494a8cb5216150a00690da01f7",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1910.10762",
+            "question_id": "7c561db6847fb0416bca8a6cb5eebf689a4b1438",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 5,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1910.14589",
+            "question_id": "803babb71e1bdaf507847d6c712585f4128e9f47",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1911.01940",
+            "question_id": "26e32f24fe0c31ef25de78935daa479534b9dd58",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1911.03324",
+            "question_id": "c3ce95658eea1e62193570955f105839de3d7e2d",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1911.03353",
+            "question_id": "0b5a7ccf09810ff5a86162d502697d16b3536249",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 4,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1911.04474",
+            "question_id": "6e040e80f2da69d50386a90a38ed6d2fa4f77bbd",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1911.09241",
+            "question_id": "8f6b11413a19fe4639b3fba88fc6b3678286fa0c",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1911.10742",
+            "question_id": "397a1e851aab41c455c2b284f5e4947500d797f0",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1911.12237",
+            "question_id": "44bf3047ff7e5c6b727b2aaa0805dd66c907dcd6",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1912.11980",
+            "question_id": "a4cf0cf372f62b2dbc7f31c600c6c66246263328",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "2002.06851",
+            "question_id": "7561bd3b8ba7829b3a01ff07f9f3e93a7b8869cc",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "2002.08902",
+            "question_id": "3b8da74f5b359009d188cec02adfe4b9d46a768f",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "2002.09616",
+            "question_id": "fa5f5f58f6277a1e433f80c9a92a5629d6d9a271",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "2003.12660",
+            "question_id": "80bb07e553449bde9ac0ff35fcc718d7c161f2d4",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 5,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "2003.13016",
+            "question_id": "c19e9fd2f1c969e023fb99b74e78eb1f3db8e162",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "2003.13028",
+            "question_id": "bd53399be8ff59060792da4c8e42a7fc1e6cbd85",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "2004.01970",
+            "question_id": "da21bcaa8e3a9eadc8a5194fd57ae797e93c3049",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "2004.02105",
+            "question_id": "e25b73f700e8c958b64951f14a71bc60d225125c",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "2004.02214",
+            "question_id": "f7a27de3eb6447377eb48ef6d2201205ff943751",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "2004.02334",
+            "question_id": "23fe8431058f2a7b7588745766fc715f271aad07",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "2004.02401",
+            "question_id": "230f127e83ac62dd65fccf6b1a4960cf0f7316c7",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "rank_two_or_three"
+          }
+        ],
+        "context_reserve": [
+          {
+            "paper_id": "1710.01789",
+            "question_id": "64c45fdb536ae294cf06716ac20d08b5fdb7944d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1710.06923",
+            "question_id": "00e4c9aa87411dfc5455fc92f10e5c9266e7b95e",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1710.11027",
+            "question_id": "2d92ae6b36567e7edb6afdd72f97b06ac144fbdf",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1710.11334",
+            "question_id": "2288f567d2f5cfbfc5097d8eddf9abd238ffbe25",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1711.04964",
+            "question_id": "8d3f79620592d040f9f055b4fce0f73cc45aab63",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1801.03615",
+            "question_id": "68f1df3fb0703ff694a055d23e7ec3f6fb449b8d",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 4,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1802.02614",
+            "question_id": "8da8c4651979a4b1d1d3008c1f77bc7e9397183b",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1804.09692",
+            "question_id": "389ff1927ba9fc8bac50959fc09f30c2143cc14e",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1805.00195",
+            "question_id": "d206f2cbcc3d2a6bd0ccaa3b57fece396159f609",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1805.04579",
+            "question_id": "6a20a3220c4edad758b912e2d3e5b99b0b295d96",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1805.07882",
+            "question_id": "3eb107f35f4f5f5f527a93ffb487aa2e3fe51efd",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1805.09960",
+            "question_id": "74a17eb3bf1d4f36e2db1459a342c529b9785f6e",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1806.09652",
+            "question_id": "1f053f338df6d238cb163af1a0b1b073e749ed8a",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1808.09180",
+            "question_id": "e4f2d59030b17867449cf5456118ab722296bebd",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1808.10006",
+            "question_id": "5d0a3f8ca3882f87773cf8c2ef1b4f72b9cc241e",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1809.00129",
+            "question_id": "bd817a520a62ddd77e65e74e5a7e9006cdfb19b3",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1809.02208",
+            "question_id": "c8cf20afd75eb583aef70fcb508c4f7e37f234e1",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1810.02268",
+            "question_id": "ae2142ee9e093ce485025168f4bcb3da4602739d",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1811.00127",
+            "question_id": "f93bad406e004014618dd64f6c604b1a9ee6a371",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1901.01590",
+            "question_id": "3499d5feeb3a45411d8e893516adbdc14e72002a",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1901.05415",
+            "question_id": "78f8dad0f1acf024f69b3218b2d204b8019bb0d2",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1902.04094",
+            "question_id": "6b1a6517b343fdb79f246955091ff25e440b9511",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1903.02930",
+            "question_id": "9b868c7d17852f46a8fe725f24cb9548fdbd2b05",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1903.10318",
+            "question_id": "a6603305f4fd3dd0010ac31243c40999a116537e",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1905.00840",
+            "question_id": "756a8a9125e6984e0ca768b653c6c760efa3db66",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1905.05644",
+            "question_id": "b948bb86855b2c0bfc8fad88ff1e29cd94bb6ada",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1906.00424",
+            "question_id": "0715d510359eb4c851cf063c8b3a0c61b8a8edc0",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1906.01749",
+            "question_id": "44435fbd4087fa711835d267036b6a1f82336a22",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1906.05506",
+            "question_id": "00db191facf903cef18fb1727d1cab638c277e0a",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1906.05685",
+            "question_id": "d2d9c7177728987d9e8b0c44549bbe03c8c00ef2",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1906.08584",
+            "question_id": "9686f3ff011bc6e3913c329c6a5671932c27e63e",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1907.01339",
+            "question_id": "b065a3f598560fdeba447f0a100dd6c963586268",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1907.10676",
+            "question_id": "cbb3c1c1e6e1818b6480f929f1c299eaa5ffd07a",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1907.12984",
+            "question_id": "f3b4e52ba962a0004064132d123fd9b78d9e12e2",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1908.05731",
+            "question_id": "8701ec7345ccc2c35eca4e132a8e16d58585cd63",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1908.05758",
+            "question_id": "a9eb8039431e2cb885cfcf96eb58c0675b36b3bd",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1908.05925",
+            "question_id": "ff3e93b9b5f08775ebd1a7408d7f0ed2f6942dde",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1908.06259",
+            "question_id": "fea9b4d136156f23a88e5c7841874a467f2ba86d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1908.08788",
+            "question_id": "15aeda407ae3912419fd89211cdb98989d9cde58",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1908.08917",
+            "question_id": "89414ef7fcb2709c47827f30a556f543b9a9e6e0",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1908.10149",
+            "question_id": "d418bf6595b1b51a114f28ac8a6909c278838aeb",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1908.10461",
+            "question_id": "b2dc0c813da92cf13d86528bd32c12286ec9b9cd",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1908.11053",
+            "question_id": "17fd6deb9e10707f9d1b70165dedb045e1889aac",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1908.11664",
+            "question_id": "ec70c7c560e08cff2820bad93f5216bc0a469f5a",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1909.00369",
+            "question_id": "361f330d3232681f1a13c6d59abb6c18246e7b35",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1909.00437",
+            "question_id": "b70e4c49300dc3eab18e907ab903afd2a0c6075a",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1909.01860",
+            "question_id": "6167618e0c53964f3a706758bdf5e807bc5d7760",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1909.02322",
+            "question_id": "ee19fd54997f2eec7c87c7d4a2169026fe208285",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1909.03087",
+            "question_id": "78c7318b2218b906a67d8854f3e511034075f79a",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1909.06708",
+            "question_id": "2711ae6dd532d136295c95253dbf202e37ecd3e7",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1909.11706",
+            "question_id": "ff36168caf48161db7039e3bd4732cef31d4de99",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1909.12016",
+            "question_id": "568466c62dd73a025bfd9643417cdb7a611f23a1",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1909.13466",
+            "question_id": "54b25223ab32bf8d9205eaa8a570e99c683f0077",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1910.03177",
+            "question_id": "2c4db4398ecff7e4c1c335a2cb3864bfdc31df1a",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1910.03355",
+            "question_id": "eccbbe3684d0cf6b794cb4eef379bb1c8bcc33bf",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1910.07154",
+            "question_id": "e4ea0569b637d5f56f63e933b8f269695fe1a926",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 4,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1910.07924",
+            "question_id": "46aa61557c8d20b1223a30366a0704d7af68bbbe",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1910.10487",
+            "question_id": "ce8d8de78a21a3ba280b658ac898f73d0b52bf1b",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1910.10670",
+            "question_id": "da4d07645edaf7494a8cb5216150a00690da01f7",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1910.10762",
+            "question_id": "7c561db6847fb0416bca8a6cb5eebf689a4b1438",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 5,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1910.14589",
+            "question_id": "803babb71e1bdaf507847d6c712585f4128e9f47",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1911.01940",
+            "question_id": "26e32f24fe0c31ef25de78935daa479534b9dd58",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1911.03324",
+            "question_id": "c3ce95658eea1e62193570955f105839de3d7e2d",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1911.03353",
+            "question_id": "0b5a7ccf09810ff5a86162d502697d16b3536249",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 4,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1911.04474",
+            "question_id": "6e040e80f2da69d50386a90a38ed6d2fa4f77bbd",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1911.09241",
+            "question_id": "8f6b11413a19fe4639b3fba88fc6b3678286fa0c",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1911.10742",
+            "question_id": "397a1e851aab41c455c2b284f5e4947500d797f0",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1911.12237",
+            "question_id": "44bf3047ff7e5c6b727b2aaa0805dd66c907dcd6",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1912.11980",
+            "question_id": "a4cf0cf372f62b2dbc7f31c600c6c66246263328",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "2002.06851",
+            "question_id": "7561bd3b8ba7829b3a01ff07f9f3e93a7b8869cc",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "2002.08902",
+            "question_id": "3b8da74f5b359009d188cec02adfe4b9d46a768f",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "2002.09616",
+            "question_id": "fa5f5f58f6277a1e433f80c9a92a5629d6d9a271",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "2003.12660",
+            "question_id": "80bb07e553449bde9ac0ff35fcc718d7c161f2d4",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 5,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "2003.13016",
+            "question_id": "c19e9fd2f1c969e023fb99b74e78eb1f3db8e162",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "2003.13028",
+            "question_id": "bd53399be8ff59060792da4c8e42a7fc1e6cbd85",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "2004.01970",
+            "question_id": "da21bcaa8e3a9eadc8a5194fd57ae797e93c3049",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "2004.02105",
+            "question_id": "e25b73f700e8c958b64951f14a71bc60d225125c",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "2004.02214",
+            "question_id": "f7a27de3eb6447377eb48ef6d2201205ff943751",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "2004.02334",
+            "question_id": "23fe8431058f2a7b7588745766fc715f271aad07",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "2004.02401",
+            "question_id": "230f127e83ac62dd65fccf6b1a4960cf0f7316c7",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "rank_two_or_three"
+          }
+        ]
+      },
+      "evidence_stages": {
+        "hybrid_semantic_selector": {
+          "rank_two_or_three": 27,
+          "top_three": 22,
+          "rank_one": 22,
+          "retrieval": 9
+        },
+        "context_reserve": {
+          "rank_two_or_three": 27,
+          "rank_one": 22,
+          "retrieval": 9,
+          "top_three": 22
+        }
+      }
+    },
+    "new-papers": {
+      "questions": 30,
+      "shared_database": false,
+      "scores": {
+        "hybrid_semantic_selector": {
+          "first": 7,
+          "any": 11,
+          "cited_annotated_context": 23,
+          "first_gains": 0,
+          "first_losses": 0,
+          "any_gains": 0,
+          "any_losses": 0
+        },
+        "context_reserve": {
+          "first": 7,
+          "any": 10,
+          "cited_annotated_context": 23,
+          "first_gains": 0,
+          "first_losses": 0,
+          "any_gains": 0,
+          "any_losses": 1
+        }
+      },
+      "cases": {
+        "hybrid_semantic_selector": [
+          {
+            "paper_id": "1601.03313",
+            "question_id": "e6204daf4efeb752fdbd5c26e179efcb8ddd2807",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1602.03483",
+            "question_id": "7239c02a0dcc0c3c9d9cddb5e895bcf9cfcefee6",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1602.04341",
+            "question_id": "041529e15b70b21986adb781fd9b94b595e451ed",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 5,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1602.07563",
+            "question_id": "c5ea4da3c760ba89194ad807bc1ef60e1761429f",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1603.01547",
+            "question_id": "2ca3ca39d59f448e30be6798514709be7e3c62d8",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1603.03876",
+            "question_id": "47ffc9811b037613c9c4d1ec1e4f13c08396ed1c",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1603.08868",
+            "question_id": "38289bd9592db4d3670b65a0fef1fe8a309fee61",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1603.09381",
+            "question_id": "13fb28e8b7f34fe600b29fb842deef75608c1478",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1603.09405",
+            "question_id": "4dc4180127761e987c1043d5f8b94512bbe74d4f",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1604.02038",
+            "question_id": "bc8526d4805e2554adb2e9c01736d3f3a3b19895",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 4,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1604.05559",
+            "question_id": "06d5de706348dbe8c29bfacb68ce65a2c55d0391",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1605.04278",
+            "question_id": "7546125f43eec5b09a3368c95019cb2bf1478255",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1605.05156",
+            "question_id": "415014a5bcd83df52c9307ad16fab1f03d80f705",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1605.05166",
+            "question_id": "f264612db9096caf938bd8ee4085848143b34f81",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1605.05195",
+            "question_id": "deed225dfa94120fafcc522d4bfd9ea57085ef8d",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1606.07043",
+            "question_id": "ec8f39d32084996ab825debd7113c71daac38b06",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1606.07947",
+            "question_id": "e3c2b6fcf77a7b1c76add2e6e1420d07c29996ea",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1607.00167",
+            "question_id": "d97843afec733410d2c580b4ec98ebca5abf2631",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 2,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1607.07514",
+            "question_id": "d7e43a3db8616a106304ac04ba729c1fee78761d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1608.01972",
+            "question_id": "2973fe3f5b4bf70ada02ac4a9087dd156cc3016e",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1608.07836",
+            "question_id": "1b1849ad0bdd79c6645572849fe7873ec7bd7e6d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1609.02075",
+            "question_id": "4cb2e80da73ae36de372190b4c1c490b72977ef8",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1610.00479",
+            "question_id": "8c872236e4475d5d0969fb90d2df94589c7ab1c4",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1610.03807",
+            "question_id": "6157567c5614e1954b801431fec680f044e102c6",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1610.06510",
+            "question_id": "65c7a2b734dab51c4c81f722527424ff33b023f8",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1611.00440",
+            "question_id": "65b39676db60f914f29f74b7c1264422ee42ad5c",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1611.01116",
+            "question_id": "65e26b15e087bedb6e8782d91596b35e7454b16b",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1611.02378",
+            "question_id": "a9cae57f494deb0245b40217d699e9a22db0ea6e",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1611.04887",
+            "question_id": "101d7a355e8bf6d1860917876ee0b9971eae7a2f",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 6,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1611.06322",
+            "question_id": "1a6156189297b2fe17f174ef55cbd20341bb7dbf",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          }
+        ],
+        "context_reserve": [
+          {
+            "paper_id": "1601.03313",
+            "question_id": "e6204daf4efeb752fdbd5c26e179efcb8ddd2807",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1602.03483",
+            "question_id": "7239c02a0dcc0c3c9d9cddb5e895bcf9cfcefee6",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1602.04341",
+            "question_id": "041529e15b70b21986adb781fd9b94b595e451ed",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 5,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1602.07563",
+            "question_id": "c5ea4da3c760ba89194ad807bc1ef60e1761429f",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1603.01547",
+            "question_id": "2ca3ca39d59f448e30be6798514709be7e3c62d8",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1603.03876",
+            "question_id": "47ffc9811b037613c9c4d1ec1e4f13c08396ed1c",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1603.08868",
+            "question_id": "38289bd9592db4d3670b65a0fef1fe8a309fee61",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1603.09381",
+            "question_id": "13fb28e8b7f34fe600b29fb842deef75608c1478",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 6,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1603.09405",
+            "question_id": "4dc4180127761e987c1043d5f8b94512bbe74d4f",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1604.02038",
+            "question_id": "bc8526d4805e2554adb2e9c01736d3f3a3b19895",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 4,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1604.05559",
+            "question_id": "06d5de706348dbe8c29bfacb68ce65a2c55d0391",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 3,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1605.04278",
+            "question_id": "7546125f43eec5b09a3368c95019cb2bf1478255",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1605.05156",
+            "question_id": "415014a5bcd83df52c9307ad16fab1f03d80f705",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1605.05166",
+            "question_id": "f264612db9096caf938bd8ee4085848143b34f81",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1605.05195",
+            "question_id": "deed225dfa94120fafcc522d4bfd9ea57085ef8d",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 7,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1606.07043",
+            "question_id": "ec8f39d32084996ab825debd7113c71daac38b06",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1606.07947",
+            "question_id": "e3c2b6fcf77a7b1c76add2e6e1420d07c29996ea",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1607.00167",
+            "question_id": "d97843afec733410d2c580b4ec98ebca5abf2631",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 2,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1607.07514",
+            "question_id": "d7e43a3db8616a106304ac04ba729c1fee78761d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1608.01972",
+            "question_id": "2973fe3f5b4bf70ada02ac4a9087dd156cc3016e",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1608.07836",
+            "question_id": "1b1849ad0bdd79c6645572849fe7873ec7bd7e6d",
+            "first": false,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_two_or_three"
+          },
+          {
+            "paper_id": "1609.02075",
+            "question_id": "4cb2e80da73ae36de372190b4c1c490b72977ef8",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1610.00479",
+            "question_id": "8c872236e4475d5d0969fb90d2df94589c7ab1c4",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1610.03807",
+            "question_id": "6157567c5614e1954b801431fec680f044e102c6",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1610.06510",
+            "question_id": "65c7a2b734dab51c4c81f722527424ff33b023f8",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 8,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1611.00440",
+            "question_id": "65b39676db60f914f29f74b7c1264422ee42ad5c",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 3,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1611.01116",
+            "question_id": "65e26b15e087bedb6e8782d91596b35e7454b16b",
+            "first": true,
+            "any": true,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "rank_one"
+          },
+          {
+            "paper_id": "1611.02378",
+            "question_id": "a9cae57f494deb0245b40217d699e9a22db0ea6e",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          },
+          {
+            "paper_id": "1611.04887",
+            "question_id": "101d7a355e8bf6d1860917876ee0b9971eae7a2f",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": false,
+            "citations": 6,
+            "evidence_stage": "retrieval"
+          },
+          {
+            "paper_id": "1611.06322",
+            "question_id": "1a6156189297b2fe17f174ef55cbd20341bb7dbf",
+            "first": false,
+            "any": false,
+            "cited_annotated_context": true,
+            "citations": 8,
+            "evidence_stage": "top_three"
+          }
+        ]
+      },
+      "evidence_stages": {
+        "hybrid_semantic_selector": {
+          "rank_one": 7,
+          "retrieval": 7,
+          "rank_two_or_three": 4,
+          "top_three": 12
+        },
+        "context_reserve": {
+          "rank_one": 7,
+          "retrieval": 7,
+          "rank_two_or_three": 3,
+          "top_three": 13
+        }
+      }
+    }
+  },
+  "preserved_original_archives": [
+    {
+      "domain": "space",
+      "source_doi": "10.1038/s41586-024-07837-8",
+      "archive_sha256": "bb8eb5c9410b311dcfb316f86aba07fd278fade5faf1ca43e990333fb859d097",
+      "exact_expected_evidence": true,
+      "verified_citations": 8,
+      "assessment": "inconclusive"
+    },
+    {
+      "domain": "technology",
+      "source_doi": "10.3390/ma17143408",
+      "archive_sha256": "a9238027ffd1dc9ffefd5b7fd1d556dce6f68cacee04684b510d6dd6e8081759",
+      "exact_expected_evidence": true,
+      "verified_citations": 8,
+      "assessment": "inconclusive"
+    },
+    {
+      "domain": "observational_health",
+      "source_doi": "10.2196/10418",
+      "archive_sha256": "07a77f6f35f54aff53482049b82fab416236e871ec6d42cbefb1998442911cb7",
+      "exact_expected_evidence": true,
+      "verified_citations": 8,
+      "assessment": "inconclusive"
+    }
+  ],
+  "separate_development_probe": {
+    "questions": 38,
+    "paper_ids": [
+      "1902.09243",
+      "1903.03530",
+      "1903.09722",
+      "1903.11283",
+      "1903.11437",
+      "1904.01548",
+      "1904.07904",
+      "1904.10503",
+      "1905.12801",
+      "1906.06849",
+      "1906.07701",
+      "1907.03060",
+      "1907.03187",
+      "1907.06292",
+      "1908.05828",
+      "1908.08345",
+      "1909.00326",
+      "1909.01296",
+      "1909.01383",
+      "1909.07575",
+      "1909.08089",
+      "1909.11687",
+      "1910.05603",
+      "1910.08293",
+      "1911.00841",
+      "1912.01214",
+      "2001.05865",
+      "2002.01320",
+      "2002.01984",
+      "2002.03407",
+      "2002.04181",
+      "2002.07306",
+      "2002.11910",
+      "2003.04642",
+      "2003.11562",
+      "2004.01853",
+      "2004.03354",
+      "2004.04721"
+    ],
+    "scores": {
+      "model_v1": {
+        "first": 13,
+        "any": 18,
+        "loss": 0
+      },
+      "two_plus_context": {
+        "first": 13,
+        "any": 21,
+        "loss": 1
+      },
+      "two_plus_sentence": {
+        "first": 13,
+        "any": 18,
+        "loss": 0
+      },
+      "two_plus_lex": {
+        "first": 13,
+        "any": 18,
+        "loss": 1
+      },
+      "two_plus_focus": {
+        "first": 13,
+        "any": 19,
+        "loss": 0
+      },
+      "two_plus_fusion": {
+        "first": 13,
+        "any": 20,
+        "loss": 0
+      },
+      "focused": {
+        "first": 13,
+        "any": 21,
+        "loss": 0
+      },
+      "fusion": {
+        "first": 13,
+        "any": 22,
+        "loss": 0
+      }
+    }
+  }
+}

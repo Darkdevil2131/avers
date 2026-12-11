@@ -28,10 +28,10 @@ def read_papers():
         return json.loads(archive.extractfile(member).read())
 
 
-def select_cases(papers, count):
+def select_cases(papers, count, *, topics=TOPICS):
     cases = []
     for paper_id, paper in sorted(papers.items()):
-        if not TOPICS.search(paper['title']):
+        if topics is not None and not topics.search(paper['title']):
             continue
         paragraphs = [s for block in paper['full_text'] for s in
                       [block.get('section_name'), *block['paragraphs']] if s]
