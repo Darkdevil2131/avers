@@ -19,7 +19,7 @@ FEATURES = (
     'additional_query_coverage', 'paragraph_score_delta',
     *('delta_' + name for name in prior_features.FEATURES),
 )
-MAX_CHALLENGERS = 12
+MAX_CHALLENGERS = 24
 
 
 def identity(row):
@@ -33,7 +33,7 @@ def options(citations, question):
         return primary, findings, []
     by_key = {identity(row): i for i, (row, _, _) in enumerate(ranked)}
     held = {identity(row) for row in findings}
-    contexts = {ranked[by_key[key]][1] for key in held}
+    contexts = {ranked[by_key[identity(row)]][1] for row in findings[:2]}
     old = by_key[identity(findings[2])]
     ask = terms(question)
     seen = terms(findings[0]['statement']) | terms(findings[1]['statement'])

@@ -64,6 +64,30 @@ def test_report_download_is_citation_scoped_tenant_scoped_and_integrity_checked(
     assert api.get(root + f"/sources/{uncited}/original").status_code == 404
     assert corrupt in manifest
     assert api.get(root + f"/sources/{corrupt}/original").status_code == 409
+    structured = f"/projects/{pid}/sources"
+    approved = api.get(f"{structured}/{cited}/document").raise_for_status().json()
+    assert base64.b64decode(approved["original_xml_base64"]) == RAW
+    assert api.get(f"{structured}/{cited}/document",
+                   headers={"Authorization": "Bearer " + KEYS["bob"]}).status_code == 404
+    blocked = api.get(f"{structured}/{corrupt}/document").raise_for_status().json()
+    assert blocked["identity_status"] == "matched"
+    assert "original_xml_base64" not in blocked
+
+
+def test_structured_source_retains_metadata_without_verified_archive(tmp_path):
+    api = client(tmp_path)
+    pid = project(api)
+    with api.app.state.storage.connect() as db:
+        article = api.app.state.storage.add_source(db, pid, {
+            "url": "https://example.org/unconfirmed-archive",
+            "text": "Software fixture for retained normalized source metadata.",
+            "license_status": LICENSE, "origin": "europepmc_fulltext",
+            "document": dict(meta(), identity_status="not_reported", locations=[]),
+        }, "alice")["id"]
+    reply = api.get(f"/projects/{pid}/sources/{article}/document").raise_for_status().json()
+    assert reply["identity_status"] == "not_reported"
+    assert reply["locations"] == []
+    assert "original_xml_base64" not in reply
 
 
 def test_document_archive_size_is_specific_to_the_uploaded_pdf():

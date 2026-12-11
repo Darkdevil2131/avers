@@ -81,6 +81,12 @@ def migrate(dsn):
             db.execute(sql.SQL('CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON {} FOR EACH ROW EXECUTE FUNCTION ares_immutable()').format(name))
         db.execute('REVOKE INSERT,UPDATE ON schema_versions FROM ares_app,ares_worker')
         db.execute('REVOKE INSERT,UPDATE ON memberships,projects FROM ares_worker')
+        db.execute('REVOKE DELETE ON memberships FROM PUBLIC,ares_worker')
+        db.execute('GRANT DELETE ON memberships TO ares_app')
+        db.execute('DROP POLICY IF EXISTS revoke_non_owner ON memberships')
+        db.execute("""CREATE POLICY revoke_non_owner ON memberships FOR DELETE TO ares_app
+                      USING (ares_is_owner(project_id) AND role IN ('editor','viewer')
+                             AND username<>current_setting('ares.user',true))""")
 
 if __name__=='__main__':
     migrate(os.environ['ARES_ADMIN_DATABASE'])

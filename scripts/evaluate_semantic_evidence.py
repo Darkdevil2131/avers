@@ -339,7 +339,7 @@ def compare(cases, *, shared, workers=1, comparison="all"):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh'))
+    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh', 'slot-confirm'))
     cli.add_argument('output', type=Path)
     cli.add_argument('--train-dev-archive', type=Path)
     cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage', 'sparse', 'integrated', 'protected', 'pairwise', 'guarded'), default='all')
@@ -356,9 +356,9 @@ if __name__ == '__main__':
     else:
         papers = read_papers()
         corpus = select_cases(papers, 110)
-        if args.split in ('new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh'):
+        if args.split in ('new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh', 'slot-confirm'):
             already_used = {row['paper_id'] for row in corpus}
-            for _ in range({'new-papers': 0, 'fresh-papers': 1, 'coverage-fresh': 2, 'sparse-fresh': 3, 'integrated-fresh': 4, 'pairwise-fresh': 5, 'slot-fresh': 6}[args.split]):
+            for _ in range({'new-papers': 0, 'fresh-papers': 1, 'coverage-fresh': 2, 'sparse-fresh': 3, 'integrated-fresh': 4, 'pairwise-fresh': 5, 'slot-fresh': 6, 'slot-confirm': 7}[args.split]):
                 prior_new = select_cases({key: value for key, value in papers.items() if key not in already_used},
                                          30, topics=None)
                 already_used.update(row['paper_id'] for row in prior_new)
@@ -374,7 +374,7 @@ if __name__ == '__main__':
             json.dump(manifest, stream, indent=2)
             stream.write('\n')
         raise SystemExit(0)
-    if args.split in ('fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh') and not args.manifest:
+    if args.split in ('fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh', 'pairwise-fresh', 'slot-fresh', 'slot-confirm') and not args.manifest:
         cli.error('Fresh splits require --manifest from an earlier --freeze-only invocation')
     identity = implementation_identity()
     started_at = datetime.now(timezone.utc).isoformat()

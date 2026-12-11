@@ -12,16 +12,19 @@ fewer than three incumbent findings or multiple sources means no change. The
 learner predicts the gain/loss of a third-slot replacement, not the truth of a
 statement. Model inputs describe the two alternatives and the question. It
 uses the same local cross-encoder scores as the incumbent and does not add
-model calls. Repeated exact text and passages from an already represented
-paragraph cannot occupy the slot.
+model calls. Repeated exact text and passages from either protected finding’s
+paragraph cannot occupy the third slot.
 
 - Fit only on 64 distinct papers from the official training split, using real
   authenticated queue reports. Labels & exact text matching stay offline.
 - Calibrate the cutoff on 40 separate official development papers. A cutoff
-  is accepted there only when it adds at least one match and drops none. If no
-  threshold meets that rule, the selector returns the incumbent unchanged.
+  is accepted there only when it adds at least one match and drops none. The
+  first average-utility fit abstained; the updated development comparison also
+  tries a decisive-outcome fit and two bounded text-ranking rules. Model family
+  and cutoff are both chosen on development only. If no option meets the rule,
+  the selector returns the incumbent unchanged.
 - Lock fit and calibration before scoring the fixed 30 and 80 and a new sealed
-  30. The latter excludes the original 110 and six prior fresh cohorts. Reject
+  30. The confirmation set excludes the original 110 and seven prior fresh cohorts. Reject
   overlapping paper IDs, question IDs, normalized questions or source hashes.
 - Verify same citation coordinates, first two findings and output size case by
   case. Publish added matches, lost matches and how often the third slot moves.

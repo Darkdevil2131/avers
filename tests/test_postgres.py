@@ -162,3 +162,23 @@ def test_postgres_concurrent_draft_retry(monkeypatch):
             check_draft_retry(api, external=False)
     finally:
         PRINCIPAL.reset(context)
+
+
+def test_owner_can_revoke_editor_in_postgres():
+    from ares.api import create_app
+    from ares.postgres import PRINCIPAL
+    from test_api import check_membership_revocation
+
+    app = create_app(os.environ["ARES_TEST_POSTGRES"],
+                     {"alice": "a" * 40, "bob": "b" * 40, "charlie": "c" * 40},
+                     auto_process=False)
+    project = check_membership_revocation(app)
+    token = PRINCIPAL.set("bob")
+    try:
+        with app.state.storage.connect() as db:
+            assert db.execute("SELECT id FROM projects WHERE id=?", (project,)).fetchone() is None
+            assert not db.execute(
+                "SELECT has_table_privilege('ares_worker','memberships','DELETE')"
+            ).fetchone()[0]
+    finally:
+        PRINCIPAL.reset(token)

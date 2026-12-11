@@ -1,3 +1,4 @@
+from base64 import b64decode
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -99,6 +100,7 @@ def test_pdf_upload_ocr_provenance_and_download(tmp_path):
     source_root = prefix + f'/sources/{source_id}'
     document = api.get(source_root + '/document').json()
     assert document['original_sha256'] == sha256(raw).hexdigest()
+    assert b64decode(document['original_content_base64']) == raw
     assert [(page['page'], page['method']) for page in document['locations']] == [
         (1, 'text_layer'), (2, 'ocr'),
     ]

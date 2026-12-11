@@ -6,6 +6,7 @@ on:
       - 'scripts/guarded_slot_candidate.py'
       - 'scripts/train_guarded_slot.py'
       - 'docs/slot-fresh-cohort.json'
+      - 'docs/slot-confirm-cohort.json'
       - '.github/workflows/guarded-slot.yml'
 permissions:
   contents: read
@@ -46,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        corpus: [target, other, slot-fresh, original-archives]
+        corpus: [target, other, slot-confirm, original-archives]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -67,8 +68,8 @@ jobs:
           ARES_SLOT_ARTIFACT: /tmp/fit/slot-model.json
         run: |
           extra=()
-          if [[ "$CORPUS" == slot-fresh ]]; then
-            extra=(--manifest docs/slot-fresh-cohort.json)
+          if [[ "$CORPUS" == slot-confirm ]]; then
+            extra=(--manifest docs/slot-confirm-cohort.json)
           elif [[ "$CORPUS" == original-archives ]]; then
             mkdir -p /tmp/originals
             for id in 11424479 11277989 6329418; do
