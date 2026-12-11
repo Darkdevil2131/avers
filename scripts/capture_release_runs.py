@@ -14,7 +14,7 @@ import httpx
 
 from ares.providers import retry_after_seconds
 from ares.replay import MAX_BUNDLE_BYTES, replay_markdown
-from scripts.export_release_outputs import SAFE_ID, STATUSES, require
+from scripts.export_release_outputs import SAFE_ID, STATUSES, require, verify_capture_pair
 from scripts.score_release_evaluation import HASH, digest, locked_rows, timestamp
 
 MAX_CASES = 256
@@ -24,7 +24,6 @@ MAX_EVENT_PAGES = 8
 MAX_GET_ATTEMPTS = 3
 MAX_RETRY_DELAY = 120
 MAX_BATCH_RETRY_SLEEP = 1800
-MATCHED_REPORT_FIELDS = ("run_id", "question", "citations", "findings", "claim_screen", "collection")
 
 
 def loopback_origin(value):
@@ -118,13 +117,11 @@ class Capture:
         report, replay = json.loads(report_raw), json.loads(replay_raw)
         replay_markdown(replay)
         stable = replay["report"]
-        require(stable["run_id"] == run_id and all(stable.get(f) == report.get(f) for f in MATCHED_REPORT_FIELDS),
-                "Report and replay do not match the assigned run")
+        require(stable["run_id"] == run_id, "Report and replay do not match the assigned run")
+        verify_capture_pair(stable, report)
         claim = stable.get("reviewed_claim") or {}
         require(claim.get("statement") == case["claim"] and claim.get("claim_id") == run.get("claim_id"),
                 "Run is not linked to the frozen claim")
-        require(not report.get("outdated_sources") and not report.get("review_links_changed")
-                and not report.get("reclassified_sources"), "Saved report has changed source or review context")
         screen = stable.get("claim_screen")
         if screen:
             model = screen.get("model_sha256")
