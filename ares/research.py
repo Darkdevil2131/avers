@@ -8,7 +8,7 @@ from time import perf_counter
 from .crossref import search_abstracts
 from .database import now
 from .source_trace import NONPRIMARY, load_trace
-from . import anchored_ranker, sample_table
+from . import anchored_ranker, protected_evidence, sample_table
 from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_claim
 from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
@@ -204,6 +204,13 @@ class ResearchEngine:
                     return [dbs.add_source(db, run["project_id"], record, "research_worker")["id"]
                             for record in records]
 
+            use_protected_recovery = (
+                self.finding_policy == protected_evidence.POLICY and evidence_only
+                and run_selected_claim is None and not claimed["external"] and not imaging_target and not paired_steps
+            )
+            search_passages = (protected_evidence.wrapped_hybrid_search(hybrid_search)
+                               if use_protected_recovery else hybrid_search)
+
             def retrieve_passages():
                 event("retrieval_started", {})
                 with dbs.connect() as db:
@@ -213,7 +220,7 @@ class ResearchEngine:
                     backfill = self.passage_backfill
                     if backfill and self.finding_policy == anchored_ranker.POLICY:
                         backfill = 'anchored-v1'
-                    passages,retrieval = hybrid_search(dbs, db, run["project_id"], retrieval_question, diversify=True,
+                    passages,retrieval = search_passages(dbs, db, run["project_id"], retrieval_question, diversify=True,
                                                        backfill_sparse=backfill,
                                                        **({"exclude_digest": excluded_draft, "exclude_draft_inputs": True} if excluded_draft else {}))
                     if paired_steps:
@@ -573,6 +580,8 @@ class ResearchEngine:
             inference, proposals, rejected = (investigation[k] for k in ("inference", "proposals", "rejected"))
             comparison, summary = synthesis["comparison"], synthesis["summary"]
             count = comparison["study_identifiers"]
+            follow_up_evidence = (protected_evidence.follow_up(citations, run["question"])
+                                  if use_protected_recovery and not stopped() else None)
             sample_statement = draft["quote"] if draft else ""
             sample_cell = sample_table.review_action(
                 sample_request, citations, sample_table_documents, statement=sample_statement,
@@ -648,6 +657,8 @@ class ResearchEngine:
                     ],
                     "created_at": now(),
                 }
+                if use_protected_recovery:
+                    report["supplemental_finding"] = follow_up_evidence
                 if specialist_domain:
                     report["domain_specialist"] = result["specialist"]
                     report["domain_provenance_critic"] = result["provenance_critic"]
@@ -748,6 +759,10 @@ class ResearchEngine:
                         pages = ", ".join(f"{item['page']} ({item['method']})" for item in citation["pdf_pages"])
                         lines += [f"PDF pages: {pages}", ""]
                 lines += ["## Extracted candidate findings", ""]+[f"- [{f['citation']}] {f['statement']}" for f in findings]
+                if follow_up_evidence:
+                    lines += ["", "## Additional candidate for verification", "",
+                              f"[{follow_up_evidence['citation']}] {follow_up_evidence['statement']}",
+                              "This extra quote does not replace a finding or change the assessment.", ""]
                 for finding in findings:
                     for field, value in finding['reported_exposure'].items():
                         label = field.replace('_', ' ')

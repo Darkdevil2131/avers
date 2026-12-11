@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'ares/protected_evidence.py'
       - 'scripts/integrated_evidence_candidate.py'
       - 'scripts/evaluate_semantic_evidence.py'
       - 'scripts/evaluate_semantic_originals.py'
@@ -44,7 +45,7 @@ jobs:
             for id in 11424479 11277989 6329418; do
               curl -fsSL --retry 2 --max-time 60 "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A$id" -o "/tmp/originals/PMC$id.xml"
             done
-            python -m scripts.evaluate_semantic_originals /tmp/originals /tmp/integrated.json --integrated
+            python -m scripts.evaluate_semantic_originals /tmp/originals /tmp/integrated.json --protected
           else
             extra=()
             if [[ "$SPLIT" == dev ]]; then
@@ -53,7 +54,7 @@ jobs:
             elif [[ "$SPLIT" == integrated-fresh ]]; then
               extra=(--manifest docs/integrated-evidence-cohort.json)
             fi
-            python -m scripts.evaluate_semantic_evidence "$SPLIT" /tmp/integrated.json --comparison integrated --workers 2 "${extra[@]}"
+            python -m scripts.evaluate_semantic_evidence "$SPLIT" /tmp/integrated.json --comparison protected --workers 2 "${extra[@]}"
           fi
       - uses: actions/upload-artifact@v4
         if: always()

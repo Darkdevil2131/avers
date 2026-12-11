@@ -34,3 +34,24 @@ publishes case coordinates, hashes, paired gains/losses and runtime separately
 from verdicts. Reproduce locally with prepared models and the commands in the
 workflow. The fresh manifest was frozen before running that cohort; labels
 stay in scoring, not in the authenticated work requests.
+
+## Fix: keep recovered evidence separate
+
+The first combined candidate allowed one sentence replacement. On the fixed
+30-paper run, that dropped one previously correct selection even though it
+found all 30 annotated passages. That candidate is not used for serving.
+
+Set `ARES_FINDING_SELECTOR=integrated-protected-v2` on a test worker to preview
+the corrected flow. It keeps all three original selected findings against the
+semantic incumbent and shows at most one separately labeled source quote from
+up to two appended windows. The report and replay reference the same citation
+and offsets. The extra quote never counts toward the primary top-three score,
+a scientific verdict, or a model proposal. Set the prior selector to revert.
+The default selector is unchanged. Recovery is scoped to evidence-only queries
+against existing sources; discovery, selected-draft analyses and generation
+keep their existing path. For the new option those paths use the semantic
+incumbent without supplemental recovery.
+
+The protected workflow checks identical primary results on every paired case
+and reports the additional quote's relevance separately. A software check can
+confirm those invariants without certifying independent scientific accuracy.

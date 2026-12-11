@@ -333,6 +333,14 @@ export function App() {
                   <details><summary>Search strategy and queries</summary>{report.collection.queries.map((item,i)=><div key={i}><p>{item.strategy}: {item.query}</p>{item.reason && <p>{item.reason}</p>}{item.provider && <p>Metadata provider: {item.provider}</p>}{item.fallback_used && <p>Europe PMC was unavailable or returned an invalid response; the fallback was used.</p>}</div>)}</details>
                 </section>}
                 {report.findings?.length > 0 && <section><h3>Extracted candidate findings</h3><p>Exact source statements. Scientific meaning and study context still require review.</p>{report.findings.map((f,i)=><article className="citation" key={i}><span>{f.citation} · {f.method}</span><blockquote>{f.statement}</blockquote><p>Measurements found: {f.measurements.join(', ')||'none'}</p><ReportedExposure values={f.reported_exposure}/></article>)}</section>}
+                {report.supplemental_finding && <section aria-label="Additional candidate for verification">
+                  <h3>Additional candidate for verification</h3>
+                  <p>Recovered from the same source. This does not replace a finding or change the assessment.</p>
+                  <article className="citation">
+                    <a href={'#passage-'+report.supplemental_finding.citation}>[{report.supplemental_finding.citation}]</a>
+                    <blockquote>{report.supplemental_finding.statement}</blockquote>
+                  </article>
+                </section>}
                 {report.evidence_next_steps?.length > 0 && <section aria-label="Evidence gaps and next actions">
                   <h3>Evidence gaps and next actions</h3>
                   <ol>{report.evidence_next_steps.map((step,i)=><li key={step.code+i}>

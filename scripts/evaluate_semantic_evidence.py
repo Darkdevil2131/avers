@@ -17,7 +17,7 @@ from threading import Barrier
 
 from fastapi.testclient import TestClient
 
-from ares import anchored_ranker, research, semantic_evidence_ranker, study_ranker
+from ares import anchored_ranker, protected_evidence, research, semantic_evidence_ranker, study_ranker
 from ares.agents import finding_candidates
 from ares.api import create_app
 from ares.replay import verify_findings
@@ -132,7 +132,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                     assert f['source_id'] == citation['source_id'] == source_id
                     assert citation['start_offset'] <= start < end <= citation['end_offset']
                     assert f['statement'] == case['source']['text'][start:end]
-                if policy in (semantic_evidence_ranker.POLICY, *EXPERIMENTS):
+                if policy in (semantic_evidence_ranker.POLICY, protected_evidence.POLICY, *EXPERIMENTS):
                     assert not findings or all(f['method'] == policy for f in findings)
                     # Verify every original selected span, plus replay selected representatives.
                     if i in replay_sample:
@@ -143,7 +143,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                 cited = any(min(end, c['end_offset']) - max(start, c['start_offset']) >= 30
                             for c in report['citations'] for start, end in spans)
                 audit = {}
-                if policy in (semantic_evidence_ranker.POLICY, *EXPERIMENTS):
+                if policy in (semantic_evidence_ranker.POLICY, protected_evidence.POLICY, *EXPERIMENTS):
                     citations = report['citations']
                     primary, eligible = semantic_evidence_ranker.eligible_candidates(citations, case['question'])
                     raw = finding_candidates(primary, case['question'], require_query_term=False)
@@ -153,6 +153,22 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                     assert trace['policy'] in (coverage_candidate.POLICY, sparse_candidate.POLICY, integrated.POLICY)
                     assert 0 <= trace['added'] <= 2 and len(report['citations']) <= 8
                     audit['coverage_experiment'] = trace
+                if policy == protected_evidence.POLICY:
+                    recovery = report['retrieval'].get('protected_recovery', {'added': 0})
+                    additional = report.get('supplemental_finding')
+                    assert 0 <= recovery['added'] <= 2 and len(report['citations']) <= 8
+                    if additional:
+                        c = evidence[additional['citation']]
+                        left, right = additional['start_offset'], additional['end_offset']
+                        assert c['source_id'] == additional['source_id'] == source_id
+                        assert c['coverage_origin'] == protected_evidence.POLICY
+                        assert c['start_offset'] <= left < right <= c['end_offset']
+                        assert case['source']['text'][left:right] == additional['statement']
+                        # Keep the extra item out of the unchanged top-three metric.
+                        assert any((f['start_offset'], f['end_offset']) == (left, right) for f in findings) is False
+                    audit['protected_recovery'] = recovery
+                    audit['additional_candidate_exact'] = bool(additional and match(case, additional))
+                    audit['additional_candidate_shown'] = bool(additional)
                 audit['citation_coordinates'] = [(c['start_offset'], c['end_offset'],
                                                   hashlib.sha256(c['quote'].encode()).hexdigest())
                                                  for c in report['citations']]
@@ -224,6 +240,8 @@ def compare(cases, *, shared, workers=1, comparison="all"):
         policies = (policies[-1], ('sparse_dense', semantic_evidence_ranker.POLICY, True, False))
     elif comparison == 'integrated':
         policies = (policies[1], policies[-1], ('integrated', integrated.POLICY, True, False))
+    elif comparison == 'protected':
+        policies = (policies[-1], ('protected', protected_evidence.POLICY, True, False))
     runtimes = {}
     for name, policy, hybrid, wider in policies:
         coverage = name if name in {'lexical_coverage', 'sparse_dense', 'integrated'} else None
@@ -268,6 +286,13 @@ def compare(cases, *, shared, workers=1, comparison="all"):
             assert audit['added'] == sum(audit[k] for k in ('dense_only', 'lexical_only', 'both'))
             protected = previous['selected_spans'][:2]
             assert new['selected_spans'][:len(protected)] == protected
+    if comparison == 'protected':
+        for previous, new in zip(base, outputs['protected'], strict=True):
+            audit = new['protected_recovery']
+            original, combined = previous['citation_coordinates'], new['citation_coordinates']
+            assert combined[:len(original)] == original
+            assert len(combined) == len(original) + audit['added'] <= 8
+            assert new['selected_spans'] == previous['selected_spans']
     scores = {}
     for name, rows in outputs.items():
         assert [(r['paper_id'], r['question_id']) for r in rows] == [
@@ -276,6 +301,10 @@ def compare(cases, *, shared, workers=1, comparison="all"):
                         for metric in ('first', 'any', 'cited_annotated_context')}
         scores[name]['selected_spans'] = sum(len(r['selected_spans']) for r in rows)
         scores[name]['unmatched_selections'] = sum(r['unmatched_selections'] for r in rows)
+        if name == 'protected':
+            scores[name]['additional_candidates_shown'] = sum(r['additional_candidate_shown'] for r in rows)
+            scores[name]['additional_candidate_exact'] = sum(r['additional_candidate_exact'] for r in rows)
+            scores[name]['additional_only_match'] = sum(r['additional_candidate_exact'] and not r['any'] for r in rows)
         for metric in ('first', 'any'):
             scores[name][metric+'_gains'] = sum(b[metric] and not a[metric] for a, b in zip(base, rows, strict=True))
             scores[name][metric+'_losses'] = sum(a[metric] and not b[metric] for a, b in zip(base, rows, strict=True))
@@ -290,7 +319,7 @@ if __name__ == '__main__':
     cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers', 'coverage-fresh', 'sparse-fresh', 'integrated-fresh'))
     cli.add_argument('output', type=Path)
     cli.add_argument('--train-dev-archive', type=Path)
-    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage', 'sparse', 'integrated'), default='all')
+    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint', 'coverage', 'sparse', 'integrated', 'protected'), default='all')
     cli.add_argument('--freeze-only', action='store_true', help='Write the label-free cohort manifest without running workers')
     cli.add_argument('--manifest', type=Path, help='Require an exact match to a predeclared cohort')
     cli.add_argument('--workers', type=int, choices=(1, 2, 3, 4), default=1)
@@ -353,9 +382,11 @@ if __name__ == '__main__':
         result['coverage_policy'] = coverage_candidate.POLICY
     if args.comparison == 'sparse':
         result['coverage_policy'] = sparse_candidate.POLICY
+    if args.comparison == 'protected':
+        result['protected_sha256'] = protected_evidence.load_model()[1]
     if args.comparison == 'integrated':
         result['integrated_sha256'] = integrated.load_model()[1]
-    if args.comparison in ('joint', 'coverage', 'sparse', 'integrated') and args.split in ('target', 'other'):
+    if args.comparison in ('joint', 'coverage', 'sparse', 'integrated', 'protected') and args.split in ('target', 'other'):
         reference = Path(__file__).resolve().parents[1] / 'docs/context-reserve-results-2026-12-10.json'
         result['historical_baseline_reproduction'] = baseline_agreement(result, json.loads(reference.read_text()))
     with args.output.open('x', encoding='utf-8') as fh:
