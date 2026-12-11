@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'ares/evidence_review_reserve.py'
+      - 'ares/review_quote_export.py'
+      - 'ares/report_export.py'
       - 'ares/research.py'
       - 'ares/replay.py'
       - 'ares/study_ranker.py'

@@ -27,6 +27,9 @@ def export_markdown(saved, payload, changed, review_links_changed=False, *, recl
     if review_links_changed:
         lines += ['> WARNING: Reviewed evidence was added after this assessment. Run research again to include it.', '']
     lines += [saved, '']
+    from .review_quote_export import optional_quote_lines, optional_quote_projection
+    lines += optional_quote_lines(optional_quote_projection(
+        payload, stale=bool(changed or reclassified or review_links_changed)))
     traces = [c for c in payload.get('citations', []) if c.get('source_trace')]
     if traces:
         lines += ['## Source provenance', '']

@@ -1,5 +1,11 @@
 # Joint sentence and local context experiment
 
+This document records the PR #112 experiment. Its acceptance checklist is
+historical: subsequent retrieval experiments are described in
+[Lexical passage coverage](LEXICAL_PASSAGE_COVERAGE.md) and
+[Sparse dense recall](SPARSE_DENSE_RECALL.md). The result receipt below was
+completed before those later experiments and does not replace their results.
+
 This review branch starts at `409b8f49747dbab2014dd1ceec941a0a370158c6`.
 The serving default remains `scifact-study-v2`. The candidate is registered
 only inside the isolated evaluator and removed on exit. No deployment or
@@ -66,15 +72,46 @@ recorded in each result. Workers receive only the question and uploaded
 public source; labels remain in the evaluator. Failures abort the run and
 cannot be counted as correct abstentions.
 
-## Measured development result
+## Measured result: reject promotion
 
-The 40-question official development run reproduced 14/40 first and 20/40
-any matches for the incumbent semantic selector. The joint candidate also
-returned 14/40 and 20/40, with no paired first/any gains or losses. Its
-worker time increased from 194.35 to 242.38 seconds on this cloud workspace.
-The fixed and fresh CI replays are recorded separately; no candidate has
-been promoted. These timings include this workload and runtime conditions,
-not a general performance guarantee.
+| Cohort | Existing semantic first / any | Joint first / any | First gains / losses | Any gains / losses |
+| --- | ---: | ---: | ---: | ---: |
+| Official development, 40 | 14/40 / 20/40 | 14/40 / 20/40 | 0 / 0 | 0 / 0 |
+| Fixed 30 | 10/30 / 20/30 | 10/30 / 19/30 | 0 / 0 | 0 / 1 |
+| Fixed separate 80 | 22/80 / 49/80 | 20/80 / 50/80 | 1 / 3 | 1 / 0 |
+| Predeclared fresh 30 | 11/30 / 18/30 | 10/30 / 18/30 | 0 / 1 | 0 / 0 |
+
+The production selector (`scifact-study-v2`) with the same hybrid retrieval
+scored 7/30 first and 12/30 any, 16/80 and 28/80, and 4/30 and 11/30 on
+the fresh cohort. This is not its older lexical configuration. The existing
+semantic selector is also still opt-in.
+
+All 110 historical semantic case results reproduced exactly, including
+stage, paper/question identity and model/corpus hashes. The fixed baseline
+still has 31 eligible-but-unselected misses and 10 retrieval misses. The
+candidate changes those to 31 and 10 in total, exchanging one top-three
+loss on the 30 for one gain on the 80. First-choice quality regresses.
+The new 30 contains 4 baseline ranking misses and 8 retrieval misses.
+No capture or eligibility failure appeared in these particular cohorts.
+
+| Cohort | Existing / candidate unmatched selections | Existing / candidate aggregate worker seconds |
+| --- | ---: | ---: |
+| Fixed 30 | 62/90 / 63/90 | 55.29 / 65.81 |
+| Separate 80 | 178/240 / 178/240 | 273.90 / 322.25 |
+| Fresh 30 | 67/90 / 67/90 | 97.83 / 115.59 |
+
+Unmatched means outside annotated paragraphs, not a qualified scientific
+false-positive label. Runtime is workload-specific; wall times and all
+selected offsets/hashes are retained in the [case-level receipt](joint-context-results-2026-12-11.json).
+The development run also increased worker time from 194.35 to 242.38 seconds
+in the cloud workspace. The candidate has no generalizable demonstrated
+gain and must not become a serving option. These cohorts have now been
+inspected; reuse is regression testing, not new untouched acceptance.
+
+The receipt preserves the original [GitHub measurement run](https://github.com/Darkdevil2131/avers/actions/runs/48719323333).
+Later commits add automatic historical reproduction checks and the same
+known-original regression runner; they do not alter candidate scoring.
+Current-head CI reruns all four cohorts plus the original-source checks.
 
 ## Acceptance status
 
@@ -82,8 +119,9 @@ not a general performance guarantee.
   tests passed and production build completed in the cloud workspace.
 - Verified: candidate software boundary tests, including the authenticated
   API/queue, exact offsets, invalid scores and exclusion of unverified text.
-- Verified: separate official development replay; paired fixed/fresh CI
-  measurements are being attached.
+- Verified: official development and fixed/fresh paired measurements;
+  exact 110-case historical baseline reproduction.
+- Failed: candidate promotion criterion, due to the measured regressions.
 - Verified: first PR revision passed PostgreSQL isolation, backup restore,
   authenticated browser/queued-worker checks, container and core PR gate.
 - Verified: 484 backend tests passed / 9 skipped in the cloud workspace;
@@ -96,3 +134,16 @@ not a general performance guarantee.
   separate work; the ranking candidate cannot recover absent passages.
 - Blocked: independent qualified reviewers and an authorized permanent
   zero-cost intended host. No provisioning, merge or deployment is authorized.
+
+Reproduce the original-source citation checks after obtaining the three
+licensed PMC XML snapshots named `PMC11424479.xml`, `PMC11277989.xml`, and
+`PMC6329418.xml` (the CI job contains the exact official URLs):
+
+```sh
+python -m scripts.evaluate_semantic_originals /path/to/authorized-archives /tmp/joint-originals.json
+```
+
+Independent stance macro-F1, false contradictions, citation acceptance by
+qualified reviewers, whole-draft recall, real 30-job PostgreSQL inference
+capacity, and intended-host recovery remain unverified. Green CI does not
+close any of those gates.
