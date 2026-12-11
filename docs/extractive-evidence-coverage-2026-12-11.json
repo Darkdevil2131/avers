@@ -1,0 +1,1004 @@
+{
+  "dataset": "QASPER v0.3 test",
+  "dataset_sha256": "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72",
+  "scope": "Locked citation replay; exact annotated fragments, not complete scientific answers.",
+  "reports": [
+    {
+      "mode": "answer-span",
+      "split": "other",
+      "source_receipt_sha256": "002c967c9bfbd05d4942eb0731000e03d4cf59d0f3fe3eb727ed062af671756e",
+      "questions_verified": 80,
+      "scores_verified": {
+        "hybrid_semantic_selector": {
+          "first": 22,
+          "any": 49
+        },
+        "answer-span": {
+          "first": 22,
+          "any": 49
+        }
+      },
+      "counts": {
+        "no_extractive_label": 24,
+        "aligned": 55,
+        "complete_in_citations": 41,
+        "complete_across_eligible_quotes": 36,
+        "complete_in_one_eligible_quote": 27,
+        "extractive_not_aligned": 1
+      },
+      "stages": {
+        "hybrid_semantic_selector": {
+          "lost_at_candidate_eligibility": 5,
+          "not_in_locked_citations": 14,
+          "eligible_complete_quote_not_selected": 15,
+          "complete_quote_ranked_lower": 9,
+          "complete_first": 3,
+          "eligible_fragments_only": 9
+        },
+        "answer-span": {
+          "lost_at_candidate_eligibility": 5,
+          "not_in_locked_citations": 14,
+          "complete_quote_ranked_lower": 10,
+          "complete_first": 3,
+          "eligible_complete_quote_not_selected": 14,
+          "eligible_fragments_only": 9
+        }
+      },
+      "paired_changes": {
+        "first_gains": 0,
+        "first_losses": 0,
+        "any_single_gains": 1,
+        "any_single_losses": 0,
+        "combined_gains": 1,
+        "combined_losses": 0
+      },
+      "actionable_cases": [
+        {
+          "paper_id": "1804.09692",
+          "question_id": "389ff1927ba9fc8bac50959fc09f30c2143cc14e",
+          "question_sha256": "658d5e72d4ecb06d4ce0779594d4006575a86fb6253fc08e554dbda824c82bac",
+          "complete_candidate_coordinates": [
+            [
+              21551,
+              21723,
+              "909bf16f40fefd7189dc7b02a50f00bfd4d2794055da85cfbff6e4e37d8617ad"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1805.04579",
+          "question_id": "6a20a3220c4edad758b912e2d3e5b99b0b295d96",
+          "question_sha256": "c427c13752221691a7045a844dd428c5e5c34f9384bf42a2ffc5bf6b8f42e8db",
+          "complete_candidate_coordinates": [
+            [
+              4499,
+              4616,
+              "de2d55060abc47f95bf0b92193d3a0210391f76dad0000d3dd1f2222b2e3f14a"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1811.00127",
+          "question_id": "f93bad406e004014618dd64f6c604b1a9ee6a371",
+          "question_sha256": "94c1283a8b936efeb4646084705bd43853b970781abd4895985f34adb5ce0c38",
+          "complete_candidate_coordinates": [
+            [
+              10677,
+              10893,
+              "933a28dc6b652b5c128d0d95b19223a7cbcb3436b209254e91ed318daba03e31"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1901.05415",
+          "question_id": "78f8dad0f1acf024f69b3218b2d204b8019bb0d2",
+          "question_sha256": "68d79a7a5a85d13eeb0617c0e086f30c6f58fc83176e5d456758ab0f06b787b3",
+          "complete_candidate_coordinates": [
+            [
+              13078,
+              13136,
+              "3bb8c7d9152ddd08364038468a6aa0ab608dd2267b7f7c87eb756f624575bc3f"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1903.02930",
+          "question_id": "9b868c7d17852f46a8fe725f24cb9548fdbd2b05",
+          "question_sha256": "0dd0f61cf37f476573128278948c9a786954443cf678a6de0ee6644f1b1be255",
+          "complete_candidate_coordinates": [
+            [
+              5858,
+              5979,
+              "618c5a75f02fe801d0f4ad7cdba1ff29582284d8504f0e0cf872b62ca54c5383"
+            ],
+            [
+              7385,
+              7550,
+              "1802da663178324bc9abcbf1c7e9537906f30fca20e271580b7d7ef684a6716a"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1906.05506",
+          "question_id": "00db191facf903cef18fb1727d1cab638c277e0a",
+          "question_sha256": "77e82a070152db1594abb8b2ffd6667bd5e25dab7719e57c3ac7632130760a24",
+          "complete_candidate_coordinates": [
+            [
+              12234,
+              12326,
+              "2460956fe42c96e9a98c14978ee5326180c876756beea7f0b9ffcd621122a944"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1906.05685",
+          "question_id": "d2d9c7177728987d9e8b0c44549bbe03c8c00ef2",
+          "question_sha256": "c27c24a8d282ba2ab0aafc0229c8bb82fb81730f0dc387eb7182ea64ab4d38e0",
+          "complete_candidate_coordinates": [
+            [
+              12250,
+              12467,
+              "b191928857e36a24e4a597bb2fa6755f84aade3b72a9ee97f5d54d3abcc9b929"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1906.08584",
+          "question_id": "9686f3ff011bc6e3913c329c6a5671932c27e63e",
+          "question_sha256": "eff34dd89be973ab33632683bb1286d083bc4f6f8286ee9d9a25a255d44f5289",
+          "complete_candidate_coordinates": [
+            [
+              3619,
+              3868,
+              "b28da2db94df5cde7cf32eb19aef1f38bebd2bb27ac1b314368d244c2cef5e04"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1907.12984",
+          "question_id": "f3b4e52ba962a0004064132d123fd9b78d9e12e2",
+          "question_sha256": "164889020b4486d8c3aa5f1298f7af725931a80a9f8ec6f4dd1af229bd0d2f23",
+          "complete_candidate_coordinates": [
+            [
+              17639,
+              17816,
+              "db895300f49c8247a9f324cef558f5f9cdd7a748a4a204cac566cdb3da5b7bee"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1908.05925",
+          "question_id": "ff3e93b9b5f08775ebd1a7408d7f0ed2f6942dde",
+          "question_sha256": "795b2a323a841ba6edb028dd60d67fa199447455827e5972fcefa63a8dc04916",
+          "complete_candidate_coordinates": [
+            [
+              16501,
+              16597,
+              "37e119d22a6427ffcecaee28e0187c1331d2056fce5e209d7e54a844065f928f"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1908.08788",
+          "question_id": "15aeda407ae3912419fd89211cdb98989d9cde58",
+          "question_sha256": "fb7cdfd462c6300371ee2279550d5d137def0d6a8ae369bf09f0ff2d062cca8d",
+          "complete_candidate_coordinates": [
+            [
+              8402,
+              8547,
+              "bb037ced5e3163ce39f1a538776a1b092aec6e75e074ac909c607ceae7fc2a86"
+            ],
+            [
+              13628,
+              13778,
+              "54e733f5e57c66a0e9aba96a8b1c913c35a171bfa28edbe5fec3fe8466fc80a4"
+            ],
+            [
+              13974,
+              14184,
+              "b72dc3d562eb1f43669b29f3eda415bdf99dd7c22a8bd253dd73fe88ea4f4339"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1908.08917",
+          "question_id": "89414ef7fcb2709c47827f30a556f543b9a9e6e0",
+          "question_sha256": "4d4888b2de088adf3956e3781d34dedbed966d6c39e5d0e84fa7ca1f7af20576",
+          "complete_candidate_coordinates": [
+            [
+              11617,
+              12015,
+              "79bf3cd5d1150252bb870f3f849d9050c635b66881f6fe55d2ef677f31c5f42f"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1908.10149",
+          "question_id": "d418bf6595b1b51a114f28ac8a6909c278838aeb",
+          "question_sha256": "7a8edecb3252781accb4dbbb1a17a4b5b00e2f642596f45854dd3cd05133d093",
+          "complete_candidate_coordinates": [
+            [
+              5336,
+              5425,
+              "9daa166e90ae64ffc10aafc0812fb6191cb2f5d4bd2cb2cb84c9924da4453f05"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1908.11053",
+          "question_id": "17fd6deb9e10707f9d1b70165dedb045e1889aac",
+          "question_sha256": "f84a61143c84b0a021283d17ba21b466511ab8b23f7c91268891483814f651ac",
+          "complete_candidate_coordinates": [
+            [
+              17719,
+              17814,
+              "03ff1e3173d78ae530b76e738861d7e1952ff1ce37a0b207b4c4770f9159a469"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1909.00437",
+          "question_id": "b70e4c49300dc3eab18e907ab903afd2a0c6075a",
+          "question_sha256": "fb84ad5dda4d1e86268a5a83e3f99afa7b847b6a95352b5d5559f38656ea56b1",
+          "complete_candidate_coordinates": [
+            [
+              11368,
+              11543,
+              "f5a044b8d413bd2bd18224e5743def4f5bc8d489a5b97c1589735204b279274e"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1909.01860",
+          "question_id": "6167618e0c53964f3a706758bdf5e807bc5d7760",
+          "question_sha256": "f950f50139065066da419d404d1e16076afb2951e48e3cfe339f6cf78b30b705",
+          "complete_candidate_coordinates": [
+            [
+              13075,
+              13193,
+              "911a40bf038e10222daa10b56f4672cbda8a143acb9e3e4b59548c2a9e6e3701"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1909.06708",
+          "question_id": "2711ae6dd532d136295c95253dbf202e37ecd3e7",
+          "question_sha256": "31354eba67a0dfb87cf1eb5298fcd7d40395624bd6aca3ee085c56bfbee1431a",
+          "complete_candidate_coordinates": [
+            [
+              8454,
+              8561,
+              "8d116cdbc125976544b9f2949c6aa2af6dec7dd725f5cd372734f18f7739de8c"
+            ],
+            [
+              8563,
+              8782,
+              "e5956a0d75809331cd34e2d2dee3a46a81c3ee00ff9e3fffead4701e0f2106a2"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1910.07924",
+          "question_id": "46aa61557c8d20b1223a30366a0704d7af68bbbe",
+          "question_sha256": "2f2ee4c22b5b8a88b375bb00464c400f3260fedb5c1e7b778181d6dcb39df098",
+          "complete_candidate_coordinates": [
+            [
+              10608,
+              10727,
+              "6890b55fde6973dcd97efe0b85a2d40199518dd77344b543c3c2ba452e02bd5f"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1910.14589",
+          "question_id": "803babb71e1bdaf507847d6c712585f4128e9f47",
+          "question_sha256": "a85e0babfba8c74e921009d97a4d21c1a3f6282842c0e670625df74b20a02608",
+          "complete_candidate_coordinates": [
+            [
+              16946,
+              17067,
+              "16362839422931e208a28679af6a415110c62d5eef3f2c301f4c32ccc2d16249"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1911.03353",
+          "question_id": "0b5a7ccf09810ff5a86162d502697d16b3536249",
+          "question_sha256": "15330e45affd5f6c2d2a43ab1b76fb0fed727e7de88690a6d9d748996a80deae",
+          "complete_candidate_coordinates": [
+            [
+              3523,
+              3628,
+              "f9e17256e5ca81abc2162d5e3db55165d0b5649ec0270c8f1d622e8f10d45e16"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1911.10742",
+          "question_id": "397a1e851aab41c455c2b284f5e4947500d797f0",
+          "question_sha256": "2431e0e9f2c56ae713d9564a2ad3b3f4bcf636fce861b6a1011b5b6768847e40",
+          "complete_candidate_coordinates": [
+            [
+              13884,
+              13921,
+              "db46d866915b5839142181750e816f16726974148b0146c393af86cc2390255b"
+            ],
+            [
+              14178,
+              14334,
+              "4bade72a2f06c4e0270606d435b57d383648056100299053644a0369b869e7cf"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1912.11980",
+          "question_id": "a4cf0cf372f62b2dbc7f31c600c6c66246263328",
+          "question_sha256": "76264ea0fedaee15262e714dc105e8176380021f0fb521c23937c9c35bffcca5",
+          "complete_candidate_coordinates": [
+            [
+              17611,
+              17671,
+              "712180e6c9ef814b80a3edfd4b45035deb147d6732ac08b05dd5518804de5cac"
+            ],
+            [
+              17672,
+              17776,
+              "8418a2c307ff6e29462c342be6c25b6b3d2693f6692a99690aac084eb9012392"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "2003.13028",
+          "question_id": "bd53399be8ff59060792da4c8e42a7fc1e6cbd85",
+          "question_sha256": "e3d3728d4f3a884aeccc725849e90b5223a441340945f5de34b75e0fc104f2e5",
+          "complete_candidate_coordinates": [
+            [
+              21857,
+              21993,
+              "35396d172ed8e32f4054539192b0a9e1e1bbc9feb3ea3b3e87888fe599e3bf97"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "2004.02334",
+          "question_id": "23fe8431058f2a7b7588745766fc715f271aad07",
+          "question_sha256": "3ba271f236c4f8d51313290e2f3b1f84663f14f865f729c6f4941ab8da08c7d2",
+          "complete_candidate_coordinates": [
+            [
+              13091,
+              13203,
+              "12897f2b048485c0914c854067e34b00d2be9788a74dd179cbe17bd89729fd14"
+            ],
+            [
+              13204,
+              13294,
+              "e38cf86133a67eeef121401dd9f1b60ed23bbba94c604a5f1179c05ad4cd9146"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        }
+      ]
+    },
+    {
+      "mode": "answer-order",
+      "split": "other",
+      "source_receipt_sha256": "53110fbd3c8c9c8e74cb38cd32cbcb9875ccff13a9629fa76237f579196fe8d4",
+      "questions_verified": 80,
+      "scores_verified": {
+        "hybrid_semantic_selector": {
+          "first": 22,
+          "any": 49
+        },
+        "answer-order": {
+          "first": 22,
+          "any": 49
+        }
+      },
+      "counts": {
+        "no_extractive_label": 24,
+        "aligned": 55,
+        "complete_in_citations": 41,
+        "complete_across_eligible_quotes": 36,
+        "complete_in_one_eligible_quote": 27,
+        "extractive_not_aligned": 1
+      },
+      "stages": {
+        "hybrid_semantic_selector": {
+          "lost_at_candidate_eligibility": 5,
+          "not_in_locked_citations": 14,
+          "eligible_complete_quote_not_selected": 15,
+          "complete_quote_ranked_lower": 9,
+          "complete_first": 3,
+          "eligible_fragments_only": 9
+        },
+        "answer-order": {
+          "lost_at_candidate_eligibility": 5,
+          "not_in_locked_citations": 14,
+          "eligible_complete_quote_not_selected": 15,
+          "complete_quote_ranked_lower": 9,
+          "complete_first": 3,
+          "eligible_fragments_only": 9
+        }
+      },
+      "paired_changes": {
+        "first_gains": 0,
+        "first_losses": 0,
+        "any_single_gains": 0,
+        "any_single_losses": 0,
+        "combined_gains": 0,
+        "combined_losses": 0
+      },
+      "actionable_cases": [
+        {
+          "paper_id": "1804.09692",
+          "question_id": "389ff1927ba9fc8bac50959fc09f30c2143cc14e",
+          "question_sha256": "658d5e72d4ecb06d4ce0779594d4006575a86fb6253fc08e554dbda824c82bac",
+          "complete_candidate_coordinates": [
+            [
+              21551,
+              21723,
+              "909bf16f40fefd7189dc7b02a50f00bfd4d2794055da85cfbff6e4e37d8617ad"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1805.04579",
+          "question_id": "6a20a3220c4edad758b912e2d3e5b99b0b295d96",
+          "question_sha256": "c427c13752221691a7045a844dd428c5e5c34f9384bf42a2ffc5bf6b8f42e8db",
+          "complete_candidate_coordinates": [
+            [
+              4499,
+              4616,
+              "de2d55060abc47f95bf0b92193d3a0210391f76dad0000d3dd1f2222b2e3f14a"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1811.00127",
+          "question_id": "f93bad406e004014618dd64f6c604b1a9ee6a371",
+          "question_sha256": "94c1283a8b936efeb4646084705bd43853b970781abd4895985f34adb5ce0c38",
+          "complete_candidate_coordinates": [
+            [
+              10677,
+              10893,
+              "933a28dc6b652b5c128d0d95b19223a7cbcb3436b209254e91ed318daba03e31"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1901.05415",
+          "question_id": "78f8dad0f1acf024f69b3218b2d204b8019bb0d2",
+          "question_sha256": "68d79a7a5a85d13eeb0617c0e086f30c6f58fc83176e5d456758ab0f06b787b3",
+          "complete_candidate_coordinates": [
+            [
+              13078,
+              13136,
+              "3bb8c7d9152ddd08364038468a6aa0ab608dd2267b7f7c87eb756f624575bc3f"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1903.02930",
+          "question_id": "9b868c7d17852f46a8fe725f24cb9548fdbd2b05",
+          "question_sha256": "0dd0f61cf37f476573128278948c9a786954443cf678a6de0ee6644f1b1be255",
+          "complete_candidate_coordinates": [
+            [
+              5858,
+              5979,
+              "618c5a75f02fe801d0f4ad7cdba1ff29582284d8504f0e0cf872b62ca54c5383"
+            ],
+            [
+              7385,
+              7550,
+              "1802da663178324bc9abcbf1c7e9537906f30fca20e271580b7d7ef684a6716a"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1906.05506",
+          "question_id": "00db191facf903cef18fb1727d1cab638c277e0a",
+          "question_sha256": "77e82a070152db1594abb8b2ffd6667bd5e25dab7719e57c3ac7632130760a24",
+          "complete_candidate_coordinates": [
+            [
+              12234,
+              12326,
+              "2460956fe42c96e9a98c14978ee5326180c876756beea7f0b9ffcd621122a944"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1906.05685",
+          "question_id": "d2d9c7177728987d9e8b0c44549bbe03c8c00ef2",
+          "question_sha256": "c27c24a8d282ba2ab0aafc0229c8bb82fb81730f0dc387eb7182ea64ab4d38e0",
+          "complete_candidate_coordinates": [
+            [
+              12250,
+              12467,
+              "b191928857e36a24e4a597bb2fa6755f84aade3b72a9ee97f5d54d3abcc9b929"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1906.08584",
+          "question_id": "9686f3ff011bc6e3913c329c6a5671932c27e63e",
+          "question_sha256": "eff34dd89be973ab33632683bb1286d083bc4f6f8286ee9d9a25a255d44f5289",
+          "complete_candidate_coordinates": [
+            [
+              3619,
+              3868,
+              "b28da2db94df5cde7cf32eb19aef1f38bebd2bb27ac1b314368d244c2cef5e04"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1907.12984",
+          "question_id": "f3b4e52ba962a0004064132d123fd9b78d9e12e2",
+          "question_sha256": "164889020b4486d8c3aa5f1298f7af725931a80a9f8ec6f4dd1af229bd0d2f23",
+          "complete_candidate_coordinates": [
+            [
+              17639,
+              17816,
+              "db895300f49c8247a9f324cef558f5f9cdd7a748a4a204cac566cdb3da5b7bee"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1908.05925",
+          "question_id": "ff3e93b9b5f08775ebd1a7408d7f0ed2f6942dde",
+          "question_sha256": "795b2a323a841ba6edb028dd60d67fa199447455827e5972fcefa63a8dc04916",
+          "complete_candidate_coordinates": [
+            [
+              16501,
+              16597,
+              "37e119d22a6427ffcecaee28e0187c1331d2056fce5e209d7e54a844065f928f"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1908.08788",
+          "question_id": "15aeda407ae3912419fd89211cdb98989d9cde58",
+          "question_sha256": "fb7cdfd462c6300371ee2279550d5d137def0d6a8ae369bf09f0ff2d062cca8d",
+          "complete_candidate_coordinates": [
+            [
+              8402,
+              8547,
+              "bb037ced5e3163ce39f1a538776a1b092aec6e75e074ac909c607ceae7fc2a86"
+            ],
+            [
+              13628,
+              13778,
+              "54e733f5e57c66a0e9aba96a8b1c913c35a171bfa28edbe5fec3fe8466fc80a4"
+            ],
+            [
+              13974,
+              14184,
+              "b72dc3d562eb1f43669b29f3eda415bdf99dd7c22a8bd253dd73fe88ea4f4339"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1908.08917",
+          "question_id": "89414ef7fcb2709c47827f30a556f543b9a9e6e0",
+          "question_sha256": "4d4888b2de088adf3956e3781d34dedbed966d6c39e5d0e84fa7ca1f7af20576",
+          "complete_candidate_coordinates": [
+            [
+              11617,
+              12015,
+              "79bf3cd5d1150252bb870f3f849d9050c635b66881f6fe55d2ef677f31c5f42f"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1908.10149",
+          "question_id": "d418bf6595b1b51a114f28ac8a6909c278838aeb",
+          "question_sha256": "7a8edecb3252781accb4dbbb1a17a4b5b00e2f642596f45854dd3cd05133d093",
+          "complete_candidate_coordinates": [
+            [
+              5336,
+              5425,
+              "9daa166e90ae64ffc10aafc0812fb6191cb2f5d4bd2cb2cb84c9924da4453f05"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1908.11053",
+          "question_id": "17fd6deb9e10707f9d1b70165dedb045e1889aac",
+          "question_sha256": "f84a61143c84b0a021283d17ba21b466511ab8b23f7c91268891483814f651ac",
+          "complete_candidate_coordinates": [
+            [
+              17719,
+              17814,
+              "03ff1e3173d78ae530b76e738861d7e1952ff1ce37a0b207b4c4770f9159a469"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1909.00437",
+          "question_id": "b70e4c49300dc3eab18e907ab903afd2a0c6075a",
+          "question_sha256": "fb84ad5dda4d1e86268a5a83e3f99afa7b847b6a95352b5d5559f38656ea56b1",
+          "complete_candidate_coordinates": [
+            [
+              11368,
+              11543,
+              "f5a044b8d413bd2bd18224e5743def4f5bc8d489a5b97c1589735204b279274e"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1909.01860",
+          "question_id": "6167618e0c53964f3a706758bdf5e807bc5d7760",
+          "question_sha256": "f950f50139065066da419d404d1e16076afb2951e48e3cfe339f6cf78b30b705",
+          "complete_candidate_coordinates": [
+            [
+              13075,
+              13193,
+              "911a40bf038e10222daa10b56f4672cbda8a143acb9e3e4b59548c2a9e6e3701"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1909.06708",
+          "question_id": "2711ae6dd532d136295c95253dbf202e37ecd3e7",
+          "question_sha256": "31354eba67a0dfb87cf1eb5298fcd7d40395624bd6aca3ee085c56bfbee1431a",
+          "complete_candidate_coordinates": [
+            [
+              8454,
+              8561,
+              "8d116cdbc125976544b9f2949c6aa2af6dec7dd725f5cd372734f18f7739de8c"
+            ],
+            [
+              8563,
+              8782,
+              "e5956a0d75809331cd34e2d2dee3a46a81c3ee00ff9e3fffead4701e0f2106a2"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1910.07924",
+          "question_id": "46aa61557c8d20b1223a30366a0704d7af68bbbe",
+          "question_sha256": "2f2ee4c22b5b8a88b375bb00464c400f3260fedb5c1e7b778181d6dcb39df098",
+          "complete_candidate_coordinates": [
+            [
+              10608,
+              10727,
+              "6890b55fde6973dcd97efe0b85a2d40199518dd77344b543c3c2ba452e02bd5f"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1910.14589",
+          "question_id": "803babb71e1bdaf507847d6c712585f4128e9f47",
+          "question_sha256": "a85e0babfba8c74e921009d97a4d21c1a3f6282842c0e670625df74b20a02608",
+          "complete_candidate_coordinates": [
+            [
+              16946,
+              17067,
+              "16362839422931e208a28679af6a415110c62d5eef3f2c301f4c32ccc2d16249"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1911.03353",
+          "question_id": "0b5a7ccf09810ff5a86162d502697d16b3536249",
+          "question_sha256": "15330e45affd5f6c2d2a43ab1b76fb0fed727e7de88690a6d9d748996a80deae",
+          "complete_candidate_coordinates": [
+            [
+              3523,
+              3628,
+              "f9e17256e5ca81abc2162d5e3db55165d0b5649ec0270c8f1d622e8f10d45e16"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "1911.10742",
+          "question_id": "397a1e851aab41c455c2b284f5e4947500d797f0",
+          "question_sha256": "2431e0e9f2c56ae713d9564a2ad3b3f4bcf636fce861b6a1011b5b6768847e40",
+          "complete_candidate_coordinates": [
+            [
+              13884,
+              13921,
+              "db46d866915b5839142181750e816f16726974148b0146c393af86cc2390255b"
+            ],
+            [
+              14178,
+              14334,
+              "4bade72a2f06c4e0270606d435b57d383648056100299053644a0369b869e7cf"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "1912.11980",
+          "question_id": "a4cf0cf372f62b2dbc7f31c600c6c66246263328",
+          "question_sha256": "76264ea0fedaee15262e714dc105e8176380021f0fb521c23937c9c35bffcca5",
+          "complete_candidate_coordinates": [
+            [
+              17611,
+              17671,
+              "712180e6c9ef814b80a3edfd4b45035deb147d6732ac08b05dd5518804de5cac"
+            ],
+            [
+              17672,
+              17776,
+              "8418a2c307ff6e29462c342be6c25b6b3d2693f6692a99690aac084eb9012392"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "2003.13028",
+          "question_id": "bd53399be8ff59060792da4c8e42a7fc1e6cbd85",
+          "question_sha256": "e3d3728d4f3a884aeccc725849e90b5223a441340945f5de34b75e0fc104f2e5",
+          "complete_candidate_coordinates": [
+            [
+              21857,
+              21993,
+              "35396d172ed8e32f4054539192b0a9e1e1bbc9feb3ea3b3e87888fe599e3bf97"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        },
+        {
+          "paper_id": "2004.02334",
+          "question_id": "23fe8431058f2a7b7588745766fc715f271aad07",
+          "question_sha256": "3ba271f236c4f8d51313290e2f3b1f84663f14f865f729c6f4941ab8da08c7d2",
+          "complete_candidate_coordinates": [
+            [
+              13091,
+              13203,
+              "12897f2b048485c0914c854067e34b00d2be9788a74dd179cbe17bd89729fd14"
+            ],
+            [
+              13204,
+              13294,
+              "e38cf86133a67eeef121401dd9f1b60ed23bbba94c604a5f1179c05ad4cd9146"
+            ]
+          ],
+          "base_stage": "complete_quote_ranked_lower",
+          "candidate_stage": "complete_quote_ranked_lower"
+        }
+      ]
+    },
+    {
+      "mode": "answer-order",
+      "split": "qa-fresh",
+      "source_receipt_sha256": "e674bcc1ae3ba56b098f20e1153b3449cfebd5144a68536b5d2e878fb3d61485",
+      "questions_verified": 26,
+      "scores_verified": {
+        "hybrid_semantic_selector": {
+          "first": 9,
+          "any": 12
+        },
+        "answer-order": {
+          "first": 8,
+          "any": 12
+        }
+      },
+      "counts": {
+        "no_extractive_label": 11,
+        "aligned": 14,
+        "complete_in_citations": 12,
+        "complete_across_eligible_quotes": 12,
+        "complete_in_one_eligible_quote": 10,
+        "extractive_not_aligned": 1
+      },
+      "stages": {
+        "hybrid_semantic_selector": {
+          "eligible_complete_quote_not_selected": 7,
+          "not_in_locked_citations": 2,
+          "eligible_fragments_only": 2,
+          "complete_first": 3
+        },
+        "answer-order": {
+          "eligible_complete_quote_not_selected": 7,
+          "not_in_locked_citations": 2,
+          "eligible_fragments_only": 2,
+          "complete_first": 3
+        }
+      },
+      "paired_changes": {
+        "first_gains": 0,
+        "first_losses": 0,
+        "any_single_gains": 0,
+        "any_single_losses": 0,
+        "combined_gains": 0,
+        "combined_losses": 0
+      },
+      "actionable_cases": [
+        {
+          "paper_id": "2003.03131",
+          "question_id": "9186b2c5b7000ab7f15a46a47da73ea45544bace",
+          "question_sha256": "3f179959321e1a45c932ab40f3a73898e27db6c8f54d82f2e8193abc8f34f112",
+          "complete_candidate_coordinates": [
+            [
+              21201,
+              21380,
+              "bacc423609eb95d2720a135bf62dc342757a85f272d91a143798d9a452887336"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "2003.04978",
+          "question_id": "65c9aee2051ff7c47112b2aee0d928d9b6a8c2fe",
+          "question_sha256": "941ca7d98602fa61a9dbd5f20ab9a0d3287b82c91ad3f4c9dffb22f495f04183",
+          "complete_candidate_coordinates": [
+            [
+              32276,
+              32324,
+              "e9d7bd1e044a82e4fd873788efbe48e38eb109f0ce3af9940e75d4aa1f91858f"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "2003.12450",
+          "question_id": "1702985a3528e876bb19b8e223399729d778b4e4",
+          "question_sha256": "78188438e4fcffe0027edfee9a2539448832b6163db7db83d2fd93edcf6c9091",
+          "complete_candidate_coordinates": [
+            [
+              5215,
+              5404,
+              "f220c700627a7c180a7bcc2229b857d05267f81fe8d84bd335c3167ac551451d"
+            ],
+            [
+              5405,
+              5496,
+              "d34db50daeb74ffb58086b0e8db56706cb783d48f1bbfda2e71617787da57846"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "2004.02363",
+          "question_id": "37ac705166fa87dc74fe86575bf04bea56cc4930",
+          "question_sha256": "1d1146327c4c84268f3c028c1848b23b87090dc27a086aa7caf98926f3d349b2",
+          "complete_candidate_coordinates": [
+            [
+              10534,
+              10783,
+              "29f91839b2531b23aee4310af2192ed1233222c831c000a37c97581dd1683839"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "2004.03090",
+          "question_id": "25e6ba07285155266c3154d3e2ca1ae05c2f7f2d",
+          "question_sha256": "8281415ea6a9fadb7ebd29bedd0398cfbaab8d0ebb4b5df475ddfb2f9e51fe56",
+          "complete_candidate_coordinates": [
+            [
+              10797,
+              10944,
+              "b16990cdce0633add32d758fa9cf4ea39836bac6cd19162a3f8f4e650802a960"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "2004.04478",
+          "question_id": "468eb961215a554ace8088fa9097a7ad239f2d71",
+          "question_sha256": "edb8bc338e2bcf6a2c9bc909c4552ae67b2f790ea3fb9fe87e00addef2677f59",
+          "complete_candidate_coordinates": [
+            [
+              5863,
+              6017,
+              "324189415da19425da00523e462c5c541f0c54812e1b53fbb41139e9605c35eb"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        },
+        {
+          "paper_id": "2004.04498",
+          "question_id": "cf82251a6a5a77e29627560eb7c05c3eddc20825",
+          "question_sha256": "9704423273a393f5402de7f4e6eab48e12bc3a295364e7185a36fc089cd799ed",
+          "complete_candidate_coordinates": [
+            [
+              4534,
+              4746,
+              "39ebd2284db0ba5cdd891af17216553874b70cf633f677475301e0b79aa9954c"
+            ]
+          ],
+          "base_stage": "eligible_complete_quote_not_selected",
+          "candidate_stage": "eligible_complete_quote_not_selected"
+        }
+      ]
+    }
+  ]
+}
