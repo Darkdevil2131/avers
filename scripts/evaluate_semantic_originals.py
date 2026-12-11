@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ares import research, semantic_evidence_ranker, study_ranker
-from scripts import joint_context_candidate, sparse_dense_candidate
+from scripts import integrated_evidence_candidate as integrated, joint_context_candidate, sparse_dense_candidate
 from scripts.evaluate_semantic_evidence import implementation_identity
 from scripts.real_publication_reasoner_smoke import execute
 
@@ -16,27 +16,35 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archives', type=Path, help='Authorized original PMC XML snapshots')
     parser.add_argument('output', type=Path)
+    parser.add_argument('--integrated', action='store_true', help='Check coordinated retrieval and selection')
     parser.add_argument('--sparse', action='store_true', help='Compare the incumbent and sparse retrieval fallback')
     args = parser.parse_args()
     if args.output.exists():
         parser.error('Choose a new output path')
     os.environ.update(ARES_LEXICAL_ONLY='0', ARES_CLAIM_REVIEW='off', ARES_QUEUE_MODE='db')
     results = {}
-    comparisons = ((semantic_evidence_ranker, False), (semantic_evidence_ranker, True)) if args.sparse else (
-        (semantic_evidence_ranker, False), (joint_context_candidate, False))
+    if args.integrated and args.sparse:
+        parser.error('Select only one experiment')
+    variants = [(semantic_evidence_ranker, None)]
+    if args.integrated:
+        variants.append((integrated, integrated))
+    elif args.sparse:
+        variants.append((semantic_evidence_ranker, sparse_dense_candidate))
+    else:
+        variants.append((joint_context_candidate, None))
     original_search = research.hybrid_search
-    for module, sparse in comparisons:
+    for module, coverage in variants:
         os.environ['ARES_FINDING_SELECTOR'] = module.POLICY
-        experimental = module is joint_context_candidate
-        if sparse:
-            research.hybrid_search = sparse_dense_candidate.wrapped_hybrid_search(original_search)
+        experimental = module is not semantic_evidence_ranker
+        if coverage:
+            research.hybrid_search = coverage.wrapped_hybrid_search(original_search)
         if experimental:
             study_ranker.SELECTORS[module.POLICY] = (module.extract, module.load_model)
         try:
             with TemporaryDirectory(prefix='ares-semantic-originals-') as folder:
                 rows = execute(Path(folder), args.archives, modes=('evidence_only',))
             assert all(r['exact_expected_evidence'] and r['state'] == 'completed' for r in rows)
-            name = sparse_dense_candidate.POLICY if sparse else module.POLICY
+            name = coverage.POLICY if coverage else module.POLICY
             results[name] = {'selector_sha256': module.load_model()[1], 'cases': rows}
         finally:
             research.hybrid_search = original_search
