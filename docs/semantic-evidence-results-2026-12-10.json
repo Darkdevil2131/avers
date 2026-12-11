@@ -1,0 +1,370 @@
+{
+  "parent_sha": "30c038108963315db5c57d502e0f5c5ba0cc53be",
+  "scope": "Authenticated evidence-only runs on public QASPER. Location matches, not independently scored scientific conclusions.",
+  "model_identities": {
+    "selector_sha256": "467db3b6b2363515afb794ee08e34aa96476cd6db52f7eaf6bca621c7aa91306",
+    "reranker_sha256": "418f5e7668dd81b33fd7b5a09fe59c53448ca80b380dc754d7529d433ec428bb",
+    "embedding_sha256": "09697d311c5b7cc77ee81000158c5d2f41739328b5b0e12e43ab558130a70301",
+    "test_archive_sha256": "72a52a41193e2838b8074f80ac074b94f956b84886c36a61c58a7df4171bdd72"
+  },
+  "model_repository_revisions": {
+    "qdrant/all-MiniLM-L6-v2-onnx": "d13954661f83248295ba75c1ed411eef3b7b936e",
+    "Xenova/ms-marco-MiniLM-L-6-v2": "a09144355adeed5f58c8ed011d209bf8ee5a1fec"
+  },
+  "cohorts": {
+    "target": {
+      "questions": 30,
+      "shared_database": true,
+      "scores": {
+        "previous": {
+          "first": 9,
+          "any": 14,
+          "cited_annotated_context": 27,
+          "first_gains": 0,
+          "first_losses": 0,
+          "any_gains": 0,
+          "any_losses": 0
+        },
+        "hybrid_current_selector": {
+          "first": 7,
+          "any": 12,
+          "cited_annotated_context": 29,
+          "first_gains": 0,
+          "first_losses": 2,
+          "any_gains": 0,
+          "any_losses": 2
+        },
+        "hybrid_semantic_selector": {
+          "first": 10,
+          "any": 20,
+          "cited_annotated_context": 29,
+          "first_gains": 2,
+          "first_losses": 1,
+          "any_gains": 7,
+          "any_losses": 1
+        }
+      },
+      "bit_order": [
+        "previous",
+        "hybrid_current_selector",
+        "hybrid_semantic_selector"
+      ],
+      "columns": [
+        "paper_id",
+        "question_id",
+        "first_bits",
+        "any_bits",
+        "cited_context_bits",
+        "citations_by_arm"
+      ],
+      "cases": [
+        ["1603.00957", "55bafa0f7394163f4afd1d73340aac94c2d9f36c", 0, 4, 6, [ 8, 4, 4 ]],
+        ["1603.07252", "f2bcfdbebb418e7da165c19b8c7167719432ee48", 0, 0, 6, [ 8, 8, 8 ]],
+        ["1604.02201", "b210c3e48c15cdc8c47cf6f4b6eb1c29a1933654", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1606.02601", "2b75df325c98b761faf2fecf6e71ac7366eb15ea", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1606.02892", "2686e8d51caff9a19684e0c9984bcb5a1937d08d", 0, 4, 7, [ 8, 8, 8 ]],
+        ["1607.03895", "f0404673085517eea708c5e91f32fb0f7728fa08", 0, 4, 7, [ 8, 3, 3 ]],
+        ["1610.03955", "9b1382b44dc69f7ee20acf952f7ceb1c3ef83965", 4, 7, 7, [ 8, 8, 8 ]],
+        ["1610.07149", "97055ab0227ed6ac7a8eba558b94f01867bb9562", 4, 4, 7, [ 8, 8, 8 ]],
+        ["1610.09722", "742d5e182b57bfa5f589fde645717ed0ac3f49c2", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1611.01884", "05118578b46e9d93052e8a760019ca735d6513ab", 5, 5, 7, [ 8, 8, 8 ]],
+        ["1611.04234", "fcdbaa08cccda9968f3fd433c99338cc60f596a7", 0, 5, 7, [ 8, 6, 6 ]],
+        ["1612.02695", "bb7c80ab28c2aebfdd0bd90b22a55dbdf3a8ed5b", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1701.03578", "fc62549a8f0922c09996a119b2b6a8b5e829e989", 7, 7, 7, [ 8, 5, 5 ]],
+        ["1703.04357", "7cf44877dae8873139aede381fb9908dd0c546c4", 0, 4, 7, [ 3, 3, 3 ]],
+        ["1703.05320", "50bcbb730aa74637503c227f022a10f57d43f1f7", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1704.03279", "73d87f6ead32653a518fbe8cdebd81b4a3ffcac0", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1704.06851", "b78bb6fe817c2d4bc69236df998f546e94c3ee21", 1, 7, 7, [ 8, 8, 8 ]],
+        ["1704.08390", "7b76b8b69246525a48c0a8ca0c42db3319cd10a5", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1705.10272", "c7d3bccee59ab683e6bf047579bc6eab9de9d973", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1706.08568", "a526c63fc8dc1b79702b481b77e3922d7002d973", 0, 4, 7, [ 8, 8, 8 ]],
+        ["1707.02892", "5752c8d333afc1e6c666b18d1477c8f669b7a602", 0, 4, 7, [ 8, 3, 3 ]],
+        ["1707.05589", "58a3cfbbf209174fcffe44ce99840c758b448364", 0, 7, 7, [ 8, 8, 8 ]],
+        ["1707.07568", "79258cea30cd6c0662df4bb712bf667589498a1f", 0, 3, 7, [ 6, 5, 5 ]],
+        ["1708.01065", "4e63454275380787ebd0e38aa885977332ab33af", 7, 7, 7, [ 8, 4, 4 ]],
+        ["1708.05482", "9ea3669528c2b295f21770cb7f70d0c4b4389223", 0, 0, 1, [ 8, 3, 3 ]],
+        ["1708.07252", "22375aac4cbafd252436b756bdf492a05f97eed8", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1708.07690", "0bb97991fc297aa5aed784568de52d5b9121f920", 0, 7, 7, [ 8, 8, 8 ]],
+        ["1709.05295", "74cc0300e22f60232812019011a09df92bbec803", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1709.05453", "3a01dc85ac983002fd631f1c28fc1cbe16094c24", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1709.06136", "55e3daecaf8030ed627e037992402dd0a7dd67ff", 0, 0, 6, [ 8, 7, 7 ]]
+      ]
+    },
+    "other": {
+      "questions": 80,
+      "shared_database": false,
+      "scores": {
+        "previous": {
+          "first": 22,
+          "any": 35,
+          "cited_annotated_context": 68,
+          "first_gains": 0,
+          "first_losses": 0,
+          "any_gains": 0,
+          "any_losses": 0
+        },
+        "hybrid_current_selector": {
+          "first": 16,
+          "any": 28,
+          "cited_annotated_context": 71,
+          "first_gains": 4,
+          "first_losses": 10,
+          "any_gains": 5,
+          "any_losses": 12
+        },
+        "hybrid_semantic_selector": {
+          "first": 22,
+          "any": 49,
+          "cited_annotated_context": 71,
+          "first_gains": 9,
+          "first_losses": 9,
+          "any_gains": 19,
+          "any_losses": 5
+        }
+      },
+      "bit_order": [
+        "previous",
+        "hybrid_current_selector",
+        "hybrid_semantic_selector"
+      ],
+      "columns": [
+        "paper_id",
+        "question_id",
+        "first_bits",
+        "any_bits",
+        "cited_context_bits",
+        "citations_by_arm"
+      ],
+      "cases": [
+        ["1710.01789", "64c45fdb536ae294cf06716ac20d08b5fdb7944d", 3, 7, 7, [ 8, 3, 3 ]],
+        ["1710.06923", "00e4c9aa87411dfc5455fc92f10e5c9266e7b95e", 0, 0, 6, [ 7, 7, 7 ]],
+        ["1710.11027", "2d92ae6b36567e7edb6afdd72f97b06ac144fbdf", 0, 1, 7, [ 8, 8, 8 ]],
+        ["1710.11334", "2288f567d2f5cfbfc5097d8eddf9abd238ffbe25", 3, 7, 7, [ 4, 3, 3 ]],
+        ["1711.04964", "8d3f79620592d040f9f055b4fce0f73cc45aab63", 4, 4, 7, [ 8, 8, 8 ]],
+        ["1801.03615", "68f1df3fb0703ff694a055d23e7ec3f6fb449b8d", 0, 0, 1, [ 8, 4, 4 ]],
+        ["1802.02614", "8da8c4651979a4b1d1d3008c1f77bc7e9397183b", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1804.09692", "389ff1927ba9fc8bac50959fc09f30c2143cc14e", 0, 0, 7, [ 8, 3, 3 ]],
+        ["1805.00195", "d206f2cbcc3d2a6bd0ccaa3b57fece396159f609", 0, 6, 7, [ 8, 8, 8 ]],
+        ["1805.04579", "6a20a3220c4edad758b912e2d3e5b99b0b295d96", 0, 4, 7, [ 8, 8, 8 ]],
+        ["1805.07882", "3eb107f35f4f5f5f527a93ffb487aa2e3fe51efd", 0, 0, 0, [ 8, 8, 8 ]],
+        ["1805.09960", "74a17eb3bf1d4f36e2db1459a342c529b9785f6e", 6, 7, 7, [ 5, 8, 8 ]],
+        ["1806.09652", "1f053f338df6d238cb163af1a0b1b073e749ed8a", 5, 7, 7, [ 8, 8, 8 ]],
+        ["1808.09180", "e4f2d59030b17867449cf5456118ab722296bebd", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1808.10006", "5d0a3f8ca3882f87773cf8c2ef1b4f72b9cc241e", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1809.00129", "bd817a520a62ddd77e65e74e5a7e9006cdfb19b3", 3, 7, 7, [ 8, 8, 8 ]],
+        ["1809.02208", "c8cf20afd75eb583aef70fcb508c4f7e37f234e1", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1810.02268", "ae2142ee9e093ce485025168f4bcb3da4602739d", 0, 1, 7, [ 8, 8, 8 ]],
+        ["1811.00127", "f93bad406e004014618dd64f6c604b1a9ee6a371", 0, 0, 6, [ 8, 8, 8 ]],
+        ["1901.01590", "3499d5feeb3a45411d8e893516adbdc14e72002a", 0, 6, 7, [ 8, 7, 7 ]],
+        ["1901.05415", "78f8dad0f1acf024f69b3218b2d204b8019bb0d2", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1902.04094", "6b1a6517b343fdb79f246955091ff25e440b9511", 0, 4, 7, [ 5, 3, 3 ]],
+        ["1903.02930", "9b868c7d17852f46a8fe725f24cb9548fdbd2b05", 7, 7, 7, [ 6, 6, 6 ]],
+        ["1903.10318", "a6603305f4fd3dd0010ac31243c40999a116537e", 0, 4, 7, [ 7, 8, 8 ]],
+        ["1905.00840", "756a8a9125e6984e0ca768b653c6c760efa3db66", 7, 7, 7, [ 8, 3, 3 ]],
+        ["1905.05644", "b948bb86855b2c0bfc8fad88ff1e29cd94bb6ada", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1906.00424", "0715d510359eb4c851cf063c8b3a0c61b8a8edc0", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1906.01749", "44435fbd4087fa711835d267036b6a1f82336a22", 0, 5, 7, [ 8, 8, 8 ]],
+        ["1906.05506", "00db191facf903cef18fb1727d1cab638c277e0a", 0, 4, 7, [ 8, 8, 8 ]],
+        ["1906.05685", "d2d9c7177728987d9e8b0c44549bbe03c8c00ef2", 0, 4, 6, [ 8, 8, 8 ]],
+        ["1906.08584", "9686f3ff011bc6e3913c329c6a5671932c27e63e", 1, 5, 7, [ 8, 8, 8 ]],
+        ["1907.01339", "b065a3f598560fdeba447f0a100dd6c963586268", 5, 5, 7, [ 8, 8, 8 ]],
+        ["1907.10676", "cbb3c1c1e6e1818b6480f929f1c299eaa5ffd07a", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1907.12984", "f3b4e52ba962a0004064132d123fd9b78d9e12e2", 1, 5, 7, [ 8, 8, 8 ]],
+        ["1908.05731", "8701ec7345ccc2c35eca4e132a8e16d58585cd63", 0, 4, 7, [ 8, 8, 8 ]],
+        ["1908.05758", "a9eb8039431e2cb885cfcf96eb58c0675b36b3bd", 6, 7, 7, [ 8, 8, 8 ]],
+        ["1908.05925", "ff3e93b9b5f08775ebd1a7408d7f0ed2f6942dde", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1908.06259", "fea9b4d136156f23a88e5c7841874a467f2ba86d", 0, 4, 7, [ 8, 8, 8 ]],
+        ["1908.08788", "15aeda407ae3912419fd89211cdb98989d9cde58", 0, 4, 7, [ 8, 8, 8 ]],
+        ["1908.08917", "89414ef7fcb2709c47827f30a556f543b9a9e6e0", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1908.10149", "d418bf6595b1b51a114f28ac8a6909c278838aeb", 0, 0, 6, [ 8, 8, 8 ]],
+        ["1908.10461", "b2dc0c813da92cf13d86528bd32c12286ec9b9cd", 0, 0, 1, [ 8, 8, 8 ]],
+        ["1908.11053", "17fd6deb9e10707f9d1b70165dedb045e1889aac", 0, 0, 7, [ 2, 8, 8 ]],
+        ["1908.11664", "ec70c7c560e08cff2820bad93f5216bc0a469f5a", 0, 0, 1, [ 8, 3, 3 ]],
+        ["1909.00369", "361f330d3232681f1a13c6d59abb6c18246e7b35", 4, 4, 7, [ 8, 8, 8 ]],
+        ["1909.00437", "b70e4c49300dc3eab18e907ab903afd2a0c6075a", 4, 4, 7, [ 8, 8, 8 ]],
+        ["1909.01860", "6167618e0c53964f3a706758bdf5e807bc5d7760", 0, 4, 6, [ 8, 8, 8 ]],
+        ["1909.02322", "ee19fd54997f2eec7c87c7d4a2169026fe208285", 0, 0, 1, [ 8, 3, 3 ]],
+        ["1909.03087", "78c7318b2218b906a67d8854f3e511034075f79a", 2, 2, 7, [ 8, 8, 8 ]],
+        ["1909.06708", "2711ae6dd532d136295c95253dbf202e37ecd3e7", 7, 7, 7, [ 4, 8, 8 ]],
+        ["1909.11706", "ff36168caf48161db7039e3bd4732cef31d4de99", 2, 7, 7, [ 8, 8, 8 ]],
+        ["1909.12016", "568466c62dd73a025bfd9643417cdb7a611f23a1", 4, 5, 7, [ 8, 8, 8 ]],
+        ["1909.13466", "54b25223ab32bf8d9205eaa8a570e99c683f0077", 0, 0, 0, [ 8, 8, 8 ]],
+        ["1910.03177", "2c4db4398ecff7e4c1c335a2cb3864bfdc31df1a", 0, 4, 7, [ 8, 8, 8 ]],
+        ["1910.03355", "eccbbe3684d0cf6b794cb4eef379bb1c8bcc33bf", 5, 7, 7, [ 8, 8, 8 ]],
+        ["1910.07154", "e4ea0569b637d5f56f63e933b8f269695fe1a926", 0, 0, 0, [ 8, 4, 4 ]],
+        ["1910.07924", "46aa61557c8d20b1223a30366a0704d7af68bbbe", 0, 1, 7, [ 8, 8, 8 ]],
+        ["1910.10487", "ce8d8de78a21a3ba280b658ac898f73d0b52bf1b", 4, 7, 7, [ 8, 7, 7 ]],
+        ["1910.10670", "da4d07645edaf7494a8cb5216150a00690da01f7", 1, 5, 7, [ 8, 8, 8 ]],
+        ["1910.10762", "7c561db6847fb0416bca8a6cb5eebf689a4b1438", 0, 0, 0, [ 8, 5, 5 ]],
+        ["1910.14589", "803babb71e1bdaf507847d6c712585f4128e9f47", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1911.01940", "26e32f24fe0c31ef25de78935daa479534b9dd58", 0, 6, 7, [ 8, 8, 8 ]],
+        ["1911.03324", "c3ce95658eea1e62193570955f105839de3d7e2d", 4, 6, 7, [ 8, 8, 8 ]],
+        ["1911.03353", "0b5a7ccf09810ff5a86162d502697d16b3536249", 1, 7, 7, [ 8, 4, 4 ]],
+        ["1911.04474", "6e040e80f2da69d50386a90a38ed6d2fa4f77bbd", 5, 7, 7, [ 8, 8, 8 ]],
+        ["1911.09241", "8f6b11413a19fe4639b3fba88fc6b3678286fa0c", 0, 1, 7, [ 8, 8, 8 ]],
+        ["1911.10742", "397a1e851aab41c455c2b284f5e4947500d797f0", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1911.12237", "44bf3047ff7e5c6b727b2aaa0805dd66c907dcd6", 0, 0, 1, [ 8, 8, 8 ]],
+        ["1912.11980", "a4cf0cf372f62b2dbc7f31c600c6c66246263328", 0, 0, 6, [ 8, 8, 8 ]],
+        ["2002.06851", "7561bd3b8ba7829b3a01ff07f9f3e93a7b8869cc", 0, 0, 6, [ 8, 8, 8 ]],
+        ["2002.08902", "3b8da74f5b359009d188cec02adfe4b9d46a768f", 4, 4, 6, [ 5, 6, 6 ]],
+        ["2002.09616", "fa5f5f58f6277a1e433f80c9a92a5629d6d9a271", 0, 7, 7, [ 8, 7, 7 ]],
+        ["2003.12660", "80bb07e553449bde9ac0ff35fcc718d7c161f2d4", 7, 7, 7, [ 3, 5, 5 ]],
+        ["2003.13016", "c19e9fd2f1c969e023fb99b74e78eb1f3db8e162", 1, 5, 7, [ 8, 8, 8 ]],
+        ["2003.13028", "bd53399be8ff59060792da4c8e42a7fc1e6cbd85", 7, 7, 7, [ 5, 3, 3 ]],
+        ["2004.01970", "da21bcaa8e3a9eadc8a5194fd57ae797e93c3049", 7, 7, 7, [ 8, 8, 8 ]],
+        ["2004.02105", "e25b73f700e8c958b64951f14a71bc60d225125c", 0, 4, 7, [ 8, 8, 8 ]],
+        ["2004.02214", "f7a27de3eb6447377eb48ef6d2201205ff943751", 0, 1, 7, [ 8, 8, 8 ]],
+        ["2004.02334", "23fe8431058f2a7b7588745766fc715f271aad07", 0, 7, 7, [ 4, 6, 6 ]],
+        ["2004.02401", "230f127e83ac62dd65fccf6b1a4960cf0f7316c7", 1, 7, 7, [ 8, 7, 7 ]]
+      ]
+    },
+    "dev": {
+      "questions": 40,
+      "shared_database": false,
+      "scores": {
+        "previous": {
+          "first": 9,
+          "any": 15,
+          "cited_annotated_context": 31,
+          "first_gains": 0,
+          "first_losses": 0,
+          "any_gains": 0,
+          "any_losses": 0
+        },
+        "hybrid_current_selector": {
+          "first": 9,
+          "any": 15,
+          "cited_annotated_context": 34,
+          "first_gains": 2,
+          "first_losses": 2,
+          "any_gains": 3,
+          "any_losses": 3
+        },
+        "hybrid_semantic_selector": {
+          "first": 14,
+          "any": 20,
+          "cited_annotated_context": 34,
+          "first_gains": 6,
+          "first_losses": 1,
+          "any_gains": 8,
+          "any_losses": 3
+        }
+      },
+      "bit_order": [
+        "previous",
+        "hybrid_current_selector",
+        "hybrid_semantic_selector"
+      ],
+      "columns": [
+        "paper_id",
+        "question_id",
+        "first_bits",
+        "any_bits",
+        "cited_context_bits",
+        "citations_by_arm"
+      ],
+      "cases": [
+        ["1503.00841", "50be4a737dc0951b35d139f51075011095d77f2a", 0, 0, 7, [ 8, 5, 5 ]],
+        ["1603.08594", "9cf070d6671ee4a6353f79a165aa648309e01295", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1603.09631", "455d4ef8611f62b1361be4f6387b222858bb5e56", 0, 0, 6, [ 8, 8, 8 ]],
+        ["1604.00400", "c49ee6ac4dc812ff84d255886fd5aff794f53c39", 0, 0, 1, [ 8, 8, 8 ]],
+        ["1604.00727", "784ce5a983c5f2cc95a2c60ce66f2a8a50f3636f", 0, 0, 6, [ 8, 8, 8 ]],
+        ["1604.05372", "aefa333b2cf0a4000cd40566149816f5b36135e7", 4, 4, 7, [ 8, 5, 5 ]],
+        ["1606.02891", "642e8cf1d39faa1cd985d16750cdc6696c52db2f", 0, 0, 1, [ 8, 8, 8 ]],
+        ["1608.01084", "1f07e837574519f2b696f3d6fa3230af0b931e5d", 0, 0, 6, [ 8, 8, 8 ]],
+        ["1608.01884", "1dc2da5078a7e5ea82ccd1c90d81999a922bc9bf", 0, 0, 0, [ 0, 2, 2 ]],
+        ["1608.06757", "8eefa116e3c3d3db751423cc4095d1c4153d3a5f", 7, 7, 7, [ 8, 7, 7 ]],
+        ["1611.04798", "897ba53ef44f658c128125edd26abf605060fb13", 0, 3, 7, [ 8, 8, 8 ]],
+        ["1612.02482", "0ee73909ac638903da4a0e5565c8571fc794ab96", 3, 7, 7, [ 8, 3, 3 ]],
+        ["1701.04056", "5260cb56b7d127772425583c5c28958c37cb9bea", 0, 4, 7, [ 8, 8, 8 ]],
+        ["1702.03856", "8acab64ba72831633e8cc174d5469afecccf3ae9", 5, 7, 7, [ 6, 8, 8 ]],
+        ["1704.06194", "9ee07edc371e014df686ced4fb0c3a7b9ce3d5dc", 0, 6, 7, [ 8, 8, 8 ]],
+        ["1705.01265", "92d1a6df3041667dc662376938bc65527a5a1c3c", 2, 2, 7, [ 8, 8, 8 ]],
+        ["1706.00139", "981fd79dd69581659cb1d4e2b29178e82681eb4d", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1706.01678", "e8f969ffd637b82d04d3be28c51f0f3ca6b3883e", 6, 7, 7, [ 8, 8, 8 ]],
+        ["1706.08198", "8ce11515634236165cdb06ba80b9a36a8b9099a2", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1707.05236", "7b4992e2d26577246a16ac0d1efc995ab4695d24", 0, 0, 1, [ 8, 3, 3 ]],
+        ["1710.03348", "beac555c4aea76c88f19db7cc901fa638765c250", 0, 5, 7, [ 8, 8, 8 ]],
+        ["1801.02073", "a9337636b52de375c852682a2561af2c1db5ec63", 0, 0, 7, [ 8, 8, 8 ]],
+        ["1801.07887", "f67b9bda14ec70feba2e0d10c400b2b2025a0a6a", 0, 0, 0, [ 0, 7, 7 ]],
+        ["1802.07862", "7cd22ca9e107d2b13a7cc94252aaa9007976b338", 0, 1, 7, [ 8, 8, 8 ]],
+        ["1802.08636", "f03112b868b658c954db62fc64430bebbaa7d9e0", 0, 4, 6, [ 8, 8, 8 ]],
+        ["1805.03710", "b7381927764536bd97b099b6a172708125364954", 0, 3, 7, [ 8, 8, 8 ]],
+        ["1805.06966", "7006c66a15477b917656f435d66f63760d33a304", 4, 4, 7, [ 8, 8, 8 ]],
+        ["1805.07133", "1269c5d8f61e821ee0029080c5ba2500421d5fa6", 0, 0, 1, [ 8, 4, 4 ]],
+        ["1805.08241", "14b74ad5a6f5b0506511c9b454e9c464371ef8c4", 4, 6, 7, [ 5, 8, 8 ]],
+        ["1806.03125", "440faf8d0af8291d324977ad0f68c8d661fe365e", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1806.05504", "ef7212075e80bf35b7889dc8dd52fcbae0d1400a", 0, 4, 7, [ 8, 5, 5 ]],
+        ["1807.07279", "c7eb71683f53ab7acffd691a36cad6edc7f5522e", 0, 0, 7, [ 8, 5, 5 ]],
+        ["1808.03738", "27dbbd63c86d6ca82f251d4f2f030ed3e88f58fa", 0, 0, 6, [ 8, 8, 8 ]],
+        ["1808.09029", "7bd6a6ec230e1efb27d691762cc0674237dc7967", 0, 0, 7, [ 7, 3, 3 ]],
+        ["1809.03449", "8bb0011ad1d63996d5650770f3be18abdd9f7fc6", 5, 5, 7, [ 8, 8, 8 ]],
+        ["1809.04267", "d9b6c61fc6d29ad399d27b931b6cb7b1117b314a", 4, 4, 6, [ 8, 8, 8 ]],
+        ["1810.08699", "18c5d366b1da8447b5404eab71f4cc658ba12e6f", 7, 7, 7, [ 8, 5, 5 ]],
+        ["1810.12085", "ceb767e33fde4b927e730f893db5ece947ffb0d8", 4, 7, 7, [ 8, 8, 8 ]],
+        ["1811.00383", "a313e98994fc039a82aa2447c411dda92c65a470", 7, 7, 7, [ 8, 8, 8 ]],
+        ["1901.08079", "d98847340e46ffe381992f1a594e75d3fb8d385e", 0, 0, 6, [ 8, 8, 8 ]]
+      ]
+    }
+  },
+  "known_original_regressions": {
+    "old": [
+      {
+        "domain": "space",
+        "source_doi": "10.1038/s41586-024-07837-8",
+        "archive_sha256": "8a329729abd11984051cc054b5855b59ec4e4e998858aee01ad47e632eb0cc59",
+        "state": "completed",
+        "exact_expected_evidence": true,
+        "verified_citations": 3,
+        "assessment": "inconclusive"
+      },
+      {
+        "domain": "technology",
+        "source_doi": "10.3390/ma17143408",
+        "archive_sha256": "c83600ad797b764badbad74cff130bffb413a1f391bd3a98c7893eb7611c9307",
+        "state": "completed",
+        "exact_expected_evidence": true,
+        "verified_citations": 3,
+        "assessment": "inconclusive"
+      },
+      {
+        "domain": "observational_health",
+        "source_doi": "10.2196/10418",
+        "archive_sha256": "8608558469bbbf42779034713fcf93da61147918e1a7400e37ad3ed3e5f62451",
+        "state": "completed",
+        "exact_expected_evidence": true,
+        "verified_citations": 3,
+        "assessment": "inconclusive"
+      }
+    ],
+    "new": [
+      {
+        "domain": "space",
+        "source_doi": "10.1038/s41586-024-07837-8",
+        "archive_sha256": "8a329729abd11984051cc054b5855b59ec4e4e998858aee01ad47e632eb0cc59",
+        "state": "completed",
+        "exact_expected_evidence": true,
+        "verified_citations": 8,
+        "assessment": "inconclusive"
+      },
+      {
+        "domain": "technology",
+        "source_doi": "10.3390/ma17143408",
+        "archive_sha256": "c83600ad797b764badbad74cff130bffb413a1f391bd3a98c7893eb7611c9307",
+        "state": "completed",
+        "exact_expected_evidence": true,
+        "verified_citations": 8,
+        "assessment": "inconclusive"
+      },
+      {
+        "domain": "observational_health",
+        "source_doi": "10.2196/10418",
+        "archive_sha256": "8608558469bbbf42779034713fcf93da61147918e1a7400e37ad3ed3e5f62451",
+        "state": "completed",
+        "exact_expected_evidence": true,
+        "verified_citations": 8,
+        "assessment": "inconclusive"
+      }
+    ]
+  }
+}
