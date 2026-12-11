@@ -1,6 +1,7 @@
 """Paired full-cohort, authenticated evaluation of local exact evidence ranking."""
 
 import argparse
+import hashlib
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from multiprocessing import get_context
@@ -8,6 +9,9 @@ import json
 import os
 from pathlib import Path
 import secrets
+import subprocess
+import time
+from datetime import datetime, timezone
 from tempfile import TemporaryDirectory
 from threading import Barrier
 
@@ -18,9 +22,49 @@ from ares.agents import finding_candidates
 from ares.api import create_app
 from ares.replay import verify_findings
 from scripts import context_reserve_candidate as candidate
+from scripts import joint_context_candidate as joint_candidate
 from scripts.evidence_stage_audit import evidence_stage
 from scripts.evaluate_question_context import read_dev, match
 from scripts.qasper_workload import read_papers, select_cases, SHA256
+
+EXPERIMENTS = {module.POLICY: module for module in (candidate, joint_candidate)}
+
+
+def cohort_manifest(cases):
+    """Predeclare questions and corpus bytes, without gold or expected results."""
+    return [{'paper_id': c['paper_id'], 'question_id': c['question_id'],
+             'question_sha256': hashlib.sha256(c['question'].encode()).hexdigest(),
+             'text_sha256': hashlib.sha256(c['source']['text'].encode()).hexdigest()}
+            for c in cases]
+
+
+def implementation_identity():
+    root = Path(__file__).resolve().parents[1]
+    paths = sorted([*root.glob('ares/*.py'), *root.glob('ares/*.json'),
+                    *root.glob('scripts/*.py'), root / 'requirements.lock'])
+    digest = hashlib.sha256()
+    for path in paths:
+        data = path.read_bytes()
+        digest.update(path.relative_to(root).as_posix().encode() + b'\0')
+        digest.update(len(data).to_bytes(8, 'big') + data)
+    return {'git_sha': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(),
+            'implementation_sha256': digest.hexdigest()}
+
+
+def baseline_agreement(result, reference):
+    """Compare locked outputs offline; reference labels never enter workers."""
+    previous = reference['cohorts'][result['split']]['cases']['hybrid_semantic_selector']
+    current = result['cases']['hybrid_semantic_selector']
+    fields = ('paper_id', 'question_id', 'first', 'any', 'cited_annotated_context', 'evidence_stage')
+    expected = [{key: row[key] for key in fields} for row in previous]
+    actual = [{key: row[key] for key in fields} for row in current]
+    identities = reference['evaluation_identities']
+    same_models = all(result[key] == identities[key]
+                      for key in ('selector_sha256', 'reranker_sha256', 'embedding_sha256', 'evaluated_archive_sha256'))
+    return {'matched': expected == actual and same_models,
+            'model_and_corpus_identity_match': same_models,
+            'cases': len(actual), 'expected_cases': len(expected),
+            'matching_case_results': sum(a == b for a, b in zip(expected, actual))}
 
 
 def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=False):
@@ -61,8 +105,10 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
             with ThreadPoolExecutor(max_workers=len(rows)) as threads:
                 scheduled = list(threads.map(submit, range(len(rows))))
             for _ in rows:
+                started = time.perf_counter()
                 if not app.state.engine.run_once():
                     raise ValueError('Queue did not complete a submitted run')
+                results_runtime.append(time.perf_counter() - started)
             for i, (case, (route, source_id)) in enumerate(zip(rows, scheduled, strict=True)):
                 auth = header(i)
                 report = api.get(route + '/report', headers=auth).raise_for_status().json()
@@ -77,7 +123,7 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                 findings = report['findings']
                 assert len(findings) <= 3
                 assert all(f['source_id'] == source_id for f in findings)
-                if policy in (semantic_evidence_ranker.POLICY, candidate.POLICY):
+                if policy in (semantic_evidence_ranker.POLICY, *EXPERIMENTS):
                     assert not findings or all(f['method'] == policy for f in findings)
                     # Verify every original selected span, plus replay selected representatives.
                     if i in replay_sample:
@@ -88,34 +134,55 @@ def evaluate_group(root, cases, policy, *, hybrid=False, backfill=False, shared=
                 cited = any(min(end, c['end_offset']) - max(start, c['start_offset']) >= 30
                             for c in report['citations'] for start, end in spans)
                 audit = {}
-                if policy in (semantic_evidence_ranker.POLICY, candidate.POLICY):
+                if policy in (semantic_evidence_ranker.POLICY, *EXPERIMENTS):
                     citations = report['citations']
                     primary, eligible = semantic_evidence_ranker.eligible_candidates(citations, case['question'])
                     raw = finding_candidates(primary, case['question'], require_query_term=False)
                     audit['evidence_stage'] = evidence_stage(case, citations, raw, eligible, findings)
                 results.append({'paper_id': case['paper_id'], 'question_id': case['question_id'],
                                 'first': bool(hits and hits[0]), 'any': any(hits),
-                                'cited_annotated_context': cited, 'citations': len(report['citations']), **audit})
+                                'cited_annotated_context': cited, 'citations': len(report['citations']),
+                                'selected_spans': [{'start_offset': f['start_offset'], 'end_offset': f['end_offset'],
+                                                    'statement_sha256': hashlib.sha256(f['statement'].encode()).hexdigest(),
+                                                    'annotated_match': hit} for f, hit in zip(findings, hits, strict=True)],
+                                'unmatched_selections': sum(not hit for hit in hits),
+                                'status': 'completed', **audit})
 
+    results_runtime = []
     if shared:
         run_batch(root / 'shared.db', cases, {0, len(cases) - 1})
     else:
         for i, case in enumerate(cases):
             run_batch(root / f'paper-{i}.db', [case], {0} if i in {0, len(cases) - 1} else set())
-    return results
+    # Worker times are aggregate only: concurrent enqueue order need not match
+    # case order. Do not assign an arbitrary worker duration to a question.
+    return results, results_runtime
 
 
 def evaluate_partition(cases, policy, hybrid, wider, shared):
     # In the isolated evaluator only, exercise the candidate through the same
     # authenticated job/worker path without exposing it in product configuration.
-    if policy == candidate.POLICY:
-        study_ranker.SELECTORS[policy] = (candidate.extract, candidate.load_model)
+    experiment = EXPERIMENTS.get(policy)
+    previous_selector = study_ranker.SELECTORS.get(policy)
+    previous_env = {key: os.environ.get(key) for key in (
+        'ARES_FINDING_SELECTOR', 'ARES_LEXICAL_ONLY', 'ARES_CLAIM_REVIEW',
+        'ARES_PASSAGE_BACKFILL', 'ARES_QUEUE_MODE')}
+    if experiment:
+        study_ranker.SELECTORS[policy] = (experiment.extract, experiment.load_model)
     try:
         with TemporaryDirectory(prefix='ares-semantic-eval-') as tmp:
             return evaluate_group(Path(tmp), cases, policy, hybrid=hybrid, backfill=wider, shared=shared)
     finally:
-        if policy == candidate.POLICY:
-            del study_ranker.SELECTORS[policy]
+        if experiment:
+            if previous_selector is None:
+                study_ranker.SELECTORS.pop(policy, None)
+            else:
+                study_ranker.SELECTORS[policy] = previous_selector
+        for key, value in previous_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def compare(cases, *, shared, workers=1, comparison="all"):
@@ -127,7 +194,11 @@ def compare(cases, *, shared, workers=1, comparison="all"):
     )
     if comparison == 'reserve':
         policies = (policies[-1], ('context_reserve', candidate.POLICY, True, False))
+    elif comparison == 'joint':
+        policies = (policies[1], policies[-1], ('joint_context', joint_candidate.POLICY, True, False))
+    runtimes = {}
     for name, policy, hybrid, wider in policies:
+        started = time.perf_counter()
         if workers > 1 and not shared:
             # The other cohort already uses a different database for every paper.
             # Split only that workload. Do not split the 30-user shared-DB test.
@@ -135,32 +206,42 @@ def compare(cases, *, shared, workers=1, comparison="all"):
             with ProcessPoolExecutor(max_workers=workers, mp_context=get_context('spawn')) as pool:
                 futures = [pool.submit(evaluate_partition, cases[i:i + size], policy, hybrid, wider, False)
                            for i in range(0, len(cases), size)]
-                output = [row for future in futures for row in future.result()]
+                partitions = [future.result() for future in futures]
+                output = [row for rows, _ in partitions for row in rows]
+                durations = [t for _, times in partitions for t in times]
         else:
-            output = evaluate_partition(cases, policy, hybrid, wider, shared)
+            output, durations = evaluate_partition(cases, policy, hybrid, wider, shared)
+        runtimes[name] = {'wall_seconds': time.perf_counter() - started,
+                          'worker_seconds': sum(durations), 'worker_jobs': len(durations)}
         outputs[name] = output
         print(name, {k: sum(x[k] for x in output) for k in ('first', 'any','cited_annotated_context')}, flush=True)
-    base = next(iter(outputs.values()))
+    base_name = 'hybrid_semantic_selector' if comparison == 'joint' else next(iter(outputs))
+    base = outputs[base_name]
     scores = {}
     for name, rows in outputs.items():
         assert [(r['paper_id'], r['question_id']) for r in rows] == [
             (r['paper_id'], r['question_id']) for r in base]
         scores[name] = {metric: sum(r[metric] for r in rows)
                         for metric in ('first', 'any', 'cited_annotated_context')}
+        scores[name]['selected_spans'] = sum(len(r['selected_spans']) for r in rows)
+        scores[name]['unmatched_selections'] = sum(r['unmatched_selections'] for r in rows)
         for metric in ('first', 'any'):
             scores[name][metric+'_gains'] = sum(b[metric] and not a[metric] for a, b in zip(base, rows, strict=True))
             scores[name][metric+'_losses'] = sum(a[metric] and not b[metric] for a, b in zip(base, rows, strict=True))
     return {'questions': len(cases), 'shared_database': shared, 'scores': scores, 'cases': outputs,
+            'paired_against': base_name, 'runtime': runtimes,
             'evidence_stages': {name: dict(Counter(row['evidence_stage'] for row in rows if 'evidence_stage' in row))
                                 for name, rows in outputs.items() if any('evidence_stage' in row for row in rows)}}
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers'))
+    cli.add_argument('split', choices=('dev', 'target', 'other', 'new-papers', 'fresh-papers'))
     cli.add_argument('output', type=Path)
     cli.add_argument('--train-dev-archive', type=Path)
-    cli.add_argument('--comparison', choices=('all', 'reserve'), default='all')
+    cli.add_argument('--comparison', choices=('all', 'reserve', 'joint'), default='all')
+    cli.add_argument('--freeze-only', action='store_true', help='Write the label-free cohort manifest without running workers')
+    cli.add_argument('--manifest', type=Path, help='Require an exact match to a predeclared cohort')
     cli.add_argument('--workers', type=int, choices=(1, 2, 3, 4), default=1)
     args = cli.parse_args()
     if args.output.exists():
@@ -172,12 +253,28 @@ if __name__ == '__main__':
     else:
         papers = read_papers()
         corpus = select_cases(papers, 110)
-        if args.split == 'new-papers':
+        if args.split in ('new-papers', 'fresh-papers'):
             already_used = {row['paper_id'] for row in corpus}
+            if args.split == 'fresh-papers':
+                prior_new = select_cases({key: value for key, value in papers.items() if key not in already_used},
+                                         30, topics=None)
+                already_used.update(row['paper_id'] for row in prior_new)
             cases = select_cases({key: value for key, value in papers.items() if key not in already_used},
                                  30, topics=None)
         else:
             cases = corpus[:30] if args.split == 'target' else corpus[30:]
+    manifest = cohort_manifest(cases)
+    if args.manifest and json.loads(args.manifest.read_text()) != manifest:
+        cli.error('Cohort differs from the predeclared manifest')
+    if args.freeze_only:
+        with args.output.open('x') as stream:
+            json.dump(manifest, stream, indent=2)
+            stream.write('\n')
+        raise SystemExit(0)
+    if args.split == 'fresh-papers' and not args.manifest:
+        cli.error('fresh-papers requires --manifest from an earlier --freeze-only invocation')
+    identity = implementation_identity()
+    started_at = datetime.now(timezone.utc).isoformat()
     result = compare(cases, shared=args.split == 'target', workers=args.workers, comparison=args.comparison)
     from ares.retrieval import DENSE
     # A partitioned run loaded the models in isolated child processes. Load the
@@ -189,6 +286,11 @@ if __name__ == '__main__':
                   reranker_sha256=DENSE.reranker_identity(), embedding_sha256=DENSE.artifact_hash,
                   test_archive_sha256=SHA256,
                   scope='Evidence-only QASPER relevance, no scientific correctness or production inference acceptance.')
+    result.update(**identity, started_at=started_at, completed_at=datetime.now(timezone.utc).isoformat(),
+                  cohort=manifest,
+                  unmatched_selection_scope='Outside annotated paragraphs; not a validated false/irrelevant scientific assertion.')
+    if args.comparison == 'joint':
+        result['joint_sha256'] = joint_candidate.load_model()[1]
     if args.comparison == 'reserve':
         result['reserve_sha256'] = candidate.load_model()[1]
     if args.split == 'dev':
@@ -196,7 +298,12 @@ if __name__ == '__main__':
         result['evaluated_archive_sha256'] = TRAIN_SHA256
     else:
         result['evaluated_archive_sha256'] = SHA256
+    if args.comparison == 'joint' and args.split in ('target', 'other'):
+        reference = Path(__file__).resolve().parents[1] / 'docs/context-reserve-results-2026-12-10.json'
+        result['historical_baseline_reproduction'] = baseline_agreement(result, json.loads(reference.read_text()))
     with args.output.open('x', encoding='utf-8') as fh:
         json.dump(result, fh, indent=2)
         fh.write('\n')
     print(json.dumps(result['scores'], sort_keys=True))
+    if not result.get('historical_baseline_reproduction', {'matched': True})['matched']:
+        raise ValueError('Historical baseline did not reproduce; inspect the saved receipt before interpreting gains')
