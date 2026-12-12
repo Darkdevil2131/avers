@@ -150,3 +150,25 @@ def test_deployed_configuration_rejects_regressing_context_policy(tmp_path, monk
     monkeypatch.setenv('ARES_CLAIM_REVIEW', review.CONTEXT_POLICY)
     with pytest.raises(ValueError, match='Unknown ARES_CLAIM_REVIEW'):
         client(tmp_path)
+
+
+@pytest.mark.parametrize('metadata,reason', [
+    ({'abstract_ranges': [[10, 26]]}, 'abstract_review_required'),
+    ({'origin': 'crossref_abstract'}, 'abstract_review_required'),
+    ({'origin': 'user_pdf'}, 'pdf_layout_review_required'),
+    ({'pdf_pages': [{'method': 'text_layer'}, {'method': 'ocr'}]}, 'pdf_layout_review_required'),
+    ({'pdf_pages': [{'method': 'unverified_text'}]}, 'pdf_layout_review_required'),
+])
+def test_unverified_premise_never_reaches_model(monkeypatch, metadata, reason):
+    # Software fixture. The selected sentence is outside the abstract.
+    prefix = 'Abstract fixture. '
+    claim = 'Fixture coating adhesion differs across test samples.'
+    citation = dict(label='S1', source_id='source', quote=prefix + claim, start_offset=10, **metadata)
+    finding = dict(citation='S1', source_id='source', statement=claim,
+                   start_offset=10+len(prefix), end_offset=10+len(prefix+claim))
+    monkeypatch.setitem(review.SELECTORS, 'fixture', (lambda *args: [finding], None))
+    monkeypatch.setattr(review, 'load', lambda: pytest.fail('unverified premise reached model'))
+    result = review.screen([citation], claim, selector_policy='fixture', policy=review.CONTEXT_POLICY)
+    assert result['attempted'] == 0
+    assert result['items'][0]['reason'] == reason
+    assert result['items'][0]['signal'] == 'unresolved'

@@ -91,3 +91,34 @@ def test_review_replay_is_available_without_model_packages():
     subprocess.run([sys.executable, '-S', '-c',
                     'from ares.quantity_review import review_steps; from ares.replay import replay_markdown'],
                    check=True)
+
+
+def test_draft_quantity_excerpt_obeys_citation_reuse_without_changing_replay():
+    from ares.draft_revision import draft_next_steps
+    r = packet()
+    r['evidence_next_steps'] = review = qr.review_steps(r)
+    citation = r['citations'][0]
+    citation.update(origin='ncbi_oai_fulltext', url='https://pmc.ncbi.nlm.nih.gov/articles/PMC1/',
+                    license_status='unspecified')
+    assert 'quote' not in draft_next_steps(r)[0]
+    assert review[0]['quote'] == BODY
+    citation['license_status'] = 'https://creativecommons.org/licenses/by/4.0/'
+    assert draft_next_steps(r)[0]['quote'] == BODY
+    citation['digest'] = 'f'*64
+    assert 'quote' not in draft_next_steps(r)[0]
+
+
+def test_offline_order_keeps_slots_and_source_fixed():
+    from copy import deepcopy
+    from scripts.evaluate_body_order import body_order
+    report = packet()
+    match = report['findings'][0]
+    report['findings'] = [dict(match, statement='Other fixture.', end_offset=14), match]
+    saved = deepcopy(report)
+    assert body_order(report) == [1, 0]
+    assert report == saved
+    report['findings'].append(match)
+    assert body_order(report) == [0, 1, 2]
+    report['findings'].pop()
+    report['findings'][0]['source_id'] = 'other'
+    assert body_order(report) == [0, 1]

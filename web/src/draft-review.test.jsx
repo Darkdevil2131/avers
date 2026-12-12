@@ -314,3 +314,18 @@ it('isolates the specialist and Critic in the draft card and hides their stale s
   expect(screen.queryByRole('heading', {name:'Materials technology evidence checks'})).toBeNull();
   expect(screen.getByText(/Evidence or review records changed/)).toBeTruthy();
 });
+
+it('requires a written claim for manual table review',async()=>{
+  const row={page:1,method:'ocr',start_offset:0,end_offset:15,quote:'Fixture | X | Y',
+    table_review:{caption:'Table 1. Fixture',headings:[]},suggested_claim:true};
+  const api=vi.fn().mockResolvedValueOnce({source_digest:'v',pages:[1],candidates:[row]});
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
+  const button=await screen.findByRole('button',{name:'Research this excerpt'});
+  expect(button.disabled).toBe(true);
+  const input=screen.getByLabelText('Claim wording');
+  expect(input.value).toBe('');
+  fireEvent.change(input,{target:{value:row.quote}});
+  expect(button.disabled).toBe(true);
+  fireEvent.change(input,{target:{value:'Check the specific fixture condition.'}});
+  expect(button.disabled).toBe(false);
+});

@@ -169,3 +169,42 @@ def test_quantitative_timed_measurement_preserves_original_page_and_span():
     for row in matches:
         assert row["page"] == 2 and row["suggestion_reason"] == "timed_measurement"
         assert row["quote"] == text[row["start_offset"]:row["end_offset"]]
+
+
+def test_table_draft_needs_author_wording_and_preserves_literal_row(tmp_path):
+    from test_pdf_documents import table_pdf
+    api = client(tmp_path)
+    root = f"/projects/{project(api)}"
+    doc = api.post(root + '/sources/pdf', content=table_pdf(),
+                   params={'license_status': 'Software fixture'},
+                   headers={'Content-Type': 'application/pdf'}).raise_for_status().json()
+    route = root + '/sources/' + doc['id']
+    draft = api.get(route + '/draft-excerpts?page=1&quantitative=true').raise_for_status().json()
+    rows = [c for c in draft['candidates'] if c.get('table_review')]
+    assert len(rows) == 2
+    row = rows[0]
+    assert row['table_review']['headings'] == ['Sample', 'Humidity', 'Adhesion']
+    selection = {k: row[k] for k in ('page', 'start_offset', 'end_offset')}
+    selection['source_digest'] = draft['source_digest']
+    assert api.post(route + '/draft-claims', json=selection).status_code == 422
+    assert api.post(route + '/draft-claims', json=dict(selection, statement=row['quote'])).status_code == 422
+    selection['statement'] = 'Review the fixture row under its stated conditions.'
+    claim = api.post(route + '/draft-claims', json=selection).raise_for_status().json()
+    saved = next(c for c in api.get(root + '/claims').json() if c['id'] == claim['id'])
+    assert saved['statement'] == selection['statement']
+    assert saved['evidence'][0]['quote'] == row['quote']
+    assert saved['evidence'][0]['stance'] == 'neutral'
+
+
+def test_ocr_grid_is_a_literal_manual_review_block_only():
+    grid = 'Label | X | Y\nRow A | 10 | 11\nRow B | 20 | 21'
+    text = 'π\n\n' + grid + '\n\nTable 4. Software fixture'
+    loc = dict(page=2, method='ocr', start=3, end=len(text))
+    assert not draft_excerpts(text, [loc])[0]
+    rows, capped = draft_excerpts(text, [loc], quantitative=True)
+    block, = [c for c in rows if 'table_review' in c]
+    assert not capped and block['table_review']['headings'] == []
+    assert text[block['start_offset']:block['end_offset']] == block['quote'] == grid
+    assert not draft_excerpts(text, [loc], page=1, quantitative=True)[0]
+    assert not draft_excerpts(text, [dict(loc, end=3+len(grid))], quantitative=True)[0]
+    assert not draft_excerpts(text, [dict(loc, method='unverified_text')], quantitative=True)[0]
