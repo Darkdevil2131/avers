@@ -1,8 +1,10 @@
 """Versioned, offline screening of source sentences against a user-recorded claim."""
+from decimal import Decimal
 from functools import lru_cache
 import hashlib
 import os
 from pathlib import Path
+import re
 import threading
 
 import numpy as np
@@ -21,6 +23,27 @@ MAX_PAIRS = 3
 MAX_TOKENS = 384
 THRESHOLD = .70
 LOAD_LOCK = threading.Lock()
+
+_UNIT = r'(?:hour|day|week|month|year)s?'
+_NUMBER = r'\d+(?:\.\d+)?'
+_TIME = re.compile(
+    rf'\b(?:({_NUMBER})(?:\s+|\s*[-‐‑]\s*)({_UNIT})|({_UNIT})\s+({_NUMBER}))\b', re.I)
+_AMBIGUOUS_LEFT = re.compile(
+    r'(?:\d\s*(?:[,/–—-]|and|or|to)|\b(?:before|within|approximately|about|than)|[<>≤≥±])\s*$',
+    re.I)
+_AMBIGUOUS_RIGHT = re.compile(r'^\s*(?:[,/–—-]|and|or|to)\s*\d', re.I)
+
+
+def _timepoints(text):
+    """Recognize simple explicit times. Never infer equivalence or resolve a range."""
+    points = set()
+    for match in _TIME.finditer(text):
+        number, unit, leading_unit, trailing_number = match.groups()
+        if (_AMBIGUOUS_LEFT.search(text[:match.start()])
+                or _AMBIGUOUS_RIGHT.search(text[match.end():])):
+            return None
+        points.add((Decimal(number or trailing_number), (unit or leading_unit).lower().rstrip('s')))
+    return points
 
 
 class ModelUnavailable(Exception):
@@ -112,7 +135,8 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
         raise ValueError('Unknown claim screening policy')
     by_label = {c['label']: c for c in citations}
     result = {'policy': policy, 'revision': REVISION, 'model_sha256': MODEL_SHA, 'items': [],
-              'selector': selector_policy, 'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
+              'selector': selector_policy, 'timepoint_policy': 'explicit-single-time-v1',
+              'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
     if population_review_required:
         # Do not pass out-of-scope populations into the direction model or
         # treat a policy hold as a successful model prediction.
@@ -128,6 +152,7 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
     # The overall failed status still disqualifies every partial prediction
     # from evaluation; these items exist only to diagnose the attempted run.
     items = result['items']
+    requested = _timepoints(claim)
     for finding in candidates:
         if stopped():
             return dict(result, status='budget_exhausted')
@@ -138,6 +163,12 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
         if policy == CONTEXT_POLICY:
             item['context'] = evidence_context(by_label[finding['citation']], finding)
             premise = item['context']['quote']
+        # Time is an eligibility check only. Context cannot supply a missing
+        # measurement, and a multi-time sentence cannot bind a value to a time.
+        if requested is None or (requested and (
+                len(requested) != 1 or _timepoints(finding['statement']) != requested)):
+            item['reason'] = 'timepoint_review_required'
+            continue
         # Neighbouring sentences may explain a selected sentence, but must not
         # make a weakly related selection eligible for directional screening.
         if not topical_overlap(finding['statement'], claim):
