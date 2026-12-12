@@ -4,27 +4,52 @@ import re
 from .pdf_tables import table_candidates
 
 
+_CAPTION = re.compile(r'^\s*Table\s+\d+\b', re.I)
+_NUMERIC_TOKEN = re.compile(r'(?=.*[0-9])[0-9.,±+−%()–—-]+')
+
+
+def _looks_tabular(lines):
+    # OCR can strip the grid while leaving the lines. Do not interpret
+    # symbols, recover missing digits or treat these as column positions.
+    numeric_lines = 0
+    for line in lines:
+        fields = line.split()
+        if _CAPTION.match(line) or len(fields) < 2:
+            return False
+        numeric = sum(bool(_NUMERIC_TOKEN.fullmatch(field)) for field in fields)
+        if numeric and numeric * 2 >= len(fields):
+            numeric_lines += 1
+    return len(lines) >= 3 and numeric_lines >= 2
+
+
 def _scan_blocks(text, location, limit):
-    # A caption adjacent to a delimited grid is enough to ask for
-    # inspection, never enough to bind a numeric value to a header.
     start = location['start']
-    lines = list(re.finditer(r'[^\n]+', text[start:location['end']]))
+    page = text[start:location['end']]
+    lines = list(re.finditer(r'[^\n]+', page))
     for i, match in enumerate(lines):
-        if not re.match(r'^\s*Table\s+\d+\b', match[0], re.I):
+        if not _CAPTION.match(match[0]):
             continue
         for direction in (-1, 1):
             rows = []
-            for j in range(i + direction, i + 13 * direction, direction):
-                if not 0 <= j < len(lines):
-                    break
+            for j in range(i + direction, len(lines) if direction > 0 else -1, direction):
                 line = lines[j]
-                if line[0].count('|') < 2 or len(line[0]) > limit:
+                if rows:
+                    left, right = (rows[-1], line) if direction > 0 else (line, rows[-1])
+                    if right.start() > left.end() + 1:
+                        break  # Blank line ends the block.
+                first = rows[0] if rows else line
+                width = max(line.end(), first.end()) - min(line.start(), first.start())
+                if width > limit:
+                    rows = []  # Never offer a cropped grid.
                     break
                 rows.append(line)
-            if len(rows) < 3 or sum(len(re.findall(r'\d+', row[0])) >= 2 for row in rows) < 2:
+            if len(rows) < 3:
                 continue
             a, b = sorted((rows[0], rows[-1]), key=lambda row: row.start())
-            if b.end() - a.start() <= limit:
+            values = [r[0] for r in rows]
+            ruled = all(v.count('|') >= 2 for v in values) and sum(
+                len(re.findall(r'\d+', v)) >= 2 for v in values) >= 2
+            if ruled or (direction > 0 and _looks_tabular(values)):
                 yield start + a.start(), start + b.end(), match[0][:160], []
 
 

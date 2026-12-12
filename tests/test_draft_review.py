@@ -208,3 +208,17 @@ def test_ocr_grid_is_a_literal_manual_review_block_only():
     assert not draft_excerpts(text, [loc], page=1, quantitative=True)[0]
     assert not draft_excerpts(text, [dict(loc, end=3+len(grid))], quantitative=True)[0]
     assert not draft_excerpts(text, [dict(loc, method='unverified_text')], quantitative=True)[0]
+
+
+def test_scan_without_rulings_preserves_corruption_and_stops_before_prose():
+    grid = 'Fixture ID    Output\nAlpha 1+02\nBeta 4.8'
+    text = 'Table 7. Fixture\n\n' + grid + '\n\nFollowing unrelated prose.'
+    loc = dict(page=1, method='ocr', start=0, end=len(text))
+    rows, _ = draft_excerpts(text, [loc], quantitative=True)
+    row, = [r for r in rows if 'table_review' in r]
+    assert row['quote'] == grid and not row['table_review']['headings']
+    for lines in ['This contains two words.\nNo data is present.\nSee page 2.',
+                  'Fixture ID Output\n' + 'Alpha 1.0\n' * 90]:
+        text = 'Table 7. Fixture\n\n' + lines
+        candidates, _ = draft_excerpts(text, [dict(loc, end=len(text))], quantitative=True)
+        assert not any('table_review' in r for r in candidates)
