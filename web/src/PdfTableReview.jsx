@@ -3,8 +3,8 @@ import React, {useEffect, useRef, useState} from 'react';
 const fields = [
   ['table', 'Table label', 20, 'Table 6'],
   ['scope', 'Words from the caption', 200, 'Dataset, sample, or test name'],
-  ['row', 'Exact row label', 160, 'Copy the row label from the PDF'],
-  ['column', 'Exact column heading', 100, 'Include any metric or unit in the heading'],
+  ['row', 'Exact row label', 160, 'Row label, or the only subject named in the caption'],
+  ['column', 'Exact column heading', 100, 'For grouped headings: Group / Heading'],
 ];
 
 function CellLookup({api, project, source, isDraft, onDownload}) {
@@ -78,7 +78,8 @@ function CellLookup({api, project, source, isDraft, onDownload}) {
     {result?.status === 'review_candidate' && <section aria-label="Original PDF table cell" className="citation">
       <h4>Exact cell for your review</h4>
       <p role="status"><strong>{result.value.text}</strong> · PDF page {result.page}, {result.table_label}</p>
-      <p>Row {result.row_index}: {result.row_label.text} · Column {result.column_index}: {result.column_label.text}</p>
+      <p>{result.row_label_origin === 'single_subject_in_caption' ? 'Subject named in caption' : 'Row ' + result.row_index}: {result.row_label.text}
+        {' · Column ' + result.column_index + ': ' + (result.column_path?.map(span => span.text).join(' / ') || result.column_label.text)}</p>
       <blockquote>{result.caption_spans.map(span => span.text).join(' ')}</blockquote>
       <p>Check the caption, units, sample and conditions in the original. This cell is not a verdict and is not added to the report or revision.</p>
       <details>
@@ -97,7 +98,7 @@ export default function PdfTableReview({api, project, draftId, sources, onDownlo
   const activeSource = candidates.find(source => source.id === sourceId);
   return <details className="pdf-table-review">
     <summary>Check a value in an original PDF table</summary>
-    <p>Use the printed table label, words from its caption, and the exact row and column labels. Use the PDF viewer's page number, not the number printed on the page. Scanned or unusually formatted tables may not have a match.</p>
+    <p>Use the printed table label, words from its caption, and the exact row and column labels. For a grouped column, enter the group and heading separated by “ / ”. For a supported single-subject table without a row label, use the subject named in the caption. Use the PDF viewer's page number, not the number printed on the page. Scanned or unusually formatted tables may not have a match.</p>
     {candidates.length ? <>
       <label>PDF to inspect
         <select value={activeSource?.id || ''} onChange={event => setSourceId(event.target.value)}>

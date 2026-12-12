@@ -11,7 +11,7 @@ import numpy as np
 
 from .rationale_ranker import POLICY as LINEAR_POLICY, words
 from .study_ranker import SELECTORS
-from .measurement_scope import screening_hold
+from .measurement_scope import SCREEN_POLICY, screening_hold
 
 POLICY = 'deberta-nli-v1'
 CONTEXT_POLICY = 'deberta-context-v2'
@@ -137,7 +137,7 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
     by_label = {c['label']: c for c in citations}
     result = {'policy': policy, 'revision': REVISION, 'model_sha256': MODEL_SHA, 'items': [],
               'selector': selector_policy, 'timepoint_policy': 'explicit-single-time-v1',
-              'scope_policy': 'measurement-context-v1',
+              'scope_policy': SCREEN_POLICY,
               'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
     if population_review_required:
         # Do not pass out-of-scope populations into the direction model or

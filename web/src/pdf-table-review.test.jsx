@@ -100,3 +100,17 @@ it('rejects an unexpected result source or page instead of displaying a value', 
   expect((await screen.findByRole('alert')).textContent).toContain('did not match');
   expect(screen.queryByRole('region', {name:'Original PDF table cell'})).toBeNull();
 });
+
+it('shows the full column path and does not call a caption subject a printed row', async () => {
+  const api = vi.fn().mockResolvedValue({...cell,
+    row_label_origin:'single_subject_in_caption',
+    column_path:[literal('Strength (MPa)', 13), literal('28 Days', 48)],
+  });
+  render(<PdfTableReview api={api} project={project} draftId={draft.id} sources={sources}/>);
+  select('paper');
+  search();
+  const result = await screen.findByRole('region', {name:'Original PDF table cell'});
+  expect(result.textContent).toContain('Subject named in caption: A + B');
+  expect(result.textContent).toContain('Strength (MPa) / 28 Days');
+  expect(result.textContent).not.toContain('Row 4');
+});
