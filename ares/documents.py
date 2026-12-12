@@ -192,7 +192,7 @@ def _article_document(raw, pmcid, root):
             value=text(node)
             if not value:continue
             if offset+len(value)>250000:raise DocumentLimitError('Article exceeds 250000-character ingestion limit')
-            chunks.append(value);locations.append({'id':node.get('id'),'kind':node.tag,'start':offset,'end':offset+len(value)})
+            chunks.append(value);locations.append({'id':node.get('id'),'kind':node.tag,'section':part.tag,'start':offset,'end':offset+len(value)})
             offset+=len(value)+2
     if not chunks:raise ValueError('No article body or abstract text')
     doi=next((text(n) for n in root.findall('./front/article-meta/article-id') if n.get('pub-id-type')=='doi'),None)

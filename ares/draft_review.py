@@ -88,6 +88,17 @@ def _quantitative_comparison(text: str) -> bool:
     )
 
 
+_QUALIFICATION = re.compile(
+    r"\b(?:no (?:statistically )?significant (?:difference|association|effect|change)s?"
+    r"|(?:did|was|were) not (?:differ|detect|observe|significant|associated)"
+    r"|(?:may|might|could) be (?:due to|attributed to|explained by)"
+    r"|(?:cannot|could not) be (?:designed|determined|excluded|inferred|established|confirmed)"
+    r"|(?:further|additional) [^.?!]{1,65} (?:are|is) (?:needed|required))\b", re.I)
+# An image-only page may lose the full stop after a parenthesized statistic.
+_OCR_STAT = re.compile(r"\(p\s*[<=>]\s*0?\.\d+\)$", re.I)
+_SECTION = re.compile(r"[A-Z][A-Za-z -]{2,55}\n[ \t]*(?=[A-Z])")
+
+
 def suggest_claims(excerpts, *, quantitative=False):
     """Flag exact passages for human triage; leave the default policy unchanged."""
     results = []
@@ -98,7 +109,8 @@ def suggest_claims(excerpts, *, quantitative=False):
         extra = quantitative and not base and _quantitative_comparison(text)
         timed = (quantitative and not base and not extra and bool(_TIMED_MEASUREMENT.search(text))
                  and not any(pattern.search(text) for pattern in (_NON_RESULT, _PLANNED_LABEL, _UNCONFIRMED)))
-        suggested = not excerpt["quote"].endswith("?") and (base or extra or compact or timed)
+        qualifier = quantitative and bool(_QUALIFICATION.search(text))
+        suggested = not text.endswith("?") and (base or extra or compact or timed or qualifier)
         result = {**excerpt, "suggested_claim": suggested}
         if suggested and compact:
             result["suggestion_reason"] = "compact_measurement"
@@ -106,6 +118,8 @@ def suggest_claims(excerpts, *, quantitative=False):
             result["suggestion_reason"] = "quantitative_comparison"
         elif suggested and timed:
             result["suggestion_reason"] = "timed_measurement"
+        elif suggested and qualifier and not base:
+            result["suggestion_reason"] = "qualification"
         results.append(result)
     return results
 
@@ -158,8 +172,17 @@ def draft_excerpts(text, locations, page=None, *, quantitative=False):
         folded = re.sub(r"(?<!\n)\n(?!\n)", " ", text[start:end])
         for left, right in sentence_spans(folded):
             snippet = text[start + left:start + right]
+            if quantitative and _QUALIFICATION.search(" ".join(snippet.split())):
+                # Split only a numbered heading on its own line. Keep the
+                # source slice literal and avoid rewriting OCR punctuation.
+                header = _SECTION.match(snippet)
+                if header and re.search(r"(?:^|\n)[ \t]*\d{1,2}\.\s*$", text[start:start + left]):
+                    left += header.end()
+                    snippet = text[start + left:start + right]
             compact = quantitative and compact_measurement(" ".join(snippet.split()))
-            if not compact and (not 30 <= len(snippet) <= MAX_EXCERPT_LENGTH or not snippet.endswith((".", "!", "?"))
+            ocr_stat = (quantitative and location["method"] == "ocr" and _OCR_STAT.search(snippet)
+                        and _QUALIFICATION.search(" ".join(snippet.split())))
+            if not compact and (not 30 <= len(snippet) <= MAX_EXCERPT_LENGTH or not (ocr_stat or snippet.endswith((".", "!", "?")))
                     or len(re.findall(r"[^\W\d_]+", snippet)) < 5):
                 continue
             if len(excerpts) == MAX_EXCERPTS:
@@ -167,6 +190,29 @@ def draft_excerpts(text, locations, page=None, *, quantitative=False):
             excerpts.append({"page": location["page"], "method": location["method"],
                              "start_offset": start + left, "end_offset": start + right, "quote": snippet})
     return excerpts, False
+
+
+def layout_review(text, metadata):
+    """Flag potential omissions. A caption or numeric grid is not a verified cell."""
+    result = []
+    pages = {loc['page']: loc for loc in metadata['locations']}
+    for page in range(1, metadata['page_count'] + 1):
+        loc = pages.get(page)
+        if not loc:
+            result.append({"page": page, "reasons": ["no_readable_text"]})
+            continue
+        value = text[loc["start"]:loc["end"]]
+        reasons = []
+        if loc["method"] == "ocr":
+            reasons.append("ocr_check_original")
+        if re.search(r"\bTable\s+\d+\b", value, re.I) or any(
+                t["page"] == page for t in metadata.get("tables", [])):
+            reasons.append("table_or_reference_check_cells")
+        if sum(bool(re.search(r"\S[ \t]{5,}\S", line)) for line in value.splitlines()) >= 3:
+            reasons.append("possible_interleaved_columns")
+        if reasons:
+            result.append({"page": page, "reasons": reasons})
+    return result
 
 
 def draft_review_coverage(text, metadata, items, packet_truncated):
@@ -222,6 +268,7 @@ def draft_review_coverage(text, metadata, items, packet_truncated):
     return {
         "pages": pages,
         "suggestions": suggestions,
+        "layout_review": layout_review(text, metadata),
         "suggestions_scope": (
             "Counts exact extracted passages flagged by each suggestion mode. "
             "Not in this packet does not mean never reviewed if the packet is truncated. "

@@ -93,6 +93,9 @@ def packet_markdown(items, truncated=False, coverage=None):
                     lines.append(f"  {page['selected_outside_offered']} selected outside offered passages; "
                                  f"{page['completed_outside_offered']} completed.")
         lines.append("")
+        for check in coverage.get("layout_review", []):
+            reasons = ", ".join(reason.replace("_", " ") for reason in check["reasons"])
+            lines.append(f"- Inspect original page {check['page']} ({reasons}).")
         if coverage.get("suggestions"):
             lines += ["## Flagged passages by suggestion mode", coverage["suggestions_scope"], ""]
             for entry in coverage["suggestions"]:

@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from .database import AccessDenied, StorageBudget, StorageUnavailable, Database, now
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
-from .draft_review import DRAFT_RATIONALE, compact_measurement, draft_excerpts, draft_review_coverage, recover_excerpt, suggest_claims
+from .draft_review import DRAFT_RATIONALE, draft_excerpts, draft_review_coverage, recover_excerpt, suggest_claims
 from .draft_packet import packet_markdown, reviewed_evidence_locators, saved_domain_checks
 from .observation_provenance import compare_observation_pointers
 from .draft_revision import reusable_quote, revision_candidates, revision_markdown
@@ -567,12 +567,10 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             excerpt = next((c for c in candidates if (c["start_offset"], c["end_offset"])
                             == (body.start_offset, body.end_offset)), None)
             if excerpt is None:
-                compact = recover_excerpt(row["text"], locations, body.page, body.start_offset, body.end_offset)
-                if compact and compact_measurement(" ".join(compact["quote"].split())):
-                    candidate_page, _ = draft_excerpts(row["text"], locations, body.page, quantitative=True)
-                    if any((c["start_offset"], c["end_offset"]) == (body.start_offset, body.end_offset)
-                           for c in candidate_page):
-                        excerpt = compact
+                # Recompute the bounded opt-in page. Never trust arbitrary client offsets.
+                candidate_page, _ = draft_excerpts(row["text"], locations, body.page, quantitative=True)
+                excerpt = next((c for c in candidate_page if (c["start_offset"], c["end_offset"])
+                                == (body.start_offset, body.end_offset)), None)
         if excerpt is None:
             raise HTTPException(422, "Select an exact draft excerpt")
         if body.statement is not None and len(body.statement.strip()) < 8:

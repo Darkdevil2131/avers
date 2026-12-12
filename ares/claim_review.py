@@ -11,6 +11,7 @@ import numpy as np
 
 from .rationale_ranker import POLICY as LINEAR_POLICY, words
 from .study_ranker import SELECTORS
+from .measurement_scope import screening_hold
 
 POLICY = 'deberta-nli-v1'
 CONTEXT_POLICY = 'deberta-context-v2'
@@ -136,6 +137,7 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
     by_label = {c['label']: c for c in citations}
     result = {'policy': policy, 'revision': REVISION, 'model_sha256': MODEL_SHA, 'items': [],
               'selector': selector_policy, 'timepoint_policy': 'explicit-single-time-v1',
+              'scope_policy': 'measurement-context-v1',
               'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
     if population_review_required:
         # Do not pass out-of-scope populations into the direction model or
@@ -168,6 +170,14 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
         if requested is None or (requested and (
                 len(requested) != 1 or _timepoints(finding['statement']) != requested)):
             item['reason'] = 'timepoint_review_required'
+            continue
+        if any(a < finding['end_offset'] and finding['start_offset'] < b
+               for a, b in by_label[finding['citation']].get('abstract_ranges', [])):
+            item['reason'] = 'abstract_review_required'
+            continue
+        hold = screening_hold(claim, finding['statement'])
+        if hold:
+            item['reason'] = hold
             continue
         # Neighbouring sentences may explain a selected sentence, but must not
         # make a weakly related selection eligible for directional screening.

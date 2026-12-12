@@ -45,6 +45,15 @@ def export_markdown(saved, payload, changed, review_links_changed=False, *, recl
         lines += ['## Archived table evidence', '']
         for citation in tables:
             lines += [f"[{citation['label']}] {citation['url']}", *curing_table_lines(citation['curing_table']), '']
+    pairs = (payload.get("retrieval") or {}).get("paired_body_results", [])
+    if pairs:
+        lines += ["## Article body measurements requiring review", "",
+                  "Check the cohort and both devices before inferring direction. "
+                  "These additional spans come from the same cited studies.", ""]
+        for pair in pairs:
+            lines += [f"- [{pair['citation']}] Body characters {pair['start_offset']}–{pair['end_offset']} "
+                      + " ".join(pair["quote"].split()), f"  Original SHA-256 {pair['archive_sha256']}"]
+        lines += [""]
     steps = payload.get('evidence_next_steps', [])
     if steps:
         lines += ['## Evidence gaps and next actions', '']
@@ -70,6 +79,8 @@ def export_markdown(saved, payload, changed, review_links_changed=False, *, recl
         for item in screen['items']:
             lines += [f"- [{item['citation']}] {item['signal'].replace('_', ' ')} · characters "
                       f"{item['start_offset']}–{item['end_offset']}: {item['statement']}"]
+            if item.get("reason", "").endswith("_review_required"):
+                lines.append("  Withheld for review of " + item["reason"].removesuffix("_review_required").replace("_", " ") + ".")
             if item.get('context'):
                 context = item['context']
                 lines += [f"  Model context, characters {context['start_offset']}–{context['end_offset']}",

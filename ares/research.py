@@ -13,7 +13,7 @@ from .evidence import reviewed_finding_contexts, run_claim, snapshot_reviewed_cl
 from . import compression_results, curing_results, curing_tables, measurement_audit, veneer_measurements
 from .collection import EvidenceCollector, draft_counterevidence, evidence_signals, follow_up
 from .retrieval import hybrid_search
-from . import space_imaging, space_review, specialist_review, step_comparison
+from . import measurement_scope, space_imaging, space_review, specialist_review, step_comparison
 from .draft_review import draft_provenance, matches_draft, screen_draft_citation
 from .research_gaps import evidence_next_steps
 from .agents import (
@@ -244,6 +244,8 @@ class ResearchEngine:
                     citations = []
                     pdf_documents = {}
                     archive_locations = {}
+                    abstract_ranges = {}
+                    paired = measurement_scope.paired_request(run["question"])
                     verified_archive_sources = {}
                     verified_domain_sources = set()
                     verified_table_sources = {}
@@ -299,6 +301,20 @@ class ResearchEngine:
                                 if identity_checked:
                                     if citation["source_trace"]["original_verified"]:
                                         verified_archive_sources[source_id] = original
+                                        locations = document.get("locations", [])
+                                        abstract_ranges[source_id] = [
+                                            [loc["start"], loc["end"]] for loc in locations
+                                            if str(loc.get("section", "")).lower() == "abstract"]
+                                        if paired and (span := measurement_scope.body_comparison(
+                                                run["question"], original, locations)):
+                                            start, end = span
+                                            retrieval.setdefault("paired_body_results", []).append({
+                                                "source_id": source_id, "digest": citation["digest"],
+                                                "citation": citation["label"],
+                                                "archive_sha256": document["original_sha256"],
+                                                "start_offset": start, "end_offset": end,
+                                                "quote": original[start:end],
+                                            })
                                         if control_discovery and citation["source_trace"]["format"] == "xml":
                                             verified_table_sources[source_id] = (original, document)
                                         if specialist_domain:
@@ -311,6 +327,10 @@ class ResearchEngine:
                                     [{**entry, "archived_article_sha256": document["original_sha256"]}
                                      for entry in document.get("data_locations", [])]
                                      if citation["source_trace"]["original_verified"] and passage["origin"] != "ncbi_bioc_fulltext" else [])
+                            ranges = [[a, b] for a, b in abstract_ranges.get(source_id, [])
+                                      if a < citation["end_offset"] and citation["start_offset"] < b]
+                            if ranges:
+                                citation["abstract_ranges"] = ranges
                             if specialist_domain and source_id in verified_domain_sources:
                                 citation["domain_archive_verified"] = True
                             if archive_locations[source_id]:
@@ -496,7 +516,7 @@ class ResearchEngine:
 
             def publish_evidence_ready(evidence):
                 citations, retrieval, findings, _ = evidence
-                event("memory_retrieval", retrieval)
+                event("memory_retrieval", {k: v for k, v in retrieval.items() if k != "paired_body_results"})
                 event("retrieve", {"passages": len(citations), "sources": len({c["source_id"] for c in citations})})
                 event("audit", {"exact_spans_checked": len(citations), "tool": "citation_audit",
                                 "scientific_support": "unverified"})
@@ -617,6 +637,16 @@ class ResearchEngine:
                         "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
                     })
                 next_steps = evidence_next_steps(comparison, criticism, collection, reviewed_claim, citations)
+                if measurement_scope.paired_request(run["question"]):
+                    matched = retrieval.get("paired_body_results")
+                    next_steps.insert(0, {
+                        "code": "verify_paired_measurements", "citations": [],
+                        "observed": ("A paired measurement was located in the article body." if matched else
+                                     "No unique paired measurement was verified in the article body."),
+                        "action": "Check both devices in the same cohort, time window and protocol. "
+                                  "Do not infer direction from an abstract or a previous study.",
+                        "target": "paired daily means in the stated population",
+                    })
                 if population_review:
                     next_steps.insert(0, {
                         "code": "population_review_required", "citations": [],
@@ -763,6 +793,8 @@ class ResearchEngine:
                     lines += [f"## [{citation['label']}] {citation['title']}", "",
                               citation["quote"], "", citation["url"],
                               f"Source SHA-256 {citation['digest']}", ""]
+                    if citation.get("abstract_ranges"):
+                        lines += ["Includes abstract text. Verify the measurement in the article body.", ""]
                     if citation.get("origin") == "crossref_abstract":
                         lines += ["Publisher abstract via Crossref · " + citation["license_status"],
                                   ", ".join(citation.get("attribution", [])),
@@ -771,6 +803,11 @@ class ResearchEngine:
                         pages = ", ".join(f"{item['page']} ({item['method']})" for item in citation["pdf_pages"])
                         lines += [f"PDF pages: {pages}", ""]
                 lines += ["## Extracted candidate findings", ""]+[f"- [{f['citation']}] {f['statement']}" for f in findings]
+                for item in retrieval.get("paired_body_results", []):
+                    lines += ["", "## Paired measurements for verification", "",
+                              "Confirm the cohort and measurement protocol before drawing a conclusion.",
+                              item["quote"], f"Source {item['source_id']} · characters "
+                              f"{item['start_offset']}–{item['end_offset']} · original SHA-256 {item['archive_sha256']}", ""]
                 if follow_up_evidence:
                     lines += ["", "## Additional candidate for verification", "",
                               f"[{follow_up_evidence['citation']}] {follow_up_evidence['statement']}",
