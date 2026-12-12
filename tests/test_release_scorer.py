@@ -93,3 +93,22 @@ def test_rejects_wrong_quote_even_with_correct_source_identity(tmp_path):
     snapshots, freeze = fixture(tmp_path, mismatch=True)
     with pytest.raises(ValueError, match="quotation does not match"):
         score(tmp_path, snapshots, freeze)
+
+
+def test_unverified_top_k_and_source_outage_do_not_earn_credit(tmp_path):
+    snapshots, freeze = fixture(tmp_path)
+    path = tmp_path / "outputs.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[0].update(findings=[None, None, rows[0]["findings"][-1]],
+                   prediction_policy="unanimous-explicit-screen-v1")
+    rows[1] = {"case_id": "1", "status": "timeout"}
+    rows[2].update(collection_status="unavailable")
+    path.write_bytes(b"".join(json.dumps(row).encode() + b"\n" for row in rows))
+    meta = tmp_path / "run.json"
+    meta.write_text(json.dumps({**json.loads(meta.read_bytes()), "outputs_sha256": digest(path.read_bytes())}))
+    report = score(tmp_path, snapshots, freeze)
+    summary = report["domains"]["technology"]["by_mode"]["provided_corpus"]
+    assert summary["failures"] == 4 and summary["abstentions"] == 0
+    assert summary["status_counts"] == {"empty": 1, "timeout": 1, "source_unavailable": 1, "missing": 1}
+    assert summary["first_misses"] == summary["any_misses"] == 2
+    assert summary["source_failures"] == 1

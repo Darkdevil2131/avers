@@ -118,3 +118,33 @@ def test_renamed_or_indirectly_connected_copies_are_one_lineage():
         {("study", "b"), ("archive", "two"), ("observation", "z")},
         {("study", "c"), ("archive", "three"), ("observation", "w")},
     ]) == 2
+
+
+@pytest.mark.parametrize("payload,reason", [
+    ({"extra": {"answer": "withheld"}}, "unexpected_worker_input"),
+    ({"fingerprint": {"measurement": "doi:10.4321%2Frelease"}}, "discovery_contains_gold_identifier"),
+    ({"fingerprint": {"subject": "PMC12345678"}}, "discovery_contains_gold_identifier"),
+    ({"fingerprint": {"stance": "support"}}, "unexpected_worker_input"),
+    ({"allowed_context": "See https://example.invalid/release"}, "discovery_contains_gold_identifier"),
+    ({"question": "Look for an exact  CAFÉ result."}, "discovery_contains_gold_quote"),
+])
+def test_discovery_worker_envelope(tmp_path, payload, reason):
+    snapshots, archives, _ = cohort(tmp_path)
+    path = tmp_path / "inputs.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    next(row for row in rows if row["case_id"] == "space-support").update(payload)
+    path.write_bytes(b"".join(json.dumps(row).encode() + b"\n" for row in rows))
+    meta = tmp_path / "freeze.json"
+    meta.write_text(json.dumps({**json.loads(meta.read_bytes()), "inputs_sha256": digest(path.read_bytes())}))
+    result = examine(tmp_path, snapshots, archives, digest(meta.read_bytes()))
+    assert not result["structural_preflight_passed"]
+    assert {"case_id": "space-support", "reason": reason} in result["failures"]
+
+
+def test_identifier_guard_works_without_reference_spans_and_allows_corpus_digest():
+    from scripts.check_release_freeze import worker_input_errors
+
+    case = {"claim": "Fixture", "run_mode": "discovery", "fingerprint": {"subject": "PMID: 12345"}}
+    assert list(worker_input_errors(case, [])) == ["discovery_contains_gold_identifier"]
+    case.update(run_mode="provided_corpus", corpus_sha256="a" * 64, fingerprint={"subject": "Fixture"})
+    assert not list(worker_input_errors(case, []))
