@@ -138,6 +138,13 @@ def _original_regions(location, start, end):
                                  "line_boxes": boxes}} if boxes else {}
 
 
+def draft_table_review_regions(text, locations, page):
+    """Bounded detected row/block intervals; no new table cells or claim wording."""
+    spans = {(row["start_offset"], row["end_offset"])
+             for row in table_excerpts(text, locations, page, MAX_EXCERPT_LENGTH)}
+    return [{"start_offset": start, "end_offset": end} for start, end in sorted(spans)]
+
+
 def recover_excerpt(text, locations, page, start, end):
     """Recover only a bounded contiguous span of the checked page snapshot."""
     location = next((item for item in locations if item["page"] == page), None)

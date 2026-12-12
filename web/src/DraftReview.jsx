@@ -25,9 +25,13 @@ export default function DraftReview({api, project, source, sources = [], onClaim
       source_digest:draft.source_digest,statement,fingerprint,
       ...(candidate.recovered ? {recovered:true} : {})};
   };
-  const claimText = c => editsFor(c).statement ?? (c.table_review ? '' : c.quote);
+  const isTableReview = c => Boolean(c.table_review || c.table_review_required ||
+    (draft?.page_snapshot?.page === c.page && draft.page_snapshot.table_review_regions?.some(
+      region=>region.start_offset < c.end_offset && c.start_offset < region.end_offset)));
+  const claimText = c => editsFor(c).statement ?? (isTableReview(c) ? '' : c.quote);
+  const normalizeSpace = text => text.trim().replace(/\s+/g, ' ');
   const validClaim = c => claimText(c).trim().length >= 8 &&
-    (!c.table_review || claimText(c).trim() !== c.quote.trim());
+    (!isTableReview(c) || normalizeSpace(claimText(c)) !== normalizeSpace(c.quote));
   const apiRef = useRef(api);
   useEffect(() => { apiRef.current = api; }, [api]);
   const [watchUntil, setWatchUntil] = useState(0);
@@ -71,7 +75,9 @@ export default function DraftReview({api, project, source, sources = [], onClaim
     setError('');
     if (!recovered.some(item => item.start_offset === start && item.end_offset === end)) {
       setRecovered(old => [...old, {quote, page:snapshot.page, method:snapshot.method,
-        start_offset:start, end_offset:end, suggested_claim:true, recovered:true}]);
+        start_offset:start, end_offset:end, suggested_claim:true, recovered:true,
+        table_review_required: snapshot.table_review_regions?.some(
+          region=>region.start_offset < end && start < region.end_offset) || false}]);
     }
   }
   const pending = packet?.items.some(item => ACTIVE.has(item.status));
@@ -124,7 +130,7 @@ export default function DraftReview({api, project, source, sources = [], onClaim
   function stageSuggestions() {
     setSelected(old => [...old, ...stageable
       .filter(c => !old.some(prior => spanKey(prior) === spanKey(c)))
-      .slice(0, 8-old.length).map(c=>({...c,source_digest:draft.source_digest}))]);
+      .slice(0, 8-old.length).map(c=>({...c,source_digest:draft.source_digest,table_review_required:isTableReview(c)}))]);
   }
   function toggle(c) {
     setSelected(old=>old.some(s=>spanKey(s)===spanKey(c))
@@ -274,7 +280,8 @@ export default function DraftReview({api, project, source, sources = [], onClaim
         {c.table_review.headings.length > 0 && <>{c.table_review.headings.join(' · ')}<br/></>}
         Check the original row, column and units. Enter the claim under “Edit claim or add context” before research.</p>}
       <blockquote>{c.quote}</blockquote>
-      {c.suggested_claim && <p>{c.table_review ? 'Table for manual review' : c.recovered ? 'Recovered claim' : c.suggestion_reason === 'compact_measurement' ? 'Suggested measurement'
+      {isTableReview(c) && !c.table_review && <p>Check the original row, column and units. Enter the claim under “Edit claim or add context” before research.</p>}
+      {(c.suggested_claim || isTableReview(c)) && <p>{isTableReview(c) ? 'Table for manual review' : c.recovered ? 'Recovered claim' : c.suggestion_reason === 'compact_measurement' ? 'Suggested measurement'
         : c.suggestion_reason === 'quantitative_comparison'
         ? 'Suggested quantitative comparison' : 'Suggested claim'} · Characters {c.start_offset}–{c.end_offset}</p>}
       {project.role !== 'viewer' && c.suggested_claim && <button type="button" disabled={busy}
@@ -282,7 +289,7 @@ export default function DraftReview({api, project, source, sources = [], onClaim
           if (!editsFor(c).skipped) setSelected(old=>old.filter(item=>spanKey(item)!==spanKey(c)));
           updateTriage(c, {skipped: !editsFor(c).skipped});
         }}>{editsFor(c).skipped ? 'Restore suggestion' : 'Skip suggestion'}</button>}
-      {project.role !== 'viewer' && c.suggested_claim && !editsFor(c).skipped && <details>
+      {project.role !== 'viewer' && (c.suggested_claim || isTableReview(c)) && !editsFor(c).skipped && <details>
         <summary>Edit claim or add context</summary>
         <label>Claim wording<textarea maxLength={600} value={claimText(c)}
           onChange={e=>updateTriage(c,{statement:e.target.value})}/></label>
@@ -293,7 +300,7 @@ export default function DraftReview({api, project, source, sources = [], onClaim
       </details>}
       {project.role!=='viewer'&&!editsFor(c).skipped&&<label><input type="checkbox" checked={selectedExcerpt(c)}
         disabled={busy||(!selectedExcerpt(c)&&selected.length>=8)}
-        onChange={()=>toggle({...c,source_digest:draft.source_digest})}/> Add excerpt to batch</label>}
+        onChange={()=>toggle({...c,source_digest:draft.source_digest,table_review_required:isTableReview(c)})}/> Add excerpt to batch</label>}
       {project.role!=='viewer'&&!editsFor(c).skipped&&<button type="button" className="secondary" disabled={busy||!validClaim(c)}
         onClick={()=>select(c)}>Research this excerpt</button>}
     </li>)}</ol></>:!error&&<p>Loading exact draft excerpts…</p>}

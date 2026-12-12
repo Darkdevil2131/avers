@@ -15,6 +15,7 @@ _MEASURED_RATE = re.compile(
 _BODY_BUDGET = 250_000
 _MAX_LOCATIONS = 2_000
 BODY_POLICY = "verified-paired-daily-body-review-v2"
+BIOC_BODY_POLICY = "verified-paired-daily-bioc-results-v1"
 # Request forms only: do not treat a bare "daily step count" phrase in a
 # cited methods sentence as the two measured values required by paired_result.
 _DAILY_COUNT_REQUEST = re.compile(
@@ -98,15 +99,19 @@ def screening_hold(question, sentence):
     return None
 
 
-def body_comparison(question, text, locations):
-    """Only a unique full sentence inside a marked JATS body paragraph is eligible."""
+def body_comparison(question, text, locations, *, policy=BODY_POLICY):
+    """Find a unique scoped measurement in a marked paragraph of a verified archive."""
+    section, kind = {
+        BODY_POLICY: ('body', 'p'),
+        BIOC_BODY_POLICY: ('RESULTS', 'paragraph'),
+    }[policy]
     if (not paired_screen_request(question) or not isinstance(locations, list)
             or len(locations) > _MAX_LOCATIONS or len(text) > _BODY_BUDGET):
         return None
     matches = set()
     scanned = 0
     for loc in locations:
-        if not isinstance(loc, dict) or loc.get('section') != 'body' or loc.get('kind') != 'p':
+        if not isinstance(loc, dict) or loc.get('section') != section or loc.get('kind') != kind:
             continue
         start, end = loc.get('start'), loc.get('end')
         if type(start) is not int or type(end) is not int or not 0 <= start < end <= len(text):

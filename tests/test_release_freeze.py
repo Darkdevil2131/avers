@@ -48,6 +48,11 @@ def cohort(root, *, leak=None, aliases=False, min_clusters=1, discovery_target=F
            "extracted_text_sha256": "a"*64, "source_archive_sha256": "b"*64}
     if leak == "study":
         dev["canonical_study_id"] = "https://doi.org/10.4321/RELEASE"
+    elif leak == "publication_locator":
+        # Different DOI/PMCID spellings, archive hash, text hash, and cluster.
+        dev["source_url"] = "https://europepmc.org/articles/PMC1234567"
+        span["canonical_study_id"] = "PMC1234567"
+        span["source_url"] = "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/"
     elif leak == "cluster":
         dev["observation_cluster_id"] = gold[-1]["observation_cluster_id"]
     elif leak == "archive":
@@ -85,7 +90,8 @@ def test_valid_structure_does_not_verify_expertise_scientific_accuracy_or_signof
 
 
 @pytest.mark.parametrize("overlap,identity", [
-    ("study", "study"), ("cluster", "observation"), ("archive", "archive"), ("text", "text"),
+    ("study", "study"), ("publication_locator", "study"),
+    ("cluster", "observation"), ("archive", "archive"), ("text", "text"),
 ])
 def test_blocks_development_overlap(tmp_path, overlap, identity):
     report = examine(tmp_path, *cohort(tmp_path, leak=overlap))

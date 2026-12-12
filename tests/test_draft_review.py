@@ -188,7 +188,17 @@ def test_table_draft_needs_author_wording_and_preserves_literal_row(tmp_path):
     selection['source_digest'] = draft['source_digest']
     assert api.post(route + '/draft-claims', json=selection).status_code == 422
     assert api.post(route + '/draft-claims', json=dict(selection, statement=row['quote'])).status_code == 422
-    selection['statement'] = 'Review the fixture row under its stated conditions.'
+    manual = dict(selection, recovered=True)
+    assert any(r['start_offset'] == row['start_offset'] and r['end_offset'] == row['end_offset']
+               for r in draft['page_snapshot']['table_review_regions'])
+    assert api.post(route + '/draft-claims', json=manual).status_code == 422
+    assert api.post(route + '/draft-batch', json={'excerpts':[manual], 'external':False}).status_code == 422
+    flattened = ' '.join(row['quote'].split())
+    assert api.post(route + '/draft-claims', json=dict(manual, statement=flattened)).status_code == 422
+    partial = dict(manual, start_offset=manual['start_offset']+1)
+    assert api.post(route + '/draft-claims', json=partial).status_code == 422
+    assert api.get(root + '/claims').json() == []
+    selection.update(recovered=True, statement='Review the fixture row under its stated conditions.')
     claim = api.post(route + '/draft-claims', json=selection).raise_for_status().json()
     saved = next(c for c in api.get(root + '/claims').json() if c['id'] == claim['id'])
     assert saved['statement'] == selection['statement']
