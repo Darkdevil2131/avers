@@ -311,12 +311,17 @@ class ResearchEngine:
                                             body_paragraphs[source_id] = [
                                                 [loc['start'], loc['end']] for loc in locations
                                                 if loc.get('section') == 'body' and loc.get('kind') == 'p']
+                                        pair_policy = (
+                                            measurement_scope.BIOC_BODY_POLICY
+                                            if passage["origin"] == "ncbi_bioc_fulltext"
+                                            else measurement_scope.BODY_POLICY
+                                        )
                                         if paired and (span := measurement_scope.body_comparison(
-                                                run["question"], original, locations)):
+                                                run["question"], original, locations, policy=pair_policy)):
                                             start, end = span
                                             retrieval.setdefault("paired_body_results", []).append({
                                                 "source_id": source_id, "digest": citation["digest"],
-                                                "policy": measurement_scope.BODY_POLICY,
+                                                "policy": pair_policy,
                                                 "citation": citation["label"],
                                                 "archive_sha256": document["original_sha256"],
                                                 "start_offset": start, "end_offset": end,

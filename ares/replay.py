@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from .measurement_scope import BIOC_BODY_POLICY
 from .report_export import export_markdown
 
 FORMAT = 'ares-report-replay-v1'
@@ -46,6 +47,9 @@ def replay_markdown(bundle):
     for pair in (report.get("retrieval") or {}).get("paired_body_results", []):
         citation = citations.get(pair.get("citation"), {})
         trace = citation.get("source_trace", {})
+        if pair.get("policy") == BIOC_BODY_POLICY and (
+                trace.get("format") != "bioc.json" or citation.get("origin") != "ncbi_bioc_fulltext"):
+            raise ValueError("Paired BioC measurement has no verified BioC original.")
         if (pair.get("exclusions") or pair.get("quote_truncated")
                 or citation.get("source_id") != pair["source_id"]
                 or not trace.get("original_verified") or not pair.get("archive_sha256")

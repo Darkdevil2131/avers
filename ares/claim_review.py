@@ -116,7 +116,7 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
     by_label = {c['label']: c for c in citations}
     result = {'policy': policy, 'revision': REVISION, 'model_sha256': MODEL_SHA, 'items': [],
               'selector': selector_policy, 'timepoint_policy': 'explicit-single-time-v1',
-              'scope_policy': SCREEN_POLICY,
+              'scope_policy': SCREEN_POLICY, 'premise_policy': 'verified-layout-v1',
               'attempted': 0, 'over_token_limit': 0, 'limited_overlap': 0, 'status': 'no_candidates'}
     if population_review_required:
         # Do not pass out-of-scope populations into the direction model or
@@ -150,10 +150,20 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
                 len(requested) != 1 or _timepoints(finding['statement']) != requested)):
             item['reason'] = 'timepoint_review_required'
             continue
-        if any(a < finding['end_offset'] and finding['start_offset'] < b
-               for a, b in by_label.get(finding['citation'], {}).get('abstract_ranges', [])):
+        citation = by_label.get(finding['citation'], {})
+        span = item.get('context', finding)
+        if citation.get('origin') == 'crossref_abstract' or any(
+                a < span['end_offset'] and span['start_offset'] < b
+                for a, b in citation.get('abstract_ranges', [])):
             item['reason'] = 'abstract_review_required'
             continue
+        # PDF provenance covers the citation window, not individual characters.
+        # Withhold a direction on mixed windows rather than guessing the page.
+        pages = citation.get('pdf_pages')
+        if citation.get('origin') == 'user_pdf' or pages is not None:
+            if not pages or any(page.get('method') != 'text_layer' for page in pages):
+                item['reason'] = 'pdf_layout_review_required'
+                continue
         hold = screening_hold(claim, finding['statement'])
         if hold:
             item['reason'] = hold

@@ -3,6 +3,7 @@ from collections import Counter
 from urllib.parse import urlsplit
 
 from .report_export import curing_table_lines
+from .quantity_review import POLICY as QUANTITY_POLICY
 
 REVIEW_LOCATORS_PER_DIRECTION = 3
 REVIEW_DIRECTIONS = {"supports": "Supporting evidence", "contradicts": "Opposing evidence"}
@@ -195,6 +196,9 @@ def packet_markdown(items, truncated=False, coverage=None):
         for step in report["evidence_next_steps"]:
             refs = " ".join(f"[{label}]" for label in step["citations"])
             lines += [f"- {step['observed']} {refs}", "  Next: " + step["action"]]
+            if step.get("code") == QUANTITY_POLICY and step.get("quote"):
+                lines.extend("  > " + line for line in step["quote"].splitlines())
+                lines.append("  Original SHA-256 " + step["archive_sha256"])
             if step.get("table_cell") and step.get("target"):
                 lines.append("  Original table: " + step["target"])
         lines += [""]

@@ -314,3 +314,49 @@ it('isolates the specialist and Critic in the draft card and hides their stale s
   expect(screen.queryByRole('heading', {name:'Materials technology evidence checks'})).toBeNull();
   expect(screen.getByText(/Evidence or review records changed/)).toBeTruthy();
 });
+
+it('requires a written claim for manual table review',async()=>{
+  const row={page:1,method:'ocr',start_offset:0,end_offset:15,quote:'Fixture | X | Y',
+    table_review:{caption:'Table 1. Fixture',headings:[]},suggested_claim:true};
+  const api=vi.fn().mockResolvedValueOnce({source_digest:'v',pages:[1],candidates:[row]});
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}}/>);
+  const button=await screen.findByRole('button',{name:'Research this excerpt'});
+  expect(button.disabled).toBe(true);
+  const input=screen.getByLabelText('Claim wording');
+  expect(input.value).toBe('');
+  fireEvent.change(input,{target:{value:row.quote}});
+  expect(button.disabled).toBe(true);
+  fireEvent.change(input,{target:{value:'Check the specific fixture condition.'}});
+  expect(button.disabled).toBe(false);
+});
+
+it('requires separately written claim wording when manual selection overlaps a detected table', async()=>{
+  const row = 'Wrist    9.09    13.20';
+  const api=vi.fn()
+    .mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[]})
+    .mockResolvedValueOnce({source_digest:'version',pages:[1],candidates:[],
+      page_snapshot:{page:1,start:10,end:10+row.length,text:row,method:'text_layer',
+        table_review_regions:[{start_offset:10,end_offset:10+row.length}]}})
+    .mockResolvedValueOnce({id:'claim'});
+  const onClaim=vi.fn();
+  render(<DraftReview api={api} project={{id:'p1',role:'owner'}} source={{id:'s1',title:'Draft'}} onClaim={onClaim}/>);
+  fireEvent.change(await screen.findByLabelText('PDF page'),{target:{value:'1'}});
+  const sourceText=await screen.findByLabelText('Original extracted page text');
+  sourceText.setSelectionRange(0,row.length);
+  fireEvent.click(screen.getByRole('button',{name:'Add highlighted passage'}));
+  expect(screen.getByText(/Table for manual review/)).toBeTruthy();
+  const submit=screen.getByRole('button',{name:'Research this excerpt'});
+  expect(submit.disabled).toBe(true);
+  const wording=screen.getByLabelText('Claim wording');
+  expect(wording.value).toBe('');
+  fireEvent.change(wording,{target:{value:'Wrist 9.09 13.20'}});
+  expect(submit.disabled).toBe(true);
+  fireEvent.change(wording,{target:{value:'Check the reported walking error for the wrist.'}});
+  expect(submit.disabled).toBe(false);
+  fireEvent.click(submit);
+  await waitFor(()=>expect(onClaim).toHaveBeenCalledWith({id:'claim'}));
+  expect(JSON.parse(api.mock.calls[2][1].body)).toEqual({
+    page:1,start_offset:10,end_offset:10+row.length,source_digest:'version',
+    statement:'Check the reported walking error for the wrist.',recovered:true,
+  });
+});

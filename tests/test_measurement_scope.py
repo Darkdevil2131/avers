@@ -163,3 +163,18 @@ def test_body_review_holds_unbounded_or_invalid_archive_descriptors():
     assert scope.body_comparison(QUESTION, PAIR, [body] * 2001) is None
     assert scope.body_comparison(QUESTION, PAIR, [{**body, "end": len(PAIR)+1}]) is None
     assert scope.body_comparison(QUESTION, PAIR, [body, body]) == (0, len(PAIR))
+
+
+def test_bioc_body_recovery_requires_a_results_paragraph_without_ambiguity():
+    row = {"start": 0, "end": len(PAIR), "kind": "paragraph", "section": "RESULTS"}
+    check = lambda locations: scope.body_comparison(QUESTION, PAIR, locations, policy=scope.BIOC_BODY_POLICY)
+    assert scope.body_comparison(QUESTION, PAIR, [row]) is None
+    assert check([row]) == (0, len(PAIR))
+    for change in ({"section": "ABSTRACT"}, {"section": "DISCUSS"}, {"section": "METHODS"},
+                   {"kind": "table"}, {"section": "body", "kind": "p"}):
+        assert check([{**row, **change}]) is None
+    duplicate = PAIR + "\n\n" + PAIR
+    assert scope.body_comparison(
+        QUESTION, duplicate, [row, {**row, "start":len(PAIR)+2, "end":len(duplicate)}],
+        policy=scope.BIOC_BODY_POLICY,
+    ) is None

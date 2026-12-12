@@ -120,9 +120,13 @@ worker sees the cohort. In addition to the scorer's files and fields, supply:
 - `development.jsonl`: rows sorted by their unique `case_id`. Inventory
   training, tuning, and development materials with `canonical_study_id`,
   `observation_cluster_id`, `source_archive_sha256` and
-  `extracted_text_sha256`. Record known aliases and shared observations in
-  this registry: no program can validate a study or experimental cluster
-  never declared by the curator.
+  `extracted_text_sha256`. Also retain the direct DOI or PMC/Europe PMC
+  article `source_url` when known. A recognized article locator contributes
+  the normalized publication identity to overlap and lineage checks even
+  when the primary ID, archive hash and text hash differ. This is a
+  conservative exclusion rule, not name or citation matching. Record
+  remaining aliases and shared observations with the curator; no program
+  can infer an undeclared study or cohort relationship.
 - `reviewers.json`: a private dictionary keyed by reviewer ID with
   `domains` and a nonempty `qualification` declaration. Each gold row
   names two distinct `reviewer_ids`, an `independent_stances` dictionary

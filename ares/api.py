@@ -14,10 +14,11 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from .database import AccessDenied, StorageBudget, StorageUnavailable, Database, now
 from .evidence import ClaimInput, EvidenceInput, Fingerprint, HypothesisInput, assess
-from .draft_review import DRAFT_RATIONALE, draft_excerpts, draft_review_coverage, recover_excerpt, suggest_claims
+from .draft_review import (DRAFT_RATIONALE, draft_excerpts, draft_review_coverage,
+                           draft_table_review_regions, recover_excerpt, suggest_claims)
 from .draft_packet import packet_markdown, reviewed_evidence_locators, saved_domain_checks
 from .observation_provenance import compare_observation_pointers
-from .draft_revision import reusable_quote, revision_candidates, revision_markdown
+from .draft_revision import draft_next_steps, reusable_quote, revision_candidates, revision_markdown
 from .providers import EuropePMC
 from .pdf_documents import DocumentError, DocumentUnavailable, parse_pdf
 from .pdf_tables import select_table_cell
@@ -556,7 +557,8 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             locations = metadata["locations"]
             excerpts, truncated = draft_excerpts(row["text"], locations, page, quantitative=quantitative)
             location = next((item for item in locations if item["page"] == page), None)
-            page_snapshot = ({**location, "text": row["text"][location["start"]:location["end"]]}
+            page_snapshot = ({**location, "text": row["text"][location["start"]:location["end"]],
+                              "table_review_regions": draft_table_review_regions(row["text"], [location], page)}
                              if location else None)
         return {"source_digest": row["digest"], "candidates": suggest_claims(excerpts, quantitative=quantitative), "truncated": truncated,
                 "blank_pages": metadata["blank_pages"], "page_snapshot": page_snapshot,
@@ -580,6 +582,14 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
                                 == (body.start_offset, body.end_offset)), None)
         if excerpt is None:
             raise HTTPException(422, "Select an exact draft excerpt")
+        # Classification comes from the saved page, not the user's choice
+        # of standard, quantitative, or manual span selection.
+        table_review = excerpt.get("table_review") or any(
+            region["start_offset"] < body.end_offset and body.start_offset < region["end_offset"]
+            for region in draft_table_review_regions(row["text"], locations, body.page)
+        )
+        if table_review and (not body.statement or body.statement.split() == excerpt["quote"].split()):
+            raise HTTPException(422, "Check the original table and write the specific claim to review")
         if body.statement is not None and len(body.statement.strip()) < 8:
             raise HTTPException(422, "Enter a claim with at least eight characters")
         return excerpt
@@ -735,8 +745,9 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             if report:
                 entry["revision_candidates"] = revision_candidates(report, source["digest"], source["study_id"])
                 entry["report"] = {key: report.get(key, []) for key in
-                                   ("assessment", "summary", "evidence_next_steps", "outdated_sources",
+                                   ("assessment", "summary", "outdated_sources",
                                     "review_links_changed")}
+                entry["report"]["evidence_next_steps"] = draft_next_steps(report)
                 if include_review_locators:
                     entry["report"].update(saved_domain_checks(report))
                     reviewed = reviewed_evidence_locators(report)

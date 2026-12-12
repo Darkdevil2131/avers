@@ -25,11 +25,30 @@ def identifier(value):
     return value.casefold()
 
 
+_PMC_LOCATOR = re.compile(
+    r"https?://(?:(?:www\.)?europepmc\.org/(?:articles/|article/PMC/)"
+    r"|pmc\.ncbi\.nlm\.nih\.gov/articles/|www\.ncbi\.nlm\.nih\.gov/pmc/articles/)"
+    r"(pmc[0-9]{1,12})/?(?:[?#].*)?", re.I,
+)
+_DOI_LOCATOR = re.compile(r"https?://(?:dx\.)?doi\.org/(10\.[0-9]{4,9}/[^\s?#]+)(?:[?#].*)?", re.I)
+
+
+def publication_locator(value):
+    """Use only literal article resolver URLs from the locked manifest."""
+    if not isinstance(value, str) or value != value.strip() or len(value) > 2048:
+        return None
+    lowered = unquote(value).casefold()
+    match = _PMC_LOCATOR.fullmatch(lowered) or _DOI_LOCATOR.fullmatch(lowered)
+    return match[1] if match else None
+
+
 def study_key(value):
     value = identifier(value)
-    for prefix in ("https://doi.org/", "https://dx.doi.org/", "http://doi.org/", "http://dx.doi.org/", "doi:"):
-        if value.startswith(prefix):
-            return identifier(value[len(prefix):].strip())
+    locator = publication_locator(value)
+    if locator:
+        return locator
+    if value.startswith("doi:"):
+        return identifier(value[4:].strip())
     return value
 
 
@@ -74,12 +93,16 @@ def worker_input_errors(case, spans):
 
 def evidence_keys(span):
     """Identity across DOI spelling, exact snapshots and curator-declared clusters."""
-    return {
+    keys = {
         ("study", study_key(span["canonical_study_id"])),
         ("observation", identifier(span["observation_cluster_id"])),
         ("archive", span["source_archive_sha256"]),
         ("text", span["extracted_text_sha256"]),
     }
+    location_key = publication_locator(span.get("source_url"))
+    if location_key:
+        keys.add(("study", location_key))
+    return keys
 
 
 def read_json(path, checksum):
