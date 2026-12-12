@@ -1,5 +1,4 @@
 """Versioned, offline screening of source sentences against a user-recorded claim."""
-from decimal import Decimal
 from functools import lru_cache
 import hashlib
 import os
@@ -11,6 +10,7 @@ import numpy as np
 
 from .rationale_ranker import POLICY as LINEAR_POLICY, words
 from .study_ranker import SELECTORS
+from .timepoints import _timepoints
 from .measurement_scope import SCREEN_POLICY, screening_hold
 
 POLICY = 'deberta-nli-v1'
@@ -24,27 +24,6 @@ MAX_PAIRS = 3
 MAX_TOKENS = 384
 THRESHOLD = .70
 LOAD_LOCK = threading.Lock()
-
-_UNIT = r'(?:hour|day|week|month|year)s?'
-_NUMBER = r'\d+(?:\.\d+)?'
-_TIME = re.compile(
-    rf'\b(?:({_NUMBER})(?:\s+|\s*[-‐‑]\s*)({_UNIT})|({_UNIT})\s+({_NUMBER}))\b', re.I)
-_AMBIGUOUS_LEFT = re.compile(
-    r'(?:\d\s*(?:[,/–—-]|and|or|to)|\b(?:before|within|approximately|about|than)|[<>≤≥±])\s*$',
-    re.I)
-_AMBIGUOUS_RIGHT = re.compile(r'^\s*(?:[,/–—-]|and|or|to)\s*\d', re.I)
-
-
-def _timepoints(text):
-    """Recognize simple explicit times. Never infer equivalence or resolve a range."""
-    points = set()
-    for match in _TIME.finditer(text):
-        number, unit, leading_unit, trailing_number = match.groups()
-        if (_AMBIGUOUS_LEFT.search(text[:match.start()])
-                or _AMBIGUOUS_RIGHT.search(text[match.end():])):
-            return None
-        points.add((Decimal(number or trailing_number), (unit or leading_unit).lower().rstrip('s')))
-    return points
 
 
 class ModelUnavailable(Exception):

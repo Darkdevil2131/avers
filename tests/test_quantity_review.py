@@ -83,3 +83,11 @@ def test_tampered_arithmetic_cannot_be_replayed():
                   sources=dict(src=dict(text=BODY, digest=r['citations'][0]['digest'])))
     with pytest.raises(ValueError, match="quantity"):
         replay.replay_markdown(bundle)
+
+
+def test_review_replay_is_available_without_model_packages():
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, '-S', '-c',
+                    'from ares.quantity_review import review_steps; from ares.replay import replay_markdown'],
+                   check=True)

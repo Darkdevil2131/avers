@@ -3,7 +3,7 @@ from decimal import Decimal
 import re
 
 from . import measurement_scope as scope
-from .claim_review import _timepoints
+from .timepoints import _timepoints
 
 POLICY = 'body-quantity-review-v1'
 NUMBER = r'[0-9]{1,9}(?:\.[0-9]{1,6})?'
