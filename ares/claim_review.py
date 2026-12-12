@@ -124,7 +124,10 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
     if not candidates:
         return result
     model = None
-    items = []
+    # Keep the trace even when a later item exhausts the budget or fails.
+    # The overall failed status still disqualifies every partial prediction
+    # from evaluation; these items exist only to diagnose the attempted run.
+    items = result['items']
     for finding in candidates:
         if stopped():
             return dict(result, status='budget_exhausted')
@@ -145,11 +148,13 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
             try:
                 model = load()
             except ModelUnavailable:
+                item['reason'] = 'model_unavailable'
                 return dict(result, status='model_unavailable')
         result['attempted'] += 1
         try:
             signal = classify(model, premise, claim)
         except Exception:
+            item['reason'] = 'inference_failed'
             return dict(result, status='inference_failed')
         if signal is None:
             result['over_token_limit'] += 1

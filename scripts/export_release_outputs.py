@@ -13,6 +13,19 @@ POLICY = "unanimous-explicit-screen-v1"
 SIGNALS = {"possible_support": "support", "possible_opposition": "contradiction", "unresolved": None}
 STATUSES = {"failed", "timeout", "cancelled"}
 SAFE_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}")
+MATCHED_REPORT_FIELDS = (
+    "run_id", "question", "citations", "findings", "claim_screen", "collection",
+    "reviewed_claim", "execution", "reasoner",
+)
+
+
+def verify_capture_pair(report, api_report):
+    """Bind diagnostics and scientific inputs to the same immutable API run."""
+    for field in MATCHED_REPORT_FIELDS:
+        require(report.get(field) == api_report.get(field), f"API and replay report differ: {field}")
+    require(not any(api_report.get(field) for field in
+                    ("outdated_sources", "review_links_changed", "reclassified_sources")),
+            "Saved report has changed source or review context")
 
 
 def require(condition, message):
@@ -106,8 +119,7 @@ def export_case(case, capture, bundle, api_report, archives, archive_hashes):
     report = bundle["report"]
     require(report["run_id"] == capture["run_id"] and api_report["run_id"] == capture["run_id"],
             "Replay, API report and capture must have the same run ID")
-    for field in ("question", "citations", "findings", "claim_screen", "collection"):
-        require(report.get(field) == api_report.get(field), f"API and replay report differ: {field}")
+    verify_capture_pair(report, api_report)
     require(report["question"] == case.get("question", case["claim"]), "Wrong case question")
     linked = report.get("reviewed_claim") or {}  # Identity only. Never use assessment or reviewed links for scoring.
     if linked:
