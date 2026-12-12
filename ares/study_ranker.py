@@ -7,10 +7,12 @@ from pathlib import Path
 import re
 
 from . import anchored_ranker, question_ranker, semantic_evidence_ranker, protected_evidence, evidence_review_reserve, rationale_ranker as base
+from . import measurement_scope
 from .agents import select_findings
 from .study_identifiers import evidence_identity
 
 POLICY = 'scifact-study-v2'
+MEASUREMENT_POLICY = 'measurement-study-v1'
 FEATURES = ('term_coverage', 'ordered_pairs', 'position', 'reports_result', 'direction', 'planned',
             'background', 'result_heading', 'measurement', 'claim_word_stems', 'conclusion_language')
 CONCLUSION = re.compile(r'\b(?:thus|therefore|suggest|indicate|demonstrat|conclud|show|we found|our results)', re.I)
@@ -39,6 +41,16 @@ def load_model():
     # Both models are needed to reproduce the saved ranking.
     signature = hashlib.sha256(raw + bytes.fromhex(base.load_model()[1])).hexdigest()
     return weights, signature
+
+
+def measurement_model():
+    weights, parent = load_model()
+    signature = hashlib.sha256(MEASUREMENT_POLICY.encode() + bytes.fromhex(parent)).hexdigest()
+    return weights, signature
+
+
+def extract_measurements(citations, question):
+    return rank(citations, question, base.load_model()[0], load_model()[0], MEASUREMENT_POLICY)
 
 
 def extract(citations, question):
@@ -80,14 +92,22 @@ def rank(citations, question, base_weights, within_weights, policy):
         grouped.setdefault(study, []).append((paper_score, sentence_score, finding))
     ordered = sorted(grouped.values(), key=lambda rows:max(item[0] for item in rows), reverse=True)
     ranked = []
+    scoped = policy == MEASUREMENT_POLICY and (
+        measurement_scope.paired_request(question) or measurement_scope.observation_request(question))
     for group in ordered:
-        for _, score, finding in sorted(group,key=lambda item:-item[1]):
+        rows = sorted(group, key=lambda item: -item[1])
+        if scoped:
+            # Stable partition within one study. Preserve the incumbent score,
+            # tie order and study diversity. This never supplies a stance.
+            rows.sort(key=lambda item: not measurement_scope.preferred(question, item[2]['statement']))
+        for _, score, finding in rows:
             ranked.append(dict(finding, method=policy, selection_score=score))
     return select_findings(ranked,citations,diversify=True)
 
 
 # Extraction and identity must always refer to the same version, including during replay.
 SELECTORS = {base.POLICY: (base.extract, base.load_model), POLICY: (extract, load_model),
+             MEASUREMENT_POLICY: (extract_measurements, measurement_model),
              EXPANDED_POLICY: (extract_expanded, load_expanded_model),
              question_ranker.POLICY: (question_ranker.extract, question_ranker.load_model),
              anchored_ranker.POLICY: (anchored_ranker.extract, anchored_ranker.load_model),

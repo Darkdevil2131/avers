@@ -15,7 +15,7 @@ STATUSES = {"failed", "timeout", "cancelled"}
 SAFE_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}")
 MATCHED_REPORT_FIELDS = (
     "run_id", "question", "citations", "findings", "claim_screen", "collection",
-    "reviewed_claim", "execution", "reasoner",
+    "reviewed_claim", "execution", "reasoner", "retrieval",
 )
 
 

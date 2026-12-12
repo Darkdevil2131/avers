@@ -14,7 +14,8 @@ MAX_BUNDLE_BYTES = 28_000_000
 
 def source_references(report):
     reviewed = report.get('reviewed_claim') or {}
-    return [*report['citations'], *reviewed.get('evidence', [])]
+    return [*report['citations'], *reviewed.get('evidence', []),
+            *(report.get('retrieval') or {}).get('paired_body_results', [])]
 
 
 def replay_markdown(bundle):
@@ -42,6 +43,14 @@ def replay_markdown(bundle):
         if reference['quote'] != expected:
             raise ValueError('Archived quote does not match the referenced source span.')
     citations = {citation['label']: citation for citation in report['citations']}
+    for pair in (report.get("retrieval") or {}).get("paired_body_results", []):
+        citation = citations.get(pair.get("citation"), {})
+        trace = citation.get("source_trace", {})
+        if (pair.get("exclusions") or pair.get("quote_truncated")
+                or citation.get("source_id") != pair["source_id"]
+                or not trace.get("original_verified") or not pair.get("archive_sha256")
+                or trace.get("archive_sha256") != pair["archive_sha256"]):
+            raise ValueError("Paired measurement does not match its cited original.")
     supplemental = report.get('supplemental_finding')
     if supplemental:
         from .protected_evidence import POLICY
