@@ -1,6 +1,7 @@
 """Bounded local PDF ingestion. Page offsets refer to the stored extracted text."""
 
 import base64
+from contextlib import nullcontext
 import hashlib
 import os
 import re
@@ -20,6 +21,9 @@ MAX_PAGES = 40
 MAX_TEXT = 250_000
 MAX_OCR_PAGES = 8
 PARSER_SLOTS = threading.BoundedSemaphore(2)
+IMAGE_LIST_BYTES = 750_000
+IMAGE_LIST_SECONDS = 5
+_PAGE_SIZE = re.compile(rb'^Page\s+(\d+) size:\s+([0-9.]+) x ([0-9.]+) pts', re.M)
 
 
 TABLE_CAPTION = re.compile(r'^\s*Table\s+\d+[\w.:-]*\b', re.I)
@@ -86,7 +90,7 @@ class DocumentUnavailable(RuntimeError):
     pass
 
 
-def _command(directory, deadline, program, *args):
+def _command(directory, deadline, program, *args, output_limit=None):
     executable = shutil.which(program)
     limit = shutil.which('prlimit')
     if not executable or not limit:
@@ -95,21 +99,69 @@ def _command(directory, deadline, program, *args):
     if timeout <= 0:
         raise DocumentError('PDF processing exceeded its time limit.')
     try:
-        result = subprocess.run(
-            [limit, '--as=805306368', '--cpu=25', '--fsize=12000000', '--nofile=64',
-             '--core=0', '--', executable, *args],
-            env={'PATH': os.defpath, 'HOME': str(directory), 'TMPDIR': str(directory),
-                 'LC_ALL': 'C', 'OMP_THREAD_LIMIT': '1'},
-            cwd=directory, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, timeout=timeout, check=False,
-        )
+        with (nullcontext() if output_limit is None else tempfile.TemporaryFile(dir=directory)) as sink:
+            result = subprocess.run(
+                [limit, '--as=805306368', '--cpu=25', f'--fsize={output_limit or 12000000}',
+                 '--nofile=64', '--core=0', '--', executable, *args],
+                env={'PATH': os.defpath, 'HOME': str(directory), 'TMPDIR': str(directory),
+                     'LC_ALL': 'C', 'OMP_THREAD_LIMIT': '1'},
+                cwd=directory, stdin=subprocess.DEVNULL,
+                stdout=sink if output_limit is not None else subprocess.PIPE,
+                stderr=subprocess.DEVNULL, timeout=timeout, check=False,
+            )
+            if result.returncode:
+                raise DocumentError('The PDF could not be processed within the supported format and resource limits.')
+            if output_limit is None:
+                return result.stdout
+            sink.seek(0)
+            output = sink.read(output_limit)
+            if len(output) >= output_limit:
+                raise DocumentError('PDF image-list output reached its resource limit.')
+            return output
     except subprocess.TimeoutExpired as exc:
         raise DocumentError('PDF processing exceeded its time limit.') from exc
     except OSError as exc:
         raise DocumentUnavailable('PDF processing tools could not start.') from exc
-    if result.returncode:
-        raise DocumentError('The PDF could not be processed within the supported format and resource limits.')
-    return result.stdout
+
+
+def image_backed_pages(info, listing, page_count):
+    """Conservatively spot a single near-page-sized raster, including scans with text.
+
+    This is a review trigger, not a proof that any recognized word is correct.
+    Small photos or figures do not make the entire page scan-like.
+    """
+    sizes = {int(page): (float(width), float(height)) for page, width, height in _PAGE_SIZE.findall(info)}
+    if set(sizes) != set(range(1, page_count + 1)) or any(
+            not (10 <= min(wh) <= max(wh) <= 20_000) for wh in sizes.values()):
+        return None
+    lines = listing.splitlines()
+    if len(lines) < 2 or b'x-ppi' not in lines[0] or not re.fullmatch(rb'-{10,}', lines[1].strip()):
+        return None
+    detected = set()
+    for line in lines[2:]:
+        if not line.strip():
+            continue
+        values = line.split()
+        if len(values) < 15:
+            return None
+        try:
+            page = int(values[0])
+            w, h = int(values[3]), int(values[4])
+            xdpi, ydpi = int(values[-4]), int(values[-3])
+        except ValueError:
+            return None
+        if page not in sizes or min(w, h) <= 0:
+            return None
+        if values[2] != b'image':
+            continue
+        if min(xdpi, ydpi) <= 0:
+            return None
+        x, y = w*72/xdpi, h*72/ydpi
+        p, q = sizes[page]
+        if ((0.9*p <= x <= 1.1*p and 0.9*q <= y <= 1.1*q)
+                or (0.9*q <= x <= 1.1*q and 0.9*p <= y <= 1.1*p)):
+            detected.add(page)
+    return detected
 
 
 def parse_pdf(raw, license_status, title='', study_id=''):
@@ -129,7 +181,7 @@ def _parse(raw, license_status, title, study_id):
     with tempfile.TemporaryDirectory(prefix='ares-pdf-') as work:
         directory = Path(work)
         (directory / 'source.pdf').write_bytes(raw)
-        info = _command(directory, deadline, 'pdfinfo', 'source.pdf')
+        info = _command(directory, deadline, 'pdfinfo', '-f', '1', '-l', str(MAX_PAGES), '-box', 'source.pdf')
         pages = re.search(rb'^Pages:\s+(\d+)\s*$', info, re.MULTILINE)
         if not pages or not 1 <= int(pages[1]) <= MAX_PAGES:
             raise DocumentError('The PDF must contain between 1 and 40 pages.')
@@ -140,11 +192,25 @@ def _parse(raw, license_status, title, study_id):
         extracted = (directory / 'pages.txt').read_text(encoding='utf-8', errors='replace').split('\f')
         if len(extracted) < page_count:
             raise DocumentError('The PDF did not produce a reliable page map.')
+        raster_pages = None
+        if any(value.strip() for value in extracted[:page_count]):
+            try:
+                images = _command(directory, min(deadline, time.monotonic() + IMAGE_LIST_SECONDS),
+                                  'pdfimages', '-list', 'source.pdf', output_limit=IMAGE_LIST_BYTES)
+                raster_pages = image_backed_pages(info, images, page_count)
+            except (DocumentError, DocumentUnavailable, ValueError):
+                pass  # Keep text available for manual review, but do not infer table cells.
         original, blank_pages = [], []
-        text_total = ocr_pages = 0
+        text_total = ocr_pages = embedded_ocr_pages = 0
         for page, value in enumerate(extracted[:page_count], start=1):
+            origin = None
             method = 'text_layer'
             value = value.strip()
+            if value and raster_pages is None:
+                method = 'unverified_text'
+            if value and raster_pages is not None and page in raster_pages:
+                method, origin = 'ocr', 'embedded_scan_text'
+                embedded_ocr_pages += 1
             if not value:
                 ocr_pages += 1
                 if ocr_pages > MAX_OCR_PAGES:
@@ -153,7 +219,7 @@ def _parse(raw, license_status, title, study_id):
                          '-scale-to', '1800', '-singlefile', '-gray', '-png', 'source.pdf', 'page')
                 value = _command(directory, deadline, 'tesseract', 'page.png', 'stdout', '-l', 'eng').decode(
                     'utf-8', errors='replace').strip()
-                method = 'ocr'
+                method, origin = 'ocr', 'local_ocr'
             if not value:
                 blank_pages.append(page)
                 continue
@@ -161,11 +227,11 @@ def _parse(raw, license_status, title, study_id):
             text_total += len(value) + (2 if original else 0)
             if text_total > MAX_TEXT:
                 raise DocumentError('Extracted PDF text exceeds 250,000 characters. Split the document.')
-            original.append((page, value, method))
+            original.append((page, value, method, origin))
         if not original:
             raise DocumentError('No readable text was found. Scanned pages use English OCR.')
         geometry = ()
-        if any(method == 'text_layer' and could_mix(value) for _, value, method in original):
+        if any(method == 'text_layer' and could_mix(value) for _, value, method, _ in original):
             try:
                 _command(directory, deadline, 'pdftotext', '-bbox-layout', '-enc', 'UTF-8', 'source.pdf', 'coords.html')
                 with (directory / 'coords.html').open('rb') as coords:
@@ -174,7 +240,7 @@ def _parse(raw, license_status, title, study_id):
                 # Optional geometry must not fail a previously supported upload.
                 pass
         chunks, locations, start = [], [], 0
-        for page, value, method in original:
+        for page, value, method, origin in original:
             reading_order = None
             if geometry and method == 'text_layer' and could_mix(value):
                 improved, proof = separate_prose(value, geometry[page-1])
@@ -184,6 +250,8 @@ def _parse(raw, license_status, title, study_id):
                     text_total += growth
             end = start + len(value)
             loc = {'page': page, 'start': start, 'end': end, 'method': method}
+            if origin:
+                loc['ocr_origin'] = origin
             if reading_order:
                 for line in reading_order['lines']:
                     line['start'] += start
@@ -214,7 +282,9 @@ def _parse(raw, license_status, title, study_id):
             'tables': tables, 'tables_bounded': tables_bounded,
             'table_extraction': {
                 'scope': 'Captioned tables with consistently aligned numeric text-layer rows.',
-                'ocr_pages_skipped': ocr_pages,
+                'ocr_pages_skipped': ocr_pages + embedded_ocr_pages,
+                'embedded_ocr_pages': embedded_ocr_pages,
+                'image_check': 'completed' if raster_pages is not None else 'unverified',
                 'limitations': 'Candidates require page review; only explicit supported heading bands are recognized. Scanned tables are unsupported.',
             },
         },

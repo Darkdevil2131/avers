@@ -217,6 +217,8 @@ def layout_review(text, metadata):
         reasons = []
         if loc["method"] == "ocr":
             reasons.append("ocr_check_original")
+        if loc["method"] == "unverified_text":
+            reasons.append("layout_unverified_check_original")
         if re.search(r"\bTable\s+\d+\b", value, re.I) or any(
                 t["page"] == page for t in metadata.get("tables", [])):
             reasons.append("table_or_reference_check_cells")
