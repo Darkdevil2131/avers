@@ -116,3 +116,15 @@ scans. Existing stored snapshots are not silently reclassified. This
 conservative test does not detect every scan layout, such as pages tiled with
 individual small images. An image-backed page with genuine overlaid text
 is intentionally directed to visual review rather than presumed exact.
+
+On new uploads, repeated full-width or full-height raster strips at the same
+resolution covering at least 90% of the other dimension trigger manual
+review. Image placement is unknown, so overlaps can trigger this warning
+and small mosaics can escape it. ARES preserves the text and original.
+It does not identify these pages as confirmed OCR. Historical snapshots
+retain their recorded classification.
+
+The cell reader reconstructs the requested table from the stored page text
+before returning any candidate. A valid number at valid offsets is insufficient
+if the saved row or column assignment disagrees with that reconstruction.
+A bounded or inconsistent reconstruction leaves the lookup inconclusive.

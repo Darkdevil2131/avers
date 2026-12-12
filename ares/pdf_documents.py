@@ -124,7 +124,7 @@ def _command(directory, deadline, program, *args, output_limit=None):
         raise DocumentUnavailable('PDF processing tools could not start.') from exc
 
 
-def image_backed_pages(info, listing, page_count):
+def image_backed_pages(info, listing, page_count, *, possible_tiles=None):
     """Conservatively spot a single near-page-sized raster, including scans with text.
 
     This is a review trigger, not a proof that any recognized word is correct.
@@ -138,6 +138,7 @@ def image_backed_pages(info, listing, page_count):
     if len(lines) < 2 or b'x-ppi' not in lines[0] or not re.fullmatch(rb'-{10,}', lines[1].strip()):
         return None
     detected = set()
+    strips = {}
     for line in lines[2:]:
         if not line.strip():
             continue
@@ -161,6 +162,17 @@ def image_backed_pages(info, listing, page_count):
         if ((0.9*p <= x <= 1.1*p and 0.9*q <= y <= 1.1*q)
                 or (0.9*q <= x <= 1.1*q and 0.9*p <= y <= 1.1*p)):
             detected.add(page)
+        elif possible_tiles is not None:
+            # pdfimages gives physical dimensions but no placement. Similar
+            # page-spanning strips may overlap, so flag uncertainty only.
+            for width, height in {(p, q), (q, p)}:
+                if 0.9 * width <= x <= 1.1 * width and y < 0.9 * height:
+                    strips.setdefault((page, 'x', width, xdpi, ydpi), []).append(y / height)
+                if 0.9 * height <= y <= 1.1 * height and x < 0.9 * width:
+                    strips.setdefault((page, 'y', height, xdpi, ydpi), []).append(x / width)
+    if possible_tiles is not None:
+        possible_tiles.update(key[0] for key, spans in strips.items()
+                              if len(spans) >= 2 and sum(spans) >= 0.9 and key[0] not in detected)
     return detected
 
 
@@ -193,11 +205,12 @@ def _parse(raw, license_status, title, study_id):
         if len(extracted) < page_count:
             raise DocumentError('The PDF did not produce a reliable page map.')
         raster_pages = None
+        possible_tiles = set()
         if any(value.strip() for value in extracted[:page_count]):
             try:
                 images = _command(directory, min(deadline, time.monotonic() + IMAGE_LIST_SECONDS),
                                   'pdfimages', '-list', 'source.pdf', output_limit=IMAGE_LIST_BYTES)
-                raster_pages = image_backed_pages(info, images, page_count)
+                raster_pages = image_backed_pages(info, images, page_count, possible_tiles=possible_tiles)
             except (DocumentError, DocumentUnavailable, ValueError):
                 pass  # Keep text available for manual review, but do not infer table cells.
         original, blank_pages = [], []
@@ -206,7 +219,7 @@ def _parse(raw, license_status, title, study_id):
             origin = None
             method = 'text_layer'
             value = value.strip()
-            if value and raster_pages is None:
+            if value and (raster_pages is None or page in possible_tiles):
                 method = 'unverified_text'
             if value and raster_pages is not None and page in raster_pages:
                 method, origin = 'ocr', 'embedded_scan_text'
@@ -252,6 +265,8 @@ def _parse(raw, license_status, title, study_id):
             loc = {'page': page, 'start': start, 'end': end, 'method': method}
             if origin:
                 loc['ocr_origin'] = origin
+            if method == 'unverified_text' and page in possible_tiles:
+                loc['review_reason'] = 'possible_raster_strips'
             if reading_order:
                 for line in reading_order['lines']:
                     line['start'] += start

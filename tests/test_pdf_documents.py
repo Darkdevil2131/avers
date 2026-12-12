@@ -275,12 +275,13 @@ def test_numeric_table_does_not_treat_prose_as_a_scope_or_choose_duplicate_row()
                              scope='unrelated dataset', row='A', column='Metric') is None
 
 
-def _image_plus_table_fixture(image_width, image_height):
+def _image_plus_table_fixture(image_width, image_height, copies=1):
     """Software-only fixture for an image-backed page that has readable text."""
     output = BytesIO()
     pdf = canvas.Canvas(output, pagesize=(600, 800))
     image = Image.new('RGB', (600, 800), 'white')
-    pdf.drawInlineImage(image, 0, 0, width=image_width, height=image_height)
+    for i in range(copies):
+        pdf.drawInlineImage(image, 0, i * image_height, width=image_width, height=image_height)
     pdf.drawString(40, 750, 'Table 1. Coating measurements')
     for y, row in [(720, ('Sample', 'Humidity', 'Adhesion')),
                    (700, ('A', '40%', '12 MPa')),
@@ -331,3 +332,23 @@ def test_failed_image_check_keeps_text_but_does_not_offer_table_cells(monkeypatc
     assert 'Coating measurements' in pdf['text'] and doc['locations'][0]['method'] == 'unverified_text'
     assert doc['table_extraction']['image_check'] == 'unverified'
     assert doc['tables'] == []
+
+
+@pytest.mark.parametrize('height, expected', [(400, 'unverified_text'), (80, 'text_layer')])
+def test_multi_image_table_needs_review_only_for_page_scale_tiles(height, expected):
+    from ares.pdf_documents import parse_pdf
+    data = parse_pdf(_image_plus_table_fixture(600, height, 2), 'Software fixture')
+    doc = data['document']
+    assert doc['locations'][0]['method'] == expected
+    assert bool(doc['tables']) == (expected == 'text_layer')
+
+
+def test_review_rejects_neighbor_cell_with_valid_offsets():
+    from ares.pdf_documents import parse_pdf
+    from ares.pdf_tables import select_table_cell
+    pdf = parse_pdf(table_pdf(), 'Software fixture')
+    doc = pdf['document']
+    rows = doc['tables'][0]['rows']
+    rows[2][2] = rows[1][2]  # Valid literal and span, but from another specimen.
+    assert select_table_cell(pdf['text'], doc, page=1, table='Table 1',
+                             scope='Coating measurements', row='B', column='Adhesion') is None

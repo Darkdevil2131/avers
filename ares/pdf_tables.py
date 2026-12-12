@@ -294,6 +294,16 @@ def select_table_cell(source_text, document, *, page, table, scope, row, column)
     if len(matching) != 1:
         return None
     candidate = matching[0]
+    # Valid individual substrings can still belong to a different row.
+    # Re-derive the complete binding from this single stored page. Never
+    # silently replace a historical selection with a newer parser's answer.
+    pages = [loc for loc in document.get('locations', []) if loc['page'] == page]
+    if (len(pages) != 1 or pages[0]['method'] != 'text_layer'
+            or not 0 <= pages[0]['start'] < pages[0]['end'] <= len(source_text)):
+        return None
+    rebuilt, bounded = table_candidates(source_text, pages)
+    if bounded or [t for t in rebuilt if _normalized(t['table_label']) == _normalized(table)] != matching:
+        return None
     scope = _normalized(scope)
     caption = _normalized(' '.join(span['text'] for span in candidate['caption_spans']))
     if not scope or not re.search(r'(?<![\w-])' + re.escape(scope) + r'(?![\w-])', caption):
@@ -329,10 +339,8 @@ def select_table_cell(source_text, document, *, page, table, scope, row, column)
     path = [band, header[j]] if caption_bound else [groups[j], header[j]] if groups else [header[j]]
     row_label = subject if caption_bound else values[0]
     spans = [*candidate['caption_spans'], *path, row_label, values[value_index]]
-    locations = [loc for loc in document.get('locations', []) if loc['page'] == page
-                 and loc['method'] == 'text_layer']
-    if len(locations) != 1 or any(not (
-            locations[0]['start'] <= s['start'] < s['end'] <= locations[0]['end'] <= len(source_text)
+    if any(not (
+            pages[0]['start'] <= s['start'] < s['end'] <= pages[0]['end'] <= len(source_text)
             and source_text[s['start']:s['end']] == s['text']) for s in spans):
         return None
     return {
