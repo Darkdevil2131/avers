@@ -302,6 +302,16 @@ export function App() {
                   </article>)}
                 </section>}
                 {report.retrieval && <p className="warning">Retrieval: {report.retrieval.mode} · {report.retrieval.dense_available ? 'Dense embeddings + keyword search' : report.retrieval.reason || 'No indexed passages'}</p>}
+                {!report.outdated_sources?.length && !report.review_links_changed && report.retrieval?.paired_body_results?.length > 0 &&
+                  <section aria-label="Paired measurements for verification">
+                    <h3>Paired measurements for verification</h3>
+                    <p>Exact article text, not a verdict. Check that the cohort, timing and measurement protocol match your claim.</p>
+                    {report.retrieval.paired_body_results.map(item => <article className="citation" key={item.source_id}>
+                      <a href={'#passage-' + item.citation}>[{item.citation}] Source record</a>
+                      <blockquote>{item.quote}</blockquote>
+                      <small>Characters {item.start_offset}–{item.end_offset} · original SHA-256 <code>{item.archive_sha256}</code></small>
+                    </article>)}
+                  </section>}
                 {report.retrieval?.applied_feedback?.length > 0 && <details>
                   <summary>Relevance feedback used ({report.retrieval.applied_feedback.length})</summary>
                   {report.retrieval.applied_feedback.map(review => <p key={review.review_id}>

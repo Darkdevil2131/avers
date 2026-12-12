@@ -39,6 +39,7 @@ export function PriorArt({screen}) {
     <summary>Literature title screen</summary>
     <p>{screen.status.replaceAll('_', ' ')}. Novelty remains unverified.</p>
     <p>{screen.scope}</p>
+    {screen.publication_cutoff && <p>Publication cutoff (UTC date, exclusive): {screen.publication_cutoff}</p>}
     {screen.topic_search && <>
       <p>Topic search: {screen.topic_search.status.replaceAll('_', ' ')}.</p>
       {screen.topic_search.query && <p>{screen.topic_search.query} · {screen.topic_search.records} bibliographic titles returned</p>}
@@ -47,7 +48,11 @@ export function PriorArt({screen}) {
       {/^(https?):\/\//i.test(item.url)
         ? <a href={item.url} target="_blank" rel="noreferrer">{item.title}</a> : item.title}
       {' · ' + item.matched_terms.join(', ')}
+      {item.publication_date && ` · Published ${item.publication_date} · ${item.publication_id}`}
     </li>)}</ul>
+    {!!screen.unverified_leads?.length && <p>
+      Additional leads with uncertain publication date or identifier: {screen.unverified_leads.length}. See the report for details.
+    </p>}
   </details>;
 }
 

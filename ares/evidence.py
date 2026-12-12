@@ -2,6 +2,7 @@ import json
 from typing import Literal
 from pydantic import BaseModel, Field
 from .study_identifiers import study_identifier
+from .study_dependencies import audit_study_dependencies
 from .source_trace import load_trace, review_exclusion
 from .draft_review import DRAFT_INPUT_EXISTS, DRAFT_RATIONALE, draft_provenance, matches_draft
 class Fingerprint(BaseModel):
@@ -116,7 +117,7 @@ def assess(db, claim):
         LEFT JOIN source_details d ON d.source_id=e.source_id WHERE e.claim_id=? ORDER BY e.created_at,e.id
     """, (DRAFT_RATIONALE, claim["project_id"], claim["id"])).fetchall()
     draft = draft_provenance(db, claim["project_id"], claim["id"])
-    evidence, stances, groups, traces = [], set(), set(), {}
+    evidence, eligible, stances, groups, traces = [], [], set(), set(), {}
     for row in rows:
         item = dict(row)
         item["fingerprint"] = json.loads(item["fingerprint"])
@@ -130,6 +131,8 @@ def assess(db, claim):
                 and not another_draft and not matches_draft(draft, item)):
             stances.add(item["stance"])
             groups.add(study_identifier(item["study_id"]))
+            if item["stance"] != "neutral":
+                eligible.append(item)
         evidence.append(item)
     status = "inconclusive"
     if {"supports", "contradicts"} <= stances:
@@ -147,7 +150,7 @@ def assess(db, claim):
     return {**dict(claim), "fingerprint": fingerprint, "assessment": status,
             "basis": "reviewer-entered evidence relationships", "calibrated": False,
             "confidence": None, "study_groups": len(groups), "independence_verified": False,
-            "evidence": evidence}
+            "evidence": evidence, "study_dependency_audit": audit_study_dependencies(eligible)}
 
 
 REVIEWED_LINK_LIMIT = 100
@@ -236,5 +239,9 @@ def snapshot_reviewed_claim(db, project_id, run_id):
         'assessment': status, 'reason': reason, 'basis': 'Reviewer-entered evidence relationships',
         'calibrated': False, 'independence_verified': False, 'link_count': count,
         'study_groups': [{'identifier': key, 'stances': sorted(values)} for key, values in sorted(groups.items())],
+        'study_dependency_audit': audit_study_dependencies(
+            (item for item in evidence if not item['exclusions']),
+            truncated=count > REVIEWED_LINK_LIMIT,
+        ),
         'evidence': evidence,
     }

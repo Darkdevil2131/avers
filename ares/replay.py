@@ -104,6 +104,10 @@ def replay_markdown(bundle):
     proposals = [*report.get('hypotheses', []), *(item['candidate'] for item in
                  (report.get('critique') or {}).get('rejected_proposals', []))]
     for proposal in proposals:
+        if 'design_review' in proposal:
+            from .hypothesis_review import review_proposal
+            if proposal['design_review'] != review_proposal(proposal, report['citations']):
+                raise ValueError('Archived hypothesis design review differs from its recorded prerequisites.')
         if 'evidence_id' not in proposal:
             continue
         from .local_reasoner import evidence_spans

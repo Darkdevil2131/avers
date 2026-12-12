@@ -27,6 +27,7 @@ from .replay import FORMAT as REPLAY_FORMAT, MAX_BUNDLE_BYTES, MAX_SOURCE_BYTES,
 from .retrieval import hybrid_search
 from .security import BodyLimit, IngressLimit, RateLimit, read_pdf_body
 from .tools import CAPABILITIES, execute
+from .tools_v2 import SCIENTIFIC_TOOLS, execute_scientific_tool
 from .runtime import runtime_status
 from .source_artifacts import artifact_descriptor, verified_artifact
 STORAGE_UNAVAILABLE_MESSAGE = "Research storage is temporarily unavailable. Please retry shortly."
@@ -508,12 +509,18 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             return storage.search(db, project_id, q)
     @app.get("/capabilities")
     def capabilities(user=Depends(authenticate)):
-        return CAPABILITIES
+        return {**CAPABILITIES, **{name: spec.metadata() for name, spec in SCIENTIFIC_TOOLS.items()}}
     @app.post("/projects/{project_id}/tools/{name}")
     def tool(project_id: str, name: str, body: ToolInput, user=Depends(limited)):
         with storage.connect() as db:
             storage.authorize(db, project_id, user, write=True)
             try:
+                if name in SCIENTIFIC_TOOLS:
+                    result, provenance = execute_scientific_tool(name, body.parameters)
+                    storage.audit(db, project_id, user, "tool_executed",
+                                  {"name": name, "output": result, "provenance": provenance})
+                    return {"tool": name, "result": result, "version": provenance["version"],
+                            "provenance": provenance}
                 result = execute(name, body.parameters)
             except (ValueError, TypeError, OverflowError) as exc:
                 raise HTTPException(422, str(exc)) from exc
@@ -981,12 +988,27 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             row=db.execute("SELECT * FROM research_memory WHERE id=? AND project_id=?",(memory_id,project_id)).fetchone()
             if row is None:raise HTTPException(404,"Memory not found")
             report=storage.report(db,project_id,row["run_id"])
-            if body.status=='active' and (report["outdated_sources"] or report["review_links_changed"]):
+            if report is None or (body.status == 'active' and
+                                  (report["outdated_sources"] or report["review_links_changed"])):
                 raise HTTPException(409,"Evidence changed; run research again before approving memory")
+            from .memory_receipts import snapshot_dependencies
+            content = json.loads(row["content"])
+            current = snapshot_dependencies(report["citations"], report.get("reviewed_claim"))
+            if content.get("snapshot") is not None and content["snapshot"] != current:
+                raise HTTPException(409, "Memory no longer matches its saved evidence report")
             status='approved' if body.status=='active' else 'rejected'
-            db.execute("UPDATE research_memory SET status=?,actor=? WHERE id=?",(status,user,memory_id))
-            storage.audit(db,project_id,user,"memory_reviewed",{"memory_id":memory_id,"status":status,"reason":body.reason})
-            return {"status":status,"model_weights_updated":False}
+            changed = db.execute("""
+                UPDATE research_memory SET status=?,actor=?
+                WHERE id=? AND project_id=? AND status=? AND coalesce(actor, '')=? RETURNING id
+            """, (status, user, memory_id, project_id, row["status"], row["actor"] or "")).fetchone()
+            if changed is None:
+                raise HTTPException(409, "Memory was reviewed concurrently; refresh before reviewing again")
+            storage.audit(db, project_id, user, "memory_reviewed", {
+                "memory_id": memory_id, "run_id": row["run_id"], "previous_status": row["status"],
+                "status": status, "reason": body.reason, "snapshot": current,
+                "model_weights_updated": False,
+            })
+            return {"status":status,"model_weights_updated":False,"snapshot_sha256":current["sha256"]}
     static = Path(__file__).parent / "static"
     if static.exists():
         app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")

@@ -116,7 +116,15 @@ def test_memory_requires_review_and_retraction_blocks_approval(tmp_path):
     c=client(tmp_path);pid=project(c);s=source(c,pid);rid=run(c,pid)
     memory=c.get(f'/projects/{pid}/memory').json()[0]
     assert memory['status']=='pending'
-    assert c.post(f"/projects/{pid}/memory/{memory['id']}/review",json={'status':'active','reason':'Reviewed source and report'}).status_code==200
+    snapshot = memory['content']['snapshot']
+    assert snapshot['dependencies'] == [{"source_id": s["id"], "snapshot_sha256": s["digest"], "review_version": 0}]
+    url = f"/projects/{pid}/memory/{memory['id']}/review"
+    receipt = c.post(url, json={'status':'active','reason':'Reviewed source and report'})
+    assert receipt.status_code == 200 and receipt.json()['snapshot_sha256'] == snapshot['sha256']
+    assert receipt.json()['model_weights_updated'] is False
+    history = c.get(f"/projects/{pid}/audit").json()
+    event = next(json.loads(item['detail']) for item in history if item['action'] == 'memory_reviewed')
+    assert event['snapshot'] == snapshot and event['previous_status'] == 'pending' and event['status'] == 'approved'
     c.post(f"/projects/{pid}/sources/{s['id']}/review",json={'status':'retracted','reason':'Publisher retraction notice'})
     assert c.get(f'/projects/{pid}/memory').json()[0]['stale'] is True
     assert c.post(f"/projects/{pid}/memory/{memory['id']}/review",json={'status':'active','reason':'Try to approve stale memory'}).status_code==409

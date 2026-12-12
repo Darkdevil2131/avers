@@ -4,7 +4,7 @@ import re
 from urllib.parse import urlsplit
 from defusedxml import ElementTree as ET
 
-ALLOWED_LICENSE = re.compile(r'https?://creativecommons.org/(?:licenses/(?:by|by-sa)/[134]\.0|publicdomain/zero/1\.0)/?$', re.I)
+from .source_rights import ALLOWED_LICENSE, BIOC_LICENSES, rights_snapshot
 # A subset of Europe PMC documents declares this external JATS DTD. Remove
 # only its declaration; the parser still forbids all DTDs and entity declarations.
 JATS_EXTERNAL_DOCTYPE = re.compile(
@@ -16,6 +16,10 @@ JATS_EXTERNAL_DOCTYPE = re.compile(
 
 class UnsupportedLicense(ValueError):
     pass
+
+
+class ConflictingLicense(UnsupportedLicense):
+    """An affirmative unsupported or inconsistent licence; not a missing record."""
 
 
 class DocumentLimitError(ValueError):
@@ -109,7 +113,12 @@ def parse_pmc_record(raw, pmcid):
                 node.tag = node.tag[len(namespace):]
     result = _article_document(raw, pmcid, article)
     result.update(origin='ncbi_oai_fulltext', url=f'https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/')
-    result['document'].update(original_format='oai_pmh_jats', envelope_identity='matched')
+    version = header.findtext(ns + 'datestamp')
+    if not (isinstance(version, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)?", version)):
+        version = None
+    result['document'].update(original_format='oai_pmh_jats', envelope_identity='matched',
+                              source_rights=rights_snapshot('ncbi_oai_fulltext',
+                                                           licence=result['license_status'], version=version))
     return result
 
 
@@ -160,6 +169,43 @@ def _mast_data_locations(root):
     return locations
 
 
+_LINK = "{http://www.w3.org/1999/xlink}href"
+_ALI_LICENSE_REF = "{http://www.niso.org/schemas/ali/1.0/}license_ref"
+
+
+def _licence_links(node):
+    return (node.attrib[key] for key in ("href", _LINK) if key in node.attrib)
+
+
+def _jats_licence(root):
+    """Prefer authoritative article licence declarations to links in licence prose."""
+    licences = root.findall('./front/article-meta/permissions/license')
+    declared = [url for node in licences for url in _licence_links(node)]
+    declared += [(node.text or "").strip() for licence in licences
+                 for node in licence.iter(_ALI_LICENSE_REF)]
+    if declared:
+        # An explicit restrictive/unknown declaration cannot be overwritten
+        # by an incidental CC link in its prose, figure or supplement.
+        if any(not ALLOWED_LICENSE.fullmatch(url) for url in declared):
+            raise ConflictingLicense("Main-article reuse declaration is unsupported or conflicting.")
+        eligible = declared
+    else:
+        # Some publisher JATS puts the only licence URL inside licence-p.
+        # Limit the legacy representation to links explicitly marked as such.
+        links = [url for node in licences for link in node.findall("./license-p//ext-link")
+                 for url in _licence_links(link)]
+        # Also accept the direct child ext-link used by legacy archive JATS.
+        links += [url for node in licences for link in node.findall("./ext-link")
+                  for url in _licence_links(link)]
+        eligible = [url for url in links if ALLOWED_LICENSE.fullmatch(url)]
+    unique = {urlsplit(url).path.casefold().rstrip("/") for url in eligible}
+    if len(unique) > 1:
+        raise ConflictingLicense("The article gives conflicting full-text licences.")
+    if not unique:
+        raise UnsupportedLicense("Full-text licence is missing or unsupported.")
+    return eligible[0]
+
+
 def _article_document(raw, pmcid, root):
     text = _text
     reported_ids = [text(node) for node in root.findall('./front/article-meta/article-id')
@@ -173,13 +219,7 @@ def _article_document(raw, pmcid, root):
     if any(identifier != pmcid for identifier in normalized_ids):
         raise DocumentIdentityError('Article PMC identifier does not match the requested document')
     identity_status = 'matched' if normalized_ids else 'not_reported'
-    # Figure, supplementary material and sub-article permissions may have
-    # different terms from the main article. Never use them as its license.
-    licenses=root.findall('./front/article-meta/permissions/license')
-    links=[v for node in licenses for descendant in node.iter() for k,v in descendant.attrib.items() if k.endswith('href')]
-    license_url=next((x for x in links if ALLOWED_LICENSE.fullmatch(x)),None)
-    if license_url is None:
-        raise UnsupportedLicense('Full-text license is not an explicitly supported CC BY, CC BY-SA or CC0 license')
+    license_url = _jats_licence(root)
     title = text(root.find('./front/article-meta/title-group/article-title'))
     if not title:
         title = text(root.find('./front/article-meta/article-title')) or pmcid
@@ -205,6 +245,7 @@ def _article_document(raw, pmcid, root):
             'study_id':doi or pmcid,'license_status':license_url,'origin':'europepmc_fulltext',
             'document':{'original_sha256':hashlib.sha256(raw).hexdigest(),'original_xml_base64':base64.b64encode(raw).decode('ascii'),'locations':locations,'references':list(dict.fromkeys(refs))[:20], 'license':license_url,
                         'tables': tables, 'tables_bounded': tables_bounded,
+                        'source_rights': rights_snapshot('europepmc_fulltext', licence=license_url),
                         'data_locations': data_locations,
                         'identity_status': identity_status, 'requested_pmcid': pmcid}}
 
@@ -217,7 +258,7 @@ def parse_bioc(raw: bytes, pmcid: str):
     if len(documents)!=1:raise DocumentIdentityError('BioC document identity mismatch')
     document=documents[0]
     license_name=document.get('infons',{}).get('license','').strip().upper()
-    if license_name not in {'CC BY','CC BY-SA','CC0'}:raise UnsupportedLicense('Unsupported BioC reuse license')
+    if license_name not in BIOC_LICENSES:raise UnsupportedLicense('Unsupported BioC reuse license')
     chunks=[];locations=[];offset=0;title=pmcid;doi=None
     for passage in document.get('passages',[]):
         info=passage.get('infons',{});value=passage.get('text','').strip()
@@ -232,4 +273,5 @@ def parse_bioc(raw: bytes, pmcid: str):
     return {'title':title[:500],'text':'\n\n'.join(chunks),'url':f'https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/',
             'study_id':doi or pmcid,'license_status':license_name+' (NCBI BioC license metadata)','origin':'ncbi_bioc_fulltext',
             'document':{'original_sha256':hashlib.sha256(raw).hexdigest(),'original_format':'bioc_json','original_content_base64':base64.b64encode(raw).decode('ascii'),'license':license_name,'locations':locations,'references':[],
-                        'identity_status':'matched', 'requested_pmcid':pmcid}}
+                        'identity_status':'matched', 'requested_pmcid':pmcid,
+                        'source_rights': rights_snapshot('ncbi_bioc_fulltext', licence=license_name)}}

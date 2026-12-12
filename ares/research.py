@@ -16,6 +16,7 @@ from .retrieval import hybrid_search
 from . import measurement_scope, space_imaging, space_review, specialist_review, step_comparison
 from .draft_review import draft_provenance, matches_draft, screen_draft_citation
 from .research_gaps import evidence_next_steps
+from . import research_executive
 from .agents import (
     critique, extract_for_report as extract, plan, propose, propose_exposure_test, proposal_critic,
 )
@@ -169,7 +170,7 @@ class ResearchEngine:
             dbs.event(db, run_id, "plan", {"plan": research_plan, "attempt": claimed["attempts"],
                                          "mode": "deterministic", "max_sources": 10})
         try:
-            deadline=time.monotonic()+180
+            deadline = time.monotonic() + research_executive.MAX_RUN_SECONDS
             def no_longer_owned():
                 with dbs.connect() as check:
                     current=check.execute("SELECT * FROM run_state WHERE run_id=?",(run_id,)).fetchone()
@@ -245,7 +246,7 @@ class ResearchEngine:
                     pdf_documents = {}
                     archive_locations = {}
                     abstract_ranges = {}
-                    paired = measurement_scope.paired_request(run["question"])
+                    paired = measurement_scope.paired_screen_request(run["question"])
                     verified_archive_sources = {}
                     verified_domain_sources = set()
                     verified_table_sources = {}
@@ -310,6 +311,7 @@ class ResearchEngine:
                                             start, end = span
                                             retrieval.setdefault("paired_body_results", []).append({
                                                 "source_id": source_id, "digest": citation["digest"],
+                                                "policy": measurement_scope.BODY_POLICY,
                                                 "citation": citation["label"],
                                                 "archive_sha256": document["original_sha256"],
                                                 "start_offset": start, "end_offset": end,
@@ -577,9 +579,12 @@ class ResearchEngine:
                     )
                 if claimed["external"]:
                     collection["prior_art_search"] = prior_search
+                from .hypothesis_review import review_proposal
                 for proposal in proposals:
                     proposal["prior_art"] = screen_prior_art(
-                        proposal, run["question"], citations, collector.records + related_records, collection, prior_search)
+                        proposal, run["question"], citations, collector.records + related_records,
+                        collection, prior_search, publication_cutoff=run["created_at"][:10])
+                    proposal["design_review"] = review_proposal(proposal, citations)
                 return {"inference": inference, "proposals": proposals, "rejected": rejected}
 
             def synthesize(evidence, discovery):
@@ -637,7 +642,7 @@ class ResearchEngine:
                         "proposals": len(proposals), "type": "follow-up candidates", "kinds": proposal_kinds,
                     })
                 next_steps = evidence_next_steps(comparison, criticism, collection, reviewed_claim, citations)
-                if measurement_scope.paired_request(run["question"]):
+                if measurement_scope.paired_screen_request(run["question"]):
                     matched = retrieval.get("paired_body_results")
                     next_steps.insert(0, {
                         "code": "verify_paired_measurements", "citations": [],
@@ -715,6 +720,17 @@ class ResearchEngine:
                 from .workflow import POLICY
                 report["execution"]["orchestration_policy"] = POLICY
                 report["execution"]["orchestration_stages"] = orchestration_stages
+                executive = research_executive.finish(
+                    result["planned_stages"], result["completed_stages"], external=external,
+                    deadline_reached=time.monotonic() >= deadline,
+                    has_citable_evidence=any(c.get("source_trace", {}).get("status") not in NONPRIMARY
+                                             for c in citations),
+                    assessment=assessment,
+                )
+                report["execution"]["research_executive"] = executive
+                dbs.event(db, run_id, "research_executive_stop", {
+                    "attempt": claimed["attempts"], **executive,
+                })
                 if space_ranking:
                     report["execution"]["finding_postprocessor"] = space_review.FINDING_POLICY
                 elif excluded_draft and compression_results.scope(run["question"]):
@@ -831,14 +847,22 @@ class ResearchEngine:
                         missing = ", ".join(item.replace("_", " ") for item in challenged["review_needed"])
                         lines += [f"- [{specialized['citation']}] {states}. Review needed: {missing}."]
                     lines += [""]
-                lines += ["## Review decision", "",criticism["reason"], ""]
+                lines += ["## Review decision", "", criticism["reason"],
+                          f"Research stop reason: {executive['stop_reason']}.", ""]
                 lines += ["## Limitations", ""] + [f"- {x}" for x in report["limitations"]]
                 db.execute("INSERT OR IGNORE INTO reports VALUES(?,?,?,?)",
                            (run_id, json.dumps(report), "\n".join(lines), now()))
                 db.execute("UPDATE run_state SET status='completed',lease_until=0,error=NULL WHERE run_id=?", (run_id,))
                 dbs.event(db, run_id, "report", {"status": "completed", "assessment": assessment})
                 dbs.audit(db, run["project_id"], "research_worker", "run_completed", {"run_id": run_id})
-                db.execute("INSERT INTO research_memory VALUES(?,?,?,?,?,?,?)",(str(uuid4()),run["project_id"],run_id,json.dumps({"question":run["question"],"findings":findings,"source_ids":[c["source_id"] for c in citations]}),"pending",None,now()))
+                from .memory_receipts import snapshot_dependencies
+                memory = {
+                    "question": run["question"], "findings": findings,
+                    "source_ids": [c["source_id"] for c in citations],
+                    "snapshot": snapshot_dependencies(citations, reviewed_claim),
+                }
+                db.execute("INSERT INTO research_memory VALUES(?,?,?,?,?,?,?)",
+                           (str(uuid4()), run["project_id"], run_id, json.dumps(memory), "pending", None, now()))
             return True
         except Exception:
             with dbs.connect() as db:

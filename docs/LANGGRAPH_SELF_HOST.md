@@ -16,8 +16,17 @@ Only an external-enabled run can enter the bounded follow-up stage. Each
 stage checks that the authenticated queue's worker attempt still owns the run;
 the worker fences stage-completion events and final report writes to that attempt.
 The graph runs inside the existing worker, not on a separate public agent server.
-The report and Activity timeline list executed stages. The graph does not
-represent seven specialized agents or prove the quality of any stage.
+The report and Activity timeline list executed stages. The versioned
+`execution.research_executive` record also writes the fixed worker-selected
+plan, completed stages, wall-clock work budget, and terminal reason in the
+report transaction. An external-enabled run can schedule at most one follow-up
+stage; that count is not a count of provider requests. If collection or model
+work reaches the deadline, the report can still preserve already-audited
+evidence and shows `BUDGET_EXHAUSTED`. Completion is not scientific validation:
+`HUMAN_REVIEW_REQUIRED` and `NO_CITABLE_EVIDENCE` do not alter the assessment,
+and `REVIEWED_ASSESSMENT_RECORDED` identifies a recorded human assessment,
+not a validated scientific result. The graph does not represent seven
+specialized agents or prove the quality of any stage.
 The graph explicitly disables remote tracing. No LangGraph deployment,
 LangSmith account, inference API key, or external inference endpoint is used.
 External source discovery remains subject to the existing per-run controls and

@@ -139,6 +139,14 @@ def export_markdown(saved, payload, changed, review_links_changed=False, *, recl
                   'Basis quote: '+proposal.get('basis_quote','not recorded'),
                   'Mechanism: '+proposal.get('mechanism','not established'),
                   'Falsification: '+proposal.get('falsification','not established')]
+        review = proposal.get('design_review')
+        if review:
+            lines += [
+                'Design review: independent expert review required. No experiment has been executed.',
+                'Original evidence anchors: ' + str(len(review['anchors'])) + '.',
+                'Confirm a discriminating prediction, measurement and controls, independent units, '
+                'a justified decision threshold and power, and safety and permissions.',
+            ]
         if proposal.get('evidence_id'):
             lines += [f"Model-selected sentence {proposal['evidence_id']} · characters "
                       f"{proposal['start_offset']}–{proposal['end_offset']}. Citation resolved by ARES."]
@@ -151,8 +159,15 @@ def export_markdown(saved, payload, changed, review_links_changed=False, *, recl
                 lines += [f"Topic search: {search['status'].replace('_', ' ')}."]
                 if search.get('query'):
                     lines += [f"Query: {search['query']}", f"Bibliographic titles returned: {search['records']}."]
+            if screen.get('publication_cutoff'):
+                lines += [f"Publication cutoff (UTC date, exclusive): {screen['publication_cutoff']}."]
             for match in screen['matches']:
-                lines += [f"- {match['title']} · {match['url']}"]
+                dated = (f" · Published {match['publication_date']} · {match['publication_id']}"
+                         if match.get('publication_date') else '')
+                lines += [f"- {match['title']} · {match['url']}{dated}"]
+            for lead in screen.get('unverified_leads', []):
+                reason = lead['unverified_reason'].replace('_', ' ')
+                lines += [f"- Unverified bibliographic lead ({reason}): {lead['title']} · {lead['url']}"]
         experiment = proposal.get('experiment_plan')
         if experiment:
             lines += ['Experiment proposal: ' + experiment['design']]
