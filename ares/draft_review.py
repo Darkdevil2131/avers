@@ -1,6 +1,7 @@
 """Offer exact passages from a draft for human selection, never as proof."""
 import re
 
+from .draft_tables import table_excerpts
 from .study_identifiers import study_identifier
 from .text_spans import sentence_spans
 
@@ -103,6 +104,9 @@ def suggest_claims(excerpts, *, quantitative=False):
     """Flag exact passages for human triage; leave the default policy unchanged."""
     results = []
     for excerpt in excerpts:
+        if quantitative and excerpt.get("table_review"):
+            results.append(dict(excerpt, suggested_claim=True, suggestion_reason="table_review"))
+            continue
         text = " ".join(excerpt["quote"].split())
         base = bool(_OBSERVATION.search(excerpt["quote"]) or _CLASSIFICATION.fullmatch(text))
         compact = quantitative and compact_measurement(text)
@@ -201,6 +205,17 @@ def draft_excerpts(text, locations, page=None, *, quantitative=False):
             excerpts.append({"page": location["page"], "method": location["method"],
                              "start_offset": start + left, "end_offset": start + right, "quote": snippet,
                              **_original_regions(location, start + left, start + right)})
+    if quantitative:
+        # Preserve the original prose order and offer budget.
+        seen = {(r['start_offset'], r['end_offset']) for r in excerpts}
+        for row in table_excerpts(text, locations, page, MAX_EXCERPT_LENGTH):
+            key = row['start_offset'], row['end_offset']
+            if key in seen:
+                continue
+            if len(excerpts) >= MAX_EXCERPTS:
+                return excerpts, True
+            seen.add(key)
+            excerpts.append(row)
     return excerpts, False
 
 

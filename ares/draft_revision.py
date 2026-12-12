@@ -157,3 +157,20 @@ def revision_markdown(text, source_digest, locations, page_count, changes, *, re
         if item.get('researcher_follow_up'):
             lines.append('Researcher follow-up: ' + item['researcher_follow_up'])
     return '\n'.join(lines) + '\n'
+
+
+def draft_next_steps(report):
+    """Restrict embedded measurement excerpts just like their source citations."""
+    from .quantity_review import POLICY
+
+    citations = {c['label']: c for c in report.get('citations', [])}
+    result = []
+    for step in report.get('evidence_next_steps', []):
+        if step.get('code') == POLICY:
+            labels = step['citations']
+            source = citations.get(labels[0]) if len(labels) == 1 else None
+            if (not source or source.get('source_id') != step['source_id']
+                    or source.get('digest') != step['digest'] or not reusable_quote(source)):
+                step = {k: v for k, v in step.items() if k != 'quote'}
+        result.append(step)
+    return result

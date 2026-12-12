@@ -25,7 +25,9 @@ export default function DraftReview({api, project, source, sources = [], onClaim
       source_digest:draft.source_digest,statement,fingerprint,
       ...(candidate.recovered ? {recovered:true} : {})};
   };
-  const validClaim = candidate => (editsFor(candidate).statement ?? candidate.quote).trim().length >= 8;
+  const claimText = c => editsFor(c).statement ?? (c.table_review ? '' : c.quote);
+  const validClaim = c => claimText(c).trim().length >= 8 &&
+    (!c.table_review || claimText(c).trim() !== c.quote.trim());
   const apiRef = useRef(api);
   useEffect(() => { apiRef.current = api; }, [api]);
   const [watchUntil, setWatchUntil] = useState(0);
@@ -268,8 +270,11 @@ export default function DraftReview({api, project, source, sources = [], onClaim
     </div>}
     <ol>{visibleCandidates.map(c=><li key={spanKey(c)} className="citation">
       <p>Page {c.page}{c.method==='ocr'?' · OCR, confirm against original':c.method==='unverified_text'?' · Layout unverified, check original':''}</p>
+      {c.table_review && <p>{c.table_review.caption}<br/>
+        {c.table_review.headings.length > 0 && <>{c.table_review.headings.join(' · ')}<br/></>}
+        Check the original row, column and units. Enter the claim under “Edit claim or add context” before research.</p>}
       <blockquote>{c.quote}</blockquote>
-      {c.suggested_claim && <p>{c.recovered ? 'Recovered claim' : c.suggestion_reason === 'compact_measurement' ? 'Suggested measurement'
+      {c.suggested_claim && <p>{c.table_review ? 'Table for manual review' : c.recovered ? 'Recovered claim' : c.suggestion_reason === 'compact_measurement' ? 'Suggested measurement'
         : c.suggestion_reason === 'quantitative_comparison'
         ? 'Suggested quantitative comparison' : 'Suggested claim'} · Characters {c.start_offset}–{c.end_offset}</p>}
       {project.role !== 'viewer' && c.suggested_claim && <button type="button" disabled={busy}
@@ -279,7 +284,7 @@ export default function DraftReview({api, project, source, sources = [], onClaim
         }}>{editsFor(c).skipped ? 'Restore suggestion' : 'Skip suggestion'}</button>}
       {project.role !== 'viewer' && c.suggested_claim && !editsFor(c).skipped && <details>
         <summary>Edit claim or add context</summary>
-        <label>Claim wording<textarea maxLength={600} value={editsFor(c).statement ?? c.quote}
+        <label>Claim wording<textarea maxLength={600} value={claimText(c)}
           onChange={e=>updateTriage(c,{statement:e.target.value})}/></label>
         {contextFields.map(field=><label key={field}>{field.replaceAll('_',' ')}
           <input maxLength={100} value={editsFor(c).fingerprint?.[field] ?? ''}
