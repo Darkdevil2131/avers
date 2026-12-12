@@ -267,7 +267,7 @@ export default function DraftReview({api, project, source, sources = [], onClaim
       <button type="button" className="primary" disabled={busy||!selected.length||selected.some(c=>!validClaim(c))} onClick={queueBatch}>Queue selected claims</button>
     </div>}
     <ol>{visibleCandidates.map(c=><li key={spanKey(c)} className="citation">
-      <p>Page {c.page}{c.method==='ocr'?' · OCR, confirm against original':''}</p>
+      <p>Page {c.page}{c.method==='ocr'?' · OCR, confirm against original':c.method==='unverified_text'?' · Layout unverified, check original':''}</p>
       <blockquote>{c.quote}</blockquote>
       {c.suggested_claim && <p>{c.recovered ? 'Recovered claim' : c.suggestion_reason === 'compact_measurement' ? 'Suggested measurement'
         : c.suggestion_reason === 'quantitative_comparison'

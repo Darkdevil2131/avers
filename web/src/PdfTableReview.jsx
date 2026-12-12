@@ -41,7 +41,7 @@ function CellLookup({api, project, source, isDraft, onDownload}) {
         + '/pdf-table-cell?' + query.toString(), {signal: controller.signal, cache: 'no-store'});
       if (controller.signal.aborted) return;
       if (response.status === 'inconclusive') {
-        setResult({status: 'inconclusive'});
+        setResult({status: 'inconclusive', parserUncertain: response.reason_code === 'parser_uncertain'});
       } else if (response.status === 'review_candidate' && response.requires_review === true
         && response.source_id === source.id && response.page === Number(query.get('page'))) {
         setResult(response);
@@ -74,7 +74,9 @@ function CellLookup({api, project, source, isDraft, onDownload}) {
     {busy && <p role="status">Checking the stored PDF…</p>}
     {error && <p role="alert" className="error">Could not check this PDF: {error}</p>}
     {result?.status === 'inconclusive' &&
-      <p role="status">Inconclusive: no unique cell matched all five fields. Check the original for the correct labels or an unsupported layout. This does not contradict a claim.</p>}
+      (result.parserUncertain
+        ? <p role="status">Inconclusive: the page layout could not be verified. Open the original PDF and check the row, column and units. No value was inferred.</p>
+        : <p role="status">Inconclusive: no unique cell matched all five fields. Check the original for the correct labels or an unsupported layout. This does not contradict a claim.</p>)}
     {result?.status === 'review_candidate' && <section aria-label="Original PDF table cell" className="citation">
       <h4>Exact cell for your review</h4>
       <p role="status"><strong>{result.value.text}</strong> · PDF page {result.page}, {result.table_label}</p>

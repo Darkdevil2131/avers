@@ -114,3 +114,13 @@ it('shows the full column path and does not call a caption subject a printed row
   expect(result.textContent).toContain('Strength (MPa) / 28 Days');
   expect(result.textContent).not.toContain('Row 4');
 });
+
+it('directs the researcher to the original when a scan cannot establish the table layout', async () => {
+  const api = vi.fn().mockResolvedValue({status:'inconclusive', reason_code:'parser_uncertain', value:cell.value});
+  render(<PdfTableReview api={api} project={project} draftId={draft.id} sources={sources}/>);
+  select('paper');
+  search();
+  const result = await screen.findByText(/the page layout could not be verified/);
+  expect(result.textContent).toContain('No value was inferred');
+  expect(screen.queryByRole('region', {name:'Original PDF table cell'})).toBeNull();
+});

@@ -273,3 +273,61 @@ def test_numeric_table_does_not_treat_prose_as_a_scope_or_choose_duplicate_row()
     tables[0]['rows'].pop()
     assert select_table_cell(text, document, page=1, table='Table 1',
                              scope='unrelated dataset', row='A', column='Metric') is None
+
+
+def _image_plus_table_fixture(image_width, image_height):
+    """Software-only fixture for an image-backed page that has readable text."""
+    output = BytesIO()
+    pdf = canvas.Canvas(output, pagesize=(600, 800))
+    image = Image.new('RGB', (600, 800), 'white')
+    pdf.drawInlineImage(image, 0, 0, width=image_width, height=image_height)
+    pdf.drawString(40, 750, 'Table 1. Coating measurements')
+    for y, row in [(720, ('Sample', 'Humidity', 'Adhesion')),
+                   (700, ('A', '40%', '12 MPa')),
+                   (680, ('B', '80%', '8 MPa'))]:
+        for x, value in zip((40, 200, 370), row):
+            pdf.drawString(x, y, value)
+    pdf.save()
+    return output.getvalue()
+
+
+@pytest.mark.parametrize('is_scan', [True, False])
+def test_detected_image_backing_blocks_only_uncertain_table_page(tmp_path, is_scan):
+    if not shutil.which('pdfimages'):
+        pytest.skip('pdfimages required for page classification')
+    api = client(tmp_path)
+    pid = project(api)
+    raw = _image_plus_table_fixture(600, 800) if is_scan else _image_plus_table_fixture(120, 160)
+    url = f'/projects/{pid}/sources'
+    uploaded = api.post(url+'/pdf', params={'license_status':'Software fixture'},
+                        content=raw, headers={'Content-Type':'application/pdf'}).raise_for_status().json()
+    base = f"{url}/{uploaded['id']}"
+    doc = api.get(base+'/document').raise_for_status().json()
+    assert api.get(base+'/original.pdf').content == raw
+    lookup = api.get(base+'/pdf-table-cell',
+                     params=dict(page=1, table='Table 1', scope='Coating measurements', row='B', column='Adhesion')).json()
+    if is_scan:
+        assert doc['locations'][0]['method'] == 'ocr'
+        assert doc['locations'][0]['ocr_origin'] == 'embedded_scan_text'
+        assert not doc['tables'] and lookup['reason_code'] == 'parser_uncertain'
+        assert 'value' not in lookup
+    else:
+        assert doc['locations'][0]['method'] == 'text_layer'
+        assert lookup['status'] == 'review_candidate' and lookup['value']['text'] == '8 MPa'
+
+
+def test_failed_image_check_keeps_text_but_does_not_offer_table_cells(monkeypatch):
+    from ares import pdf_documents as reader
+    original = reader._command
+
+    def command(directory, deadline, program, *args, **kwargs):
+        if program == 'pdfimages':
+            raise reader.DocumentUnavailable('Software fixture: image tool unavailable')
+        return original(directory, deadline, program, *args, **kwargs)
+
+    monkeypatch.setattr(reader, '_command', command)
+    pdf = reader.parse_pdf(table_pdf(), 'Software fixture')
+    doc = pdf['document']
+    assert 'Coating measurements' in pdf['text'] and doc['locations'][0]['method'] == 'unverified_text'
+    assert doc['table_extraction']['image_check'] == 'unverified'
+    assert doc['tables'] == []

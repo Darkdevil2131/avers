@@ -12,9 +12,9 @@ from pydantic import BaseModel
 
 from .study_identifiers import DOI, study_identifier
 
-DEPENDENCY_AUDIT_VERSION = "exact-reviewed-dependency-v1"
+DEPENDENCY_AUDIT_VERSION = "exact-reviewed-dependency-v2"
 DEPENDENCY_LINK_LIMIT = 100
-KeyKind = Literal["publication_doi", "pmc_article", "registered_trial", "source_sha256"]
+KeyKind = Literal["publication_doi", "pmc_article", "registered_trial", "source_sha256", "archive_sha256"]
 
 
 class DependencyLink(BaseModel):
@@ -30,7 +30,7 @@ class DependencyComponent(BaseModel):
 
 
 class StudyDependencyAudit(BaseModel):
-    schema_version: Literal["exact-reviewed-dependency-v1"] = DEPENDENCY_AUDIT_VERSION
+    schema_version: Literal["exact-reviewed-dependency-v2"] = DEPENDENCY_AUDIT_VERSION
     confidence: None = None
     independence_verified: Literal[False] = False
     eligible_evidence_count: int
@@ -53,6 +53,15 @@ def _keys(item):
     digest = item.get("digest") or ""
     if re.fullmatch(r"[a-f0-9]{64}", digest):
         yield "source_sha256", digest
+    trace = item.get("source_trace", {})
+    if trace.get("original_verified") is True and trace.get("status") in {"open_archive", "project_original"}:
+        archive = trace.get("archive_sha256")
+        if isinstance(archive, str) and re.fullmatch(r"[a-f0-9]{64}", archive):
+            yield "archive_sha256", archive
+            pmcid = trace.get("archive_pmcid")
+            if (trace["status"] == "open_archive" and isinstance(pmcid, str)
+                    and re.fullmatch(r"PMC[0-9]{1,12}", pmcid)):
+                yield "pmc_article", pmcid
 
 
 def audit_study_dependencies(records, *, truncated=False):

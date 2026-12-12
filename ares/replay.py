@@ -51,6 +51,17 @@ def replay_markdown(bundle):
                 or not trace.get("original_verified") or not pair.get("archive_sha256")
                 or trace.get("archive_sha256") != pair["archive_sha256"]):
             raise ValueError("Paired measurement does not match its cited original.")
+    reviewed = report.get("reviewed_claim") or {}
+    dependency = reviewed.get("study_dependency_audit") or {}
+    if dependency.get("schema_version") == "exact-reviewed-dependency-v2":
+        from .evidence import REVIEWED_LINK_LIMIT
+        from .study_dependencies import audit_study_dependencies
+        inferred = audit_study_dependencies(
+            (item for item in reviewed["evidence"] if not item["exclusions"]),
+            truncated=reviewed["link_count"] > REVIEWED_LINK_LIMIT,
+        )
+        if inferred != dependency:
+            raise ValueError("Archived study-dependency audit differs from its reviewed evidence.")
     supplemental = report.get('supplemental_finding')
     if supplemental:
         from .protected_evidence import POLICY

@@ -1,6 +1,7 @@
 """Describe source custody conservatively; traceability is not scientific support."""
 
 import json
+import re
 
 from .source_artifacts import artifact_descriptor, verified_artifact
 from .source_rights import ARCHIVE_ORIGINS, BY_ORIGIN, Content, validated_snapshot
@@ -32,9 +33,15 @@ def source_trace(origin, license_status, metadata=None):
         descriptor = artifact_descriptor(origin, license_status, document)
         if descriptor:
             verified_artifact(descriptor, document)
-            return with_rights({"status": "open_archive" if origin in ARCHIVES else "project_original",
-                                "original_verified": True, "archive_sha256": descriptor["sha256"],
-                                "format": descriptor["format"]}, document.get("license"))
+            verified = {"status": "open_archive" if origin in ARCHIVES else "project_original",
+                        "original_verified": True, "archive_sha256": descriptor["sha256"],
+                        "format": descriptor["format"]}
+            # Only original-policy archives have a PMCID matched at ingestion.
+            # Uploaded PDFs and user-supplied source labels cannot assert it.
+            pmcid = document.get("requested_pmcid")
+            if origin in ARCHIVES and isinstance(pmcid, str) and re.fullmatch(r"PMC[0-9]{1,12}", pmcid):
+                verified["archive_pmcid"] = pmcid
+            return with_rights(verified, document.get("license"))
     except (ValueError, TypeError, KeyError, AttributeError):
         pass
     return {"status": "original_unverified", "original_verified": False}

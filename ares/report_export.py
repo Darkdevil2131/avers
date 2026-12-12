@@ -90,6 +90,14 @@ def export_markdown(saved, payload, changed, review_links_changed=False, *, recl
         lines += ['## Reviewed claim assessment', '', reviewed['statement'],
                   f"{reviewed['assessment'].capitalize()} based on reviewer-entered evidence. {reviewed['reason']}",
                   'Study identifiers do not verify independence.']
+        dependency = reviewed.get('study_dependency_audit') or {}
+        if dependency.get('schema_version') == 'exact-reviewed-dependency-v2':
+            if dependency.get('truncated'):
+                lines += ['Review links exceeded the study-dependency audit limit.']
+            elif dependency.get('candidates'):
+                count = len(dependency['candidates'])
+                lines += [f'Shared source identifiers or archive hashes: {count} linked groups to review.',
+                          'Linked sources are not additional independent evidence. Unlinked sources may still depend on one another.']
         for item in reviewed['evidence']:
             eligibility = ', '.join(item['exclusions']) or 'eligible'
             lines += ['', f"- {item['title']} ({item['stance']}, {eligibility})",
