@@ -142,3 +142,30 @@ def test_timed_strength_result_is_suggested_with_opt_in_only():
     assert match["quote"] == text[match["start_offset"]:match["end_offset"]] == reported
     assert match["page"] == 1
     assert match["suggestion_reason"] == "quantitative_comparison"
+
+
+def test_quantitative_timed_measurement_preserves_original_page_and_span():
+    # Software mechanics only. These artificial strings are not scientific results.
+    measured = (
+        "Sample A had a tensile strength of 4.5 MPa\nafter 6 hours.",
+        "The flexural strength was 2 GPa at 3 weeks.",
+    )
+    controls = (
+        "Sample A had a target strength of 4.5 MPa after 6 hours.",
+        "The predicted tensile strength was 4 MPa at 6 hours.",
+        "Sample A had a tensile strength of 4.5 MPa after 6 hours?",
+        "Sample A had a tensile strength of 4.5 MPa before storage.",
+        "Sample A had a tensile strength of 4.5 after 6 hours.",
+        "The planned force was 4 kN at 6 hours.",
+        "The invoice was 4 MPa at 6 hours.",
+    )
+    text = "\n\n".join(measured + controls)
+    page = [{"page": 2, "start": 0, "end": len(text), "method": "text_layer"}]
+    rows, capped = draft_excerpts(text, page, quantitative=True)
+    assert not capped and len(rows) == len(measured + controls)
+    assert not any(row["suggested_claim"] for row in suggest_claims(rows))
+    matches = [row for row in suggest_claims(rows, quantitative=True) if row["suggested_claim"]]
+    assert tuple(row["quote"] for row in matches) == measured
+    for row in matches:
+        assert row["page"] == 2 and row["suggestion_reason"] == "timed_measurement"
+        assert row["quote"] == text[row["start_offset"]:row["end_offset"]]

@@ -51,6 +51,16 @@ _TIMED_STRENGTH_RESULT = re.compile(
     re.I,
 )
 
+# A single reported value can be a claim even without a comparator. Only
+# flag it for triage; neither its number nor its timing is evidence.
+_TIMED_MEASUREMENT = re.compile(
+    r"\b(?i:had (?:a )?(?:(?:compressive|flexural|tensile|shear) )?strength of|"
+    r"(?:compressive|flexural|tensile|shear) strength was) "
+    r"\d+(?:[.,]\d+)? (?:Pa|kPa|MPa|GPa) "
+    r"(?i:at|after) \d+(?:[.,]\d+)? (?i:hours?|days?|weeks?|months?|years?)\b"
+)
+_UNCONFIRMED = re.compile(r"\b(?:predicted|simulated|projected|expected|assumed|estimated|hypothetical)\b", re.I)
+
 
 _COMPACT_MEASUREMENT = re.compile(
     r"(?P<label>[A-Za-z0-9][A-Za-z0-9 %()/_–-]{1,55}):\s*"
@@ -86,12 +96,16 @@ def suggest_claims(excerpts, *, quantitative=False):
         base = bool(_OBSERVATION.search(excerpt["quote"]) or _CLASSIFICATION.fullmatch(text))
         compact = quantitative and compact_measurement(text)
         extra = quantitative and not base and _quantitative_comparison(text)
-        suggested = not excerpt["quote"].endswith("?") and (base or extra or compact)
+        timed = (quantitative and not base and not extra and bool(_TIMED_MEASUREMENT.search(text))
+                 and not any(pattern.search(text) for pattern in (_NON_RESULT, _PLANNED_LABEL, _UNCONFIRMED)))
+        suggested = not excerpt["quote"].endswith("?") and (base or extra or compact or timed)
         result = {**excerpt, "suggested_claim": suggested}
         if suggested and compact:
             result["suggestion_reason"] = "compact_measurement"
         elif suggested and extra:
             result["suggestion_reason"] = "quantitative_comparison"
+        elif suggested and timed:
+            result["suggestion_reason"] = "timed_measurement"
         results.append(result)
     return results
 
