@@ -10,9 +10,9 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 
 from .providers import NoRedirect, ProviderError
+from .source_rights import CROSSREF_ABSTRACT_LICENSE as LICENSE, ROUTES, rights_snapshot
 
-ENDPOINT = 'https://api.crossref.org/works'
-LICENSE = 'https://creativecommons.org/licenses/by/4.0/'
+ENDPOINT = ROUTES["crossref"].endpoint
 MAX_RESPONSE = 1_000_000
 MAX_ABSTRACTS = 4
 
@@ -86,7 +86,9 @@ def licensed_abstract(item, now_ms):
         'title': title, 'text': abstract, 'origin': 'crossref_abstract',
         'license_status': 'CC BY 4.0 · ' + LICENSE,
         'document': {'provider': 'Crossref', 'kind': 'publisher_abstract', 'authors': creators,
-                     'license_url': LICENSE, 'text_processing': 'Markup removed and whitespace normalized.'},
+                     'license_url': LICENSE,
+                     'source_rights': rights_snapshot('crossref_abstract', licence=LICENSE, version='vor'),
+                     'text_processing': 'Markup removed and whitespace normalized.'},
     }
 
 
@@ -94,7 +96,7 @@ def search_abstracts(question):
     params = {'query.bibliographic': question, 'rows': 12,
               'filter': 'type:journal-article,has-abstract:true,license.url:' + LICENSE,
               'select': 'DOI,type,title,abstract,license,author'}
-    url = ENDPOINT + '?' + urllib.parse.urlencode(params)
+    url = ROUTES['crossref'].url(params)
     request = urllib.request.Request(url, headers={'User-Agent': 'ARES/0.5 (https://github.com/Darkdevil2131/avers)',
                                                    'Accept': 'application/json'})
     opener = urllib.request.build_opener(NoRedirect())

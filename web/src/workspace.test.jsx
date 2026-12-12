@@ -240,3 +240,32 @@ test('login failure renders only one error inside the named login dialog',async(
  expect(login.contains(message)).toBe(true);
  expect(fetcher.mock.calls.map(([path])=>path)).toEqual(['/session']);
 });
+
+test.each([false, true])('shows only current scope-bound body review leads (stale: %s)',async stale=>{
+ const user=userEvent.setup();
+ const run={id:'r',question:'Check body evidence',status:'completed'};
+ vi.spyOn(globalThis,'fetch').mockImplementation(async(url)=>{
+  if(url==='/session')return reply({username:'researcher'});
+  if(url==='/projects')return reply([project]);
+  if(url.endsWith('/sources'))return reply([]);
+  if(url.endsWith('/runs'))return reply([run]);
+  if(url.endsWith('/stream'))return new Response('event: done\ndata: {"status":"completed"}\n\n');
+  if(url.endsWith('/runs/r'))return reply(run);
+  if(url.endsWith('/report'))return reply({summary:'No automatic verdict',outdated_sources:stale?['s']:[],
+    citations:[],limitations:[],markdown:'# Report',retrieval:{paired_body_results:[
+     {source_id:'s',citation:'S1',quote:'Exact software test fixture',start_offset:4,end_offset:31,archive_sha256:'a'.repeat(64)}
+    ]}});
+  throw new Error('Unexpected endpoint '+url);
+ });
+ render(<App/>);
+ await user.type(screen.getByLabelText('Access token'),'x'.repeat(32));
+ await user.click(screen.getByRole('button',{name:/Open workspace/}));
+ await user.click(await screen.findByRole('button',{name:run.question}));
+ await screen.findByText('No automatic verdict');
+ const heading=screen.queryByRole('heading',{name:'Paired measurements for verification'});
+ if(stale) expect(heading).toBeNull();
+ else {
+   expect(heading).toBeTruthy();
+   expect(screen.getByText('Exact software test fixture')).toBeTruthy();
+ }
+});

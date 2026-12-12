@@ -4,7 +4,7 @@ import binascii
 import hashlib
 import re
 
-from .documents import ALLOWED_LICENSE
+from .source_rights import ALLOWED_LICENSE, BIOC_LICENSES
 from .pdf_documents import PDF_BYTES
 
 MAX_BASE64_BYTES = 6_000_000
@@ -30,7 +30,7 @@ def artifact_descriptor(origin, license_status, document):
         return {"format": "xml", "sha256": digest, "access": "open_archive"}
     if (origin == "ncbi_bioc_fulltext" and fmt == "bioc_json" and document.get("identity_status") == "matched"
             and isinstance(content, str) and len(content) <= MAX_BASE64_BYTES
-            and document.get("license") in ("CC BY", "CC BY-SA", "CC0")
+            and isinstance(document.get("license"), str) and document["license"] in BIOC_LICENSES
             and license_status == document["license"] + " (NCBI BioC license metadata)"):
         return {"format": "bioc.json", "sha256": digest, "access": "open_archive"}
     return None

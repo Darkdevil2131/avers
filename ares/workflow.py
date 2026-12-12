@@ -4,7 +4,9 @@ from typing import Callable, NotRequired, TypedDict
 from langgraph.graph import StateGraph, START, END
 from langsmith import tracing_context
 
-POLICY = "langgraph-evidence-v3"
+from .research_executive import Stage
+
+POLICY = "langgraph-evidence-v4"
 Passages = tuple[list[dict], dict]
 Assessment = tuple[list[dict], dict, list[dict], dict]
 
@@ -21,7 +23,6 @@ class Synthesis(TypedDict):
 
 
 class EvidenceState(TypedDict):
-    external: bool
     passages: NotRequired[Passages | None]
     findings: NotRequired[list[dict] | None]
     evidence: NotRequired[Assessment | None]
@@ -30,6 +31,8 @@ class EvidenceState(TypedDict):
     screening: NotRequired[dict | None]
     discovery: NotRequired[Discovery]
     synthesis: NotRequired[Synthesis]
+    planned_stages: list[Stage]
+    completed_stages: list[Stage]
 
 
 def run_evidence_workflow(
@@ -40,7 +43,7 @@ def run_evidence_workflow(
     *,
     external: bool,
     owned: Callable[[], bool],
-    record: Callable[[str], None],
+    record: Callable[[Stage], None],
     ready: Callable[[Assessment], bool] | None = None,
     screen: Callable[[Assessment], dict] | None = None,
     specialize: Callable[[Assessment], dict] | None = None,
@@ -52,120 +55,103 @@ def run_evidence_workflow(
     """Orchestrate existing responsibilities without moving authority into graph state."""
     if challenge is not None and specialize is None:
         raise ValueError("Provenance challenge requires specialist output")
-    def gather_stage(_state):
-        passages = gather() if owned() else None
-        if passages is not None and owned():
-            record("gather_evidence")
-            return {"passages": passages}
-        return {"passages": None, "evidence": None}
+    if synthesize is not None and discover is None:
+        raise ValueError("Synthesis requires investigation output")
 
-    def extraction_stage(state):
-        if not owned():
-            return {"findings": None, "evidence": None}
-        findings = extract(state["passages"])
-        if owned():
-            record("extract_findings")
-            return {"findings": findings}
-        return {"findings": None, "evidence": None}
+    def require_passages(state: EvidenceState) -> Passages:
+        passages = state.get("passages")
+        if passages is None:
+            raise ValueError("Passage retrieval must complete first")
+        return passages
 
-    def review_stage(state):
-        if not owned():
-            return {"evidence": None}
-        evidence = review(state["passages"], state["findings"])
-        if owned():
-            record("critique_evidence")
-            return {"evidence": evidence}
-        return {"evidence": None}
+    def require_findings(state: EvidenceState) -> list[dict]:
+        findings = state.get("findings")
+        if findings is None:
+            raise ValueError("Finding extraction must complete first")
+        return findings
 
-    def follow_up_stage(state):
-        if not owned():
-            return {"evidence": None}
-        evidence = adapt(state["evidence"])
-        if evidence is not None and owned():
-            record("follow_up")
-            return {"evidence": evidence}
-        return {"evidence": None}
+    def require_evidence(state: EvidenceState) -> Assessment:
+        evidence = state.get("evidence")
+        if evidence is None:
+            raise ValueError("Evidence review must complete first")
+        return evidence
 
-    def specialize_stage(state):
-        if not owned():
-            return {"evidence": None}
-        specialist = specialize(state["evidence"])
-        if not owned():
-            return {"evidence": None}
-        record("verify_domain_context")
-        return {"specialist": specialist}
+    def gather_stage(_state: EvidenceState) -> dict:
+        return {"passages": gather()}
 
-    def challenge_stage(state):
-        if not owned():
-            return {"evidence": None}
-        result = challenge(state["evidence"], state["specialist"])
-        if not owned():
-            return {"evidence": None}
-        record("challenge_domain_provenance")
-        return {"provenance_critic": result}
+    def extraction_stage(state: EvidenceState) -> dict:
+        return {"findings": extract(require_passages(state))}
 
-    def ready_stage(state):
-        if not owned() or not ready(state["evidence"]):
-            return {"evidence": None}
-        return {}
+    def review_stage(state: EvidenceState) -> dict:
+        return {"evidence": review(require_passages(state), require_findings(state))}
 
-    def screen_stage(state):
-        if not owned():
-            return {"evidence": None}
-        screening = screen(state["evidence"])
-        if not owned():
-            return {"evidence": None}
-        record("screen_claim")
-        return {"screening": screening}
+    def follow_up_stage(state: EvidenceState) -> dict:
+        return {"evidence": adapt(require_evidence(state))}
 
-    def discovery_stage(state):
-        if not owned():
-            return {"evidence": None}
-        discovery = discover(state["evidence"])
-        if not owned():
-            return {"evidence": None}
-        if not evidence_only:
-            record("investigate_hypotheses")
-        return {"discovery": discovery}
+    stages: list[tuple[Stage, Callable[[EvidenceState], dict]]] = [
+        ("gather_evidence", gather_stage),
+        ("extract_findings", extraction_stage),
+        ("critique_evidence", review_stage),
+    ]
+    if external:
+        stages.append(("follow_up", follow_up_stage))
+    if specialize is not None:
+        stages.append(("verify_domain_context", lambda s: {"specialist": specialize(require_evidence(s))}))
+    if challenge is not None:
+        stages.append(("challenge_domain_provenance",
+                       lambda s: {"provenance_critic": challenge(require_evidence(s), s["specialist"])}))
+    if ready is not None:
+        stages.append(("publish_evidence_ready",
+                       lambda s: {} if ready(require_evidence(s)) else {"evidence": None}))
+    if screen is not None:
+        stages.append(("screen_claim", lambda s: {"screening": screen(require_evidence(s))}))
+    if discover is not None:
+        stages.append(("investigate_hypotheses", lambda s: {"discovery": discover(require_evidence(s))}))
+    if synthesize is not None:
+        stages.append(("synthesize_report",
+                       lambda s: {"synthesis": synthesize(require_evidence(s), s["discovery"])}))
 
-    def synthesis_stage(state):
-        if not owned():
-            return {"evidence": None}
-        synthesis = synthesize(state["evidence"], state["discovery"])
-        if not owned():
-            return {"evidence": None}
-        record("synthesize_report")
-        return {"synthesis": synthesis}
+    required_outputs = {
+        "gather_evidence": "passages", "extract_findings": "findings",
+        "critique_evidence": "evidence", "follow_up": "evidence",
+        "verify_domain_context": "specialist", "challenge_domain_provenance": "provenance_critic",
+        "screen_claim": "screening", "investigate_hypotheses": "discovery",
+        "synthesize_report": "synthesis",
+    }
 
-    def next_stage(state, candidate):
-        return candidate if state.get("evidence") is not None else END
+    def guarded(stage: Stage, invoke: Callable[[EvidenceState], dict]):
+        def run(state: EvidenceState) -> dict:
+            if not owned():
+                return {"evidence": None}
+            result = invoke(state)
+            required = required_outputs.get(stage)
+            if (not owned() or (required is not None and result.get(required) is None)
+                    or ("evidence" in result and result["evidence"] is None)):
+                return {"evidence": None}
+            # Preserve the public progress event contract. The execution audit
+            # additionally tracks fences and evidence-only bookkeeping stages.
+            if stage != "publish_evidence_ready" and (stage != "investigate_hypotheses" or not evidence_only):
+                record(stage)
+            return dict(result, completed_stages=[*state["completed_stages"], stage])
+        return run
 
     builder = StateGraph(EvidenceState)
-    builder.add_node("gather_evidence", gather_stage)
-    builder.add_node("extract_findings", extraction_stage)
-    builder.add_node("critique_evidence", review_stage)
-    builder.add_node("follow_up", follow_up_stage)
-    builder.add_edge(START, "gather_evidence")
-    builder.add_conditional_edges("gather_evidence", lambda s: END if s["passages"] is None else "extract_findings",
-                                  ["extract_findings", END])
-    builder.add_conditional_edges("extract_findings", lambda s: END if s["findings"] is None else "critique_evidence",
-                                  ["critique_evidence", END])
-    later = [("verify_domain_context", specialize_stage, specialize),
-             ("challenge_domain_provenance", challenge_stage, challenge),
-             ("publish_evidence_ready", ready_stage, ready), ("screen_claim", screen_stage, screen), ("investigate_hypotheses", discovery_stage, discover),
-             ("synthesize_report", synthesis_stage, synthesize)]
-    later = [(name, handler) for name, handler, callback in later if callback is not None]
-    first_later = later[0][0] if later else END
-    builder.add_conditional_edges("critique_evidence",
-                                  lambda s: next_stage(s, "follow_up" if s["external"] else first_later),
-                                  list(dict.fromkeys(["follow_up", first_later, END])))
-    previous = "follow_up"
-    for name, handler in later:
-        builder.add_node(name, handler)
-        builder.add_conditional_edges(previous, lambda s, target=name: next_stage(s, target),
-                                      [name, END])
-        previous = name
-    builder.add_edge(previous, END)
+    planned_stages = [name for name, _ in stages]
+    for position, (stage, invoke) in enumerate(stages):
+        builder.add_node(stage, guarded(stage, invoke))
+        if position:
+            predecessor = planned_stages[position - 1]
+            builder.add_conditional_edges(
+                predecessor,
+                lambda s, n=position, target=stage: target if len(s["completed_stages"]) == n else END,
+                [stage, END],
+            )
+    builder.add_edge(START, planned_stages[0])
+    builder.add_edge(planned_stages[-1], END)
     with tracing_context(enabled=False):
-        result = builder.compile().invoke({"external": external}, config={"recursion_limit": 14})
-    return result if result.get("evidence") is not None and owned() else None
+        result = builder.compile().invoke(
+            {"planned_stages": planned_stages, "completed_stages": []}, config={"recursion_limit": 14},
+        )
+    if owned() and result.get("evidence") is not None and result["completed_stages"] == planned_stages:
+        return result
+    return None

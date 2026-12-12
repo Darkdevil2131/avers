@@ -24,16 +24,17 @@ class Literature:
             if self.outcome == 'identifiers_only':
                 return [{'origin': 'ncbi_metadata', 'title': 'Open-access candidate PMC5'}]
             return [{'title': 'Humidity and coating stability in a replication study',
-                     'url': 'https://example.org/replication', 'study_id': 'doi:10.5555/replication'}]
+                     'url': 'https://example.org/replication', 'study_id': 'doi:10.5555/replication',
+                     'publication_date': '2022-07-01'}]
         return [
             {'title': 'Humidity and coating stability across substrates',
              'url': 'https://example.org/related', 'text': 'Humidity and coating stability',
              'study_id': 'doi:10.5555/fixture', 'license_status': 'fixture',
-             'origin': 'fixture_metadata'},
+             'origin': 'fixture_metadata', 'publication_date': '2020-01-02'},
             {'title': 'Humidity and coating stability across substrates',
              'url': 'https://example.org/duplicate', 'text': 'Humidity and coating stability',
              'study_id': 'https://doi.org/10.5555/FIXTURE', 'license_status': 'fixture',
-             'origin': 'fixture_metadata'},
+             'origin': 'fixture_metadata', 'publication_date': '2020-01-02'},
         ]
 
 
@@ -50,6 +51,8 @@ def test_report_screens_literature_and_replays_saved_artifact(tmp_path, monkeypa
     screen = candidate['prior_art']
     assert screen['status'] == 'possible_overlap'
     assert not screen['novelty_verified']
+    assert screen['publication_cutoff'] == live['created_at'][:10]
+    assert [match['publication_date'] for match in screen['matches']] == ['2020-01-02', '2022-07-01']
     assert [match['title'] for match in screen['matches']] == [
         'Humidity and coating stability across substrates', 'Humidity and coating stability in a replication study']
     assert screen['topic_search'] == {'status': 'completed', 'query': '"humidity" AND "coating" AND "stability"', 'records': 1}
@@ -172,3 +175,66 @@ def test_local_screen_does_not_contact_literature_provider(tmp_path, monkeypatch
     report = api.get(f'/projects/{pid}/runs/{rid}/report').json()
     assert report['hypotheses'][0]['prior_art']['topic_search']['status'] == 'not_requested'
     assert provider.queries == []
+
+
+def test_real_publisher_metadata_distinguishes_cutoff_and_archive_alias():
+    from ares.prior_art import screen_prior_art
+
+    # Bibliographic facts only from the publisher's article page and PMC archive.
+    # This is a known development example, not a discovery recall benchmark.
+    article = {
+        'title': 'Influence of the Addition of Recycled Aggregates and Polymer Fibers on the Properties of Pervious Concrete',
+        'url': 'https://www.mdpi.com/1996-1944/16/15/5222',
+        'study_id': '10.3390/ma16155222', 'pmcid': 'PMC10419802',
+        'publication_date': '2023-07-25',
+    }
+    copy = {
+        'title': article['title'], 'url': 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10419802/',
+        'source_id': 'archived-publication-copy',
+    }
+    proposal = {'kind': 'grounded_candidate', 'statement': 'Check recycled aggregate in pervious concrete.'}
+
+    def screen(day, source_id=None):
+        return screen_prior_art({**proposal, 'source_id': source_id}, 'Pervious concrete recycled aggregate',
+                                [copy], [article], {'status': 'completed'}, {'status': 'completed'},
+                                publication_cutoff=day)
+
+    after = screen('2023-07-26')
+    match, = after['matches']
+    assert match['publication_id'] == '10.3390/ma16155222'
+    assert match['publication_date'] == '2023-07-25'
+    assert not after['novelty_verified']
+    # Whole-day metadata cannot establish time precedence during the same day.
+    same_day = screen('2023-07-25')
+    assert same_day['matches'] == []
+    assert same_day['unverified_leads'] == []
+    assert same_day['exclusions']['on_or_after_cutoff'] == 1
+    assert screen('2023-07-24')['matches'] == []
+    assert screen('2023-07-26', source_id='archived-publication-copy')['matches'] == []
+
+
+@pytest.mark.parametrize(
+    'candidates,reason',
+    [
+        ([{'publication_date': '2023-02-31'}], 'publication_date_uncertain'),
+        ([{'publication_date': '2023'}], 'publication_date_uncertain'),
+        ([{'publication_date': '2023-06-25'}, {'publication_date': '2023-07-25'}],
+         'publication_date_uncertain'),
+        ([{'publication_date': '2023-06-25'}, {'publication_date': '2023-06-25',
+                                               'study_id': '10.5555/different'}], 'identifier_uncertain'),
+    ],
+)
+def test_prior_art_does_not_conflate_undated_or_conflicting_metadata(candidates, reason):
+    from ares.prior_art import screen_prior_art
+
+    record = {'title': 'Humidity and coating stability', 'study_id': '10.5555/example',
+              'pmcid': 'PMC123456', 'url': 'https://example.org/catalogue'}
+    algorithmic_fixture = [{**record, **candidate} for candidate in candidates]
+    screen = screen_prior_art({'statement': 'Check stability of coating.', 'kind': 'grounded_candidate'},
+                              'Humidity and coating stability', [], algorithmic_fixture,
+                              {'status': 'completed'}, {'status': 'completed'}, publication_cutoff='2024-01-01')
+    assert screen['matches'] == []
+    assert screen['status'] == 'screen_incomplete'
+    lead, = screen['unverified_leads']
+    assert lead['unverified_reason'] == reason
+    assert not screen['novelty_verified']

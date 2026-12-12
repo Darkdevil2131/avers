@@ -5,6 +5,16 @@ from .text_spans import sentence_spans
 
 _DEVICE = re.compile(r"\b(iphone|smartphone|pedometer|accelerometer|fitbit|smartwatch)s?\b", re.I)
 _DAILY = re.compile(r"\bsteps? (?:per day|a day)\b|\bsteps?/day\b", re.I)
+# Require a recorded numeric value attached to each daily unit, not another
+# study's sample count, an SD alone, a p-value or a bare protocol description.
+_MEASURED_RATE = re.compile(
+    r"(?<![\w.,+−-])(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,8})(?:\.[0-9]{1,4})?"
+    r"(?:[ ]*\(SD[ ]+[0-9,]+(?:\.[0-9]+)?\))?[ ]+steps?(?: (?:per day|a day)|/day)\b",
+    re.I,
+)
+_BODY_BUDGET = 250_000
+_MAX_LOCATIONS = 2_000
+BODY_POLICY = "verified-paired-daily-body-review-v2"
 # Request forms only: do not treat a bare "daily step count" phrase in a
 # cited methods sentence as the two measured values required by paired_result.
 _DAILY_COUNT_REQUEST = re.compile(
@@ -90,15 +100,26 @@ def screening_hold(question, sentence):
 
 def body_comparison(question, text, locations):
     """Only a unique full sentence inside a marked JATS body paragraph is eligible."""
-    matches = []
+    if (not paired_screen_request(question) or not isinstance(locations, list)
+            or len(locations) > _MAX_LOCATIONS or len(text) > _BODY_BUDGET):
+        return None
+    matches = set()
+    scanned = 0
     for loc in locations:
-        if loc.get('section') != 'body' or loc.get('kind') != 'p':
+        if not isinstance(loc, dict) or loc.get('section') != 'body' or loc.get('kind') != 'p':
             continue
-        start = loc['start']
-        for a, b in sentence_spans(text[start:loc['end']]):
+        start, end = loc.get('start'), loc.get('end')
+        if type(start) is not int or type(end) is not int or not 0 <= start < end <= len(text):
+            return None
+        scanned += end - start
+        if scanned > _BODY_BUDGET:
+            return None
+        for a, b in sentence_spans(text[start:end]):
             quote = text[start+a:start+b]
-            if 30 <= len(quote) <= 600 and quote.endswith('.') and paired_result(question, quote):
-                matches.append((start+a, start+b))
+            if (30 <= len(quote) <= 600 and quote.endswith('.') and paired_result(question, quote)
+                    and len(_MEASURED_RATE.findall(quote)) == 2
+                    and not (_terms(_COHORT, question) - {"adult"} - _terms(_COHORT, quote))):
+                matches.add((start+a, start+b))
                 if len(matches) > 1:
                     return None
-    return matches[0] if matches else None
+    return next(iter(matches), None)

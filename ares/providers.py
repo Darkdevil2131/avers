@@ -5,8 +5,10 @@ import copy
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import re
-from .documents import DocumentIdentityError, DocumentLimitError, UnsupportedLicense, parse_jats,parse_bioc,parse_pmc_record
+from .documents import (ConflictingLicense, DocumentIdentityError, DocumentLimitError, UnsupportedLicense,
+                        parse_bioc, parse_jats, parse_pmc_record)
 from .study_identifiers import DOI, study_identifier
+from .source_rights import ROUTES, rights_snapshot
 import threading
 import time
 import urllib.error
@@ -14,7 +16,7 @@ import urllib.parse
 import urllib.request
 from defusedxml.common import DefusedXmlException
 
-ENDPOINT = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+ENDPOINT = ROUTES["europe_search"].endpoint  # Used by the public follow-up development script.
 NCBI_DEFAULT_COOLDOWN = 15
 BIOC_TIMEOUT = 20
 DOI_INDEX_TIMEOUT = 12
@@ -148,9 +150,8 @@ class EuropePMC:
                 records = copy.deepcopy(cached[1])
                 return (records, {'provider': 'Europe PMC', 'fallback_used': False}) if with_provenance else records
             self.pace_request('europe')
-            params = urllib.parse.urlencode({"query": query, "format": "json",
-                                              "pageSize": min(limit, 10), "resultType": "lite"})
-            request = urllib.request.Request(ENDPOINT + "?" + params, headers={"User-Agent": "ARES/0.2"})
+            params = {"query": query, "format": "json", "pageSize": min(limit, 10), "resultType": "lite"}
+            request = urllib.request.Request(ROUTES["europe_search"].url(params), headers={"User-Agent": "ARES/0.2"})
             try:
                 with self.opener.open(request, timeout=15) as response:
                     raw = response.read(2_000_001)
@@ -182,9 +183,11 @@ class EuropePMC:
                 # Only bibliographic metadata is stored automatically. Article rights vary.
                 text = title + "\n" + str(record.get("authorString", "")) + "\n" + str(record.get("firstPublicationDate", ""))
                 results.append({
+                    "publication_date": record.get("firstPublicationDate"),
                     "url": url, "title": title, "text": text[:100000],
                     "study_id": record.get("doi") if isinstance(record.get("doi"),str) and record['doi'] else url,
                     "license_status": "bibliographic metadata; article rights require review",
+                    "document": {"source_rights": rights_snapshot("europepmc_metadata")},
                     "origin": "europepmc_metadata", "pmcid": record.get("pmcid") if isinstance(record.get("pmcid"),str) and re.fullmatch(r"PMC[0-9]{1,12}",record['pmcid']) else None,
                     "is_open_access": record.get("isOpenAccess") == "Y",
                 })
@@ -219,7 +222,7 @@ class EuropePMC:
                     raise ProviderError('PMC archive did not meet the reuse or identity requirements.',
                                         attempts=attempts) from error
         self.pace_request('europe')
-        url="https://www.ebi.ac.uk/europepmc/webservices/rest/"+pmcid+"/fullTextXML"
+        url = ROUTES["europe_archive"].url(pmcid=pmcid)
         try:
             with self.opener.open(urllib.request.Request(url,headers={"User-Agent":"ARES/0.3"}),timeout=15) as response:
                 raw=response.read(4_000_001)
@@ -229,6 +232,9 @@ class EuropePMC:
             return result
         except Exception as primary:
             attempts.append(fulltext_failure('Europe PMC', primary))
+            if isinstance(primary, ConflictingLicense):
+                raise ProviderError('The article supplied an unsupported or conflicting reuse declaration.',
+                                    attempts=attempts) from primary
             # An independent approved public API, not an arbitrary webpage scraper.
             try:
                 result = self.bioc_document(pmcid, attempts)
@@ -248,8 +254,8 @@ class EuropePMC:
                 raise ProviderError('Full text could not be collected from the available providers.', attempts=attempts) from fallback
 
     def bioc_document(self, pmcid, attempts):
-        request = urllib.request.Request('https://www.ncbi.nlm.nih.gov/research/bionlp/RESTful/pmcoa.cgi/BioC_json/'
-                                         + pmcid + '/unicode', headers={'User-Agent': 'ARES/0.4'})
+        request = urllib.request.Request(ROUTES["ncbi_bioc"].url(pmcid=pmcid),
+                                         headers={'User-Agent': 'ARES/0.4'})
         deadline = time.monotonic() + BIOC_TIMEOUT
         try:
             with self.open_ncbi(request, BIOC_TIMEOUT) as response:
@@ -274,9 +280,9 @@ class EuropePMC:
         return parse_bioc(raw, pmcid)
 
     def pmc_record(self, pmcid):
-        params = urllib.parse.urlencode({'verb': 'GetRecord', 'metadataPrefix': 'pmc',
-                                         'identifier': 'oai:pubmedcentral.nih.gov:' + pmcid[3:]})
-        request = urllib.request.Request('https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?' + params,
+        params = {'verb': 'GetRecord', 'metadataPrefix': 'pmc',
+                  'identifier': 'oai:pubmedcentral.nih.gov:' + pmcid[3:]}
+        request = urllib.request.Request(ROUTES["ncbi_oai"].url(params),
                                          headers={'User-Agent': 'ARES/0.5', 'Accept-Encoding': 'gzip'})
         with self.oai_lock:
             with self.open_ncbi(request, timeout=12) as response:
@@ -292,8 +298,8 @@ class EuropePMC:
         doi = study_identifier(doi)
         if not doi or not DOI.fullmatch(doi) or len(doi) > 250 or ',' in doi:
             return None
-        params = urllib.parse.urlencode({'ids': doi, 'idtype': 'doi', 'format': 'json', 'tool': 'ares'})
-        url = 'https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/?' + params
+        params = {'ids': doi, 'idtype': 'doi', 'format': 'json', 'tool': 'ares'}
+        url = ROUTES["ncbi_id"].url(params)
         try:
             with self.open_ncbi(urllib.request.Request(url, headers={'User-Agent': 'ARES/0.5'}), timeout=8) as response:
                 raw = response.read(65_537)
@@ -340,9 +346,8 @@ class EuropePMC:
 
     def europe_pmc_id(self, doi):
         """Accept a unique, open-access PMCID from an exact DOI metadata query."""
-        params = urllib.parse.urlencode({'query': f'DOI:"{doi}"', 'format': 'json',
-                                         'pageSize': 3, 'resultType': 'lite'})
-        request = urllib.request.Request(ENDPOINT + '?' + params, headers={'User-Agent': 'ARES/0.5'})
+        params = {'query': f'DOI:"{doi}"', 'format': 'json', 'pageSize': 3, 'resultType': 'lite'}
+        request = urllib.request.Request(ROUTES["europe_search"].url(params), headers={'User-Agent': 'ARES/0.5'})
         self.pace_request('europe')
         with self.opener.open(request, timeout=DOI_INDEX_TIMEOUT) as response:
             raw = response.read(65_537)
@@ -369,8 +374,8 @@ class EuropePMC:
         if not records:
             return []
         ids = [r['pmcid'][3:] for r in records]
-        params = urllib.parse.urlencode({'db': 'pmc', 'id': ','.join(ids), 'retmode': 'json'})
-        request = urllib.request.Request('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?' + params,
+        params = {'db': 'pmc', 'id': ','.join(ids), 'retmode': 'json'}
+        request = urllib.request.Request(ROUTES["ncbi_titles"].url(params),
                                          headers={'User-Agent': 'ARES/0.5'})
         try:
             with self.open_ncbi(request, timeout=10) as response:
@@ -384,15 +389,16 @@ class EuropePMC:
                 title = item['title']
                 if str(item['uid']) != uid or not isinstance(title, str) or not title.strip():
                     raise ValueError('Missing or mismatched title')
-                titles.append(dict(record, title=title.strip(), text=title.strip(), origin='ncbi_summary_metadata'))
+                titles.append(dict(record, title=title.strip(), text=title.strip(), origin='ncbi_summary_metadata',
+                                   document={'source_rights': rights_snapshot('ncbi_summary_metadata')}))
             return titles
         except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, ProviderError) as exc:
             raise ProviderError('Literature title search is unavailable') from exc
 
     def ncbi_search(self,query,limit):
-        params=urllib.parse.urlencode({'db':'pmc','term':query+' AND open access[filter]','retmode':'json','retmax':min(limit,10)})
+        params = {'db':'pmc','term':query+' AND open access[filter]','retmode':'json','retmax':min(limit,10)}
         try:
-            request=urllib.request.Request('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?'+params,headers={'User-Agent':'ARES/0.4'})
+            request=urllib.request.Request(ROUTES["ncbi_search"].url(params),headers={'User-Agent':'ARES/0.4'})
             with self.open_ncbi(request,timeout=20) as response:raw=response.read(1_000_001)
             if len(raw)>1_000_000:raise ValueError('Search response over budget')
             identifiers=json.loads(raw)['esearchresult']['idlist']
@@ -400,5 +406,6 @@ class EuropePMC:
             return [{'pmcid':'PMC'+identifier,'is_open_access':True,'title':'Open-access candidate PMC'+identifier,
                      'text':'NCBI PMC search record '+identifier,'url':'https://pmc.ncbi.nlm.nih.gov/articles/PMC'+identifier+'/',
                      'study_id':'PMC'+identifier,'license_status':'Bibliographic identifier; full-text license requires checking',
-                     'origin':'ncbi_metadata'} for identifier in identifiers[:limit] if isinstance(identifier,str) and re.fullmatch(r'\d{1,12}',identifier)]
+                     'origin':'ncbi_metadata', 'document': {'source_rights': rights_snapshot('ncbi_metadata')}}
+                    for identifier in identifiers[:limit] if isinstance(identifier,str) and re.fullmatch(r'\d{1,12}',identifier)]
         except Exception as exc:raise ProviderError('Both metadata search APIs are unavailable') from exc

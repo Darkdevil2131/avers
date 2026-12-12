@@ -136,3 +136,30 @@ def test_daily_count_guard_leaves_matching_observation_eligible_and_ranker_uncha
     result = claim_review.screen([dict(quote=PAIR, label="S1", source_id="s", start_offset=0)], question)
     assert result["attempted"] == 1
     assert result["items"][0]["reason"] == "model_prediction"
+
+
+def test_average_daily_wording_finds_bound_rate_in_body_but_does_not_change_rank_policy():
+    question = "The smartphone measured fewer average daily steps than the pedometer."
+    assert not scope.paired_request(question)
+    assert scope.paired_screen_request(question)
+    assert not scope.preferred(question, PAIR)
+
+    def find(text, section="body"):
+        locations = [dict(section=section, kind="p", start=0, end=len(text))]
+        return scope.body_comparison(question, text, locations)
+
+    assert find(PAIR) == (0, len(PAIR))
+    assert find(PAIR, "abstract") is None
+    assert find("Our 12 smartphone and 13 pedometer participants measured mean steps per day "
+                "and later reported mean steps per day.") is None
+    assert find("In a previous study, " + PAIR) is None
+    assert find("In children, " + PAIR) is None
+    assert find(PAIR + " " + PAIR) is None
+    assert find(PAIR.replace("pedometer", "accelerometer")) is None
+
+
+def test_body_review_holds_unbounded_or_invalid_archive_descriptors():
+    body = {"section": "body", "kind": "p", "start": 0, "end": len(PAIR)}
+    assert scope.body_comparison(QUESTION, PAIR, [body] * 2001) is None
+    assert scope.body_comparison(QUESTION, PAIR, [{**body, "end": len(PAIR)+1}]) is None
+    assert scope.body_comparison(QUESTION, PAIR, [body, body]) == (0, len(PAIR))
