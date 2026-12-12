@@ -110,3 +110,21 @@ archive text for at least one candidate, preserved the original uploaded PDF,
 and exported both stages. All candidates still required independent
 corroboration; the claim remained inconclusive. This was a known-source
 development replay, without autonomous discovery or scientific acceptance.
+
+## Reading a prose column next to a table
+
+On newly ingested text-layer pages, ARES may separate a left-hand prose
+block from an adjacent captioned table when bounded PDF text geometry proves
+every line matches the existing layout text and the two regions do not overlap.
+The offered excerpt retains exact stored-text offsets and supplies original
+line boxes in PDF points from the top-left of the page. Table rows and their
+value text stay intact. Ambiguous layouts, figures, older indexed snapshots
+and OCR pages do not get this reconstruction. Review the original on any
+page flagged for layout inspection.
+
+For supported PDF tables with grouped headings, enter the full column path,
+such as `Walking / MAPE`. For the supported single-subject strength layout,
+use the exact material named in the caption for both scope and row; for
+example, request `Compressive Strength [MPa] / 28 Days`. The result labels
+the caption subject separately from a printed row. These are read-only,
+provenance-checked review candidates, not claim verdicts or automatic edits.

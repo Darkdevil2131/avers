@@ -11,6 +11,7 @@ import threading
 import time
 from pathlib import Path
 
+from .pdf_reading_order import MAX_BBOX_BYTES, could_mix, geometry_pages, separate_prose
 from .pdf_tables import table_candidates as _table_candidates
 
 PDF_MAX_MB = 10
@@ -139,8 +140,8 @@ def _parse(raw, license_status, title, study_id):
         extracted = (directory / 'pages.txt').read_text(encoding='utf-8', errors='replace').split('\f')
         if len(extracted) < page_count:
             raise DocumentError('The PDF did not produce a reliable page map.')
-        chunks, locations, blank_pages = [], [], []
-        start = ocr_pages = 0
+        original, blank_pages = [], []
+        text_total = ocr_pages = 0
         for page, value in enumerate(extracted[:page_count], start=1):
             method = 'text_layer'
             value = value.strip()
@@ -157,14 +158,40 @@ def _parse(raw, license_status, title, study_id):
                 blank_pages.append(page)
                 continue
             value = value.replace('\x00', '\ufffd')
-            end = start + len(value)
-            if end > MAX_TEXT:
+            text_total += len(value) + (2 if original else 0)
+            if text_total > MAX_TEXT:
                 raise DocumentError('Extracted PDF text exceeds 250,000 characters. Split the document.')
-            chunks.append(value)
-            locations.append({'page': page, 'start': start, 'end': end, 'method': method})
-            start = end + 2
-        if not chunks:
+            original.append((page, value, method))
+        if not original:
             raise DocumentError('No readable text was found. Scanned pages use English OCR.')
+        geometry = ()
+        if any(method == 'text_layer' and could_mix(value) for _, value, method in original):
+            try:
+                _command(directory, deadline, 'pdftotext', '-bbox-layout', '-enc', 'UTF-8', 'source.pdf', 'coords.html')
+                with (directory / 'coords.html').open('rb') as coords:
+                    geometry = geometry_pages(coords.read(MAX_BBOX_BYTES + 1), page_count)
+            except (DocumentError, DocumentUnavailable, OSError):
+                # Optional geometry must not fail a previously supported upload.
+                pass
+        chunks, locations, start = [], [], 0
+        for page, value, method in original:
+            reading_order = None
+            if geometry and method == 'text_layer' and could_mix(value):
+                improved, proof = separate_prose(value, geometry[page-1])
+                growth = len(improved)-len(value)
+                if proof and text_total + growth <= MAX_TEXT:
+                    value, reading_order = improved, proof
+                    text_total += growth
+            end = start + len(value)
+            loc = {'page': page, 'start': start, 'end': end, 'method': method}
+            if reading_order:
+                for line in reading_order['lines']:
+                    line['start'] += start
+                    line['end'] += start
+                loc['reading_order'] = reading_order
+            chunks.append(value)
+            locations.append(loc)
+            start = end + 2
     text = '\n\n'.join(chunks)
     tables, tables_bounded = _table_candidates(text, locations)
     if not tables_bounded:
@@ -188,7 +215,7 @@ def _parse(raw, license_status, title, study_id):
             'table_extraction': {
                 'scope': 'Captioned tables with consistently aligned numeric text-layer rows.',
                 'ocr_pages_skipped': ocr_pages,
-                'limitations': 'Candidates require page review; merged cells and scanned tables are unsupported.',
+                'limitations': 'Candidates require page review; only explicit supported heading bands are recognized. Scanned tables are unsupported.',
             },
         },
     }

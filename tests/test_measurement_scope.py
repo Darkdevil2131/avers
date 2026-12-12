@@ -104,3 +104,35 @@ def test_body_lead_binds_exact_unicode_span_and_verified_original():
         report = dict(citations=[citation], retrieval=dict(paired_body_results=[dict(pair, **change)]))
         with pytest.raises(ValueError, match="Archived quote|Paired measurement"):
             replay_markdown(dict(format=FORMAT, report=report, sources={"s": dict(text=text, digest=digest)}))
+
+
+@pytest.mark.parametrize(("wording", "premise"), [
+    ("The iPhone recorded a higher mean daily step count than the pedometer.",
+     "The mean daily step count was measured with an iPhone and a pedometer."),
+    ("The pedometer recorded fewer average steps per day than the iPhone.",
+     "The average steps per day were recorded with the iPhone and pedometer."),
+    ("The mean per-day step count was higher with the iPhone than with the pedometer.",
+     "The mean per-day step count was measured with the iPhone and a pedometer."),
+])
+def test_daily_count_phrases_cannot_score_methods_only_premise(monkeypatch, wording, premise):
+    assert claim_review.topical_overlap(premise, wording)
+    monkeypatch.setattr(claim_review, "load", lambda: pytest.fail("An unmeasured method reached the model"))
+    c = dict(quote=premise, label="S1", source_id="s", start_offset=0)
+    result = claim_review.screen([c], wording)
+    assert result["scope_policy"] == scope.SCREEN_POLICY
+    assert result["attempted"] == 0
+    item, = result["items"]
+    assert item["reason"] == "paired_measurement_review_required"
+
+
+def test_daily_count_guard_leaves_matching_observation_eligible_and_ranker_unchanged(monkeypatch):
+    question = "The smartphone recorded fewer mean daily steps than the pedometer."
+    assert not scope.paired_request(question)  # unchanged ranking contract
+    assert not scope.preferred(question, PAIR)
+    assert scope.screening_hold(question, PAIR) is None
+    assert scope.screening_hold(question, "In a prior study, " + PAIR) == "paired_measurement_review_required"
+    monkeypatch.setattr(claim_review, "load", lambda: object())
+    monkeypatch.setattr(claim_review, "classify", lambda *_args: "possible_support")
+    result = claim_review.screen([dict(quote=PAIR, label="S1", source_id="s", start_offset=0)], question)
+    assert result["attempted"] == 1
+    assert result["items"][0]["reason"] == "model_prediction"

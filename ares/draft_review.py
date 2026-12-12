@@ -124,12 +124,23 @@ def suggest_claims(excerpts, *, quantitative=False):
     return results
 
 
+def _original_regions(location, start, end):
+    geometry = location.get("reading_order") or {}
+    lines = geometry.get("lines") or []
+    if not lines or not lines[0]["start"] <= start < end <= lines[-1]["end"]:
+        return {}
+    boxes = [row["bbox"] for row in lines if row["start"] < end and row["end"] > start]
+    return {"original_regions": {"method": geometry["method"], "units": "PDF points, top-left origin",
+                                 "line_boxes": boxes}} if boxes else {}
+
+
 def recover_excerpt(text, locations, page, start, end):
     """Recover only a bounded contiguous span of the checked page snapshot."""
     location = next((item for item in locations if item["page"] == page), None)
     if (location and location["start"] <= start < end <= location["end"]
             and 8 <= end - start <= MAX_EXCERPT_LENGTH and len(text[start:end].strip()) >= 8):
-        return {"quote": text[start:end], "page": page, "start_offset": start, "end_offset": end}
+        return {"quote": text[start:end], "page": page, "start_offset": start, "end_offset": end,
+                **_original_regions(location, start, end)}
 
 
 def screen_draft_citation(citation, fingerprint):
@@ -188,7 +199,8 @@ def draft_excerpts(text, locations, page=None, *, quantitative=False):
             if len(excerpts) == MAX_EXCERPTS:
                 return excerpts, True
             excerpts.append({"page": location["page"], "method": location["method"],
-                             "start_offset": start + left, "end_offset": start + right, "quote": snippet})
+                             "start_offset": start + left, "end_offset": start + right, "quote": snippet,
+                             **_original_regions(location, start + left, start + right)})
     return excerpts, False
 
 
@@ -208,6 +220,8 @@ def layout_review(text, metadata):
         if re.search(r"\bTable\s+\d+\b", value, re.I) or any(
                 t["page"] == page for t in metadata.get("tables", [])):
             reasons.append("table_or_reference_check_cells")
+        if loc.get("reading_order"):
+            reasons.append("column_prose_recovered_check_original")
         if sum(bool(re.search(r"\S[ \t]{5,}\S", line)) for line in value.splitlines()) >= 3:
             reasons.append("possible_interleaved_columns")
         if reasons:
