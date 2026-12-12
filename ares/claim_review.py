@@ -172,7 +172,7 @@ def screen(citations, claim, stopped=lambda: False, *, selector_policy=LINEAR_PO
             item['reason'] = 'timepoint_review_required'
             continue
         if any(a < finding['end_offset'] and finding['start_offset'] < b
-               for a, b in by_label[finding['citation']].get('abstract_ranges', [])):
+               for a, b in by_label.get(finding['citation'], {}).get('abstract_ranges', [])):
             item['reason'] = 'abstract_review_required'
             continue
         hold = screening_hold(claim, finding['statement'])
