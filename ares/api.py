@@ -936,7 +936,12 @@ def create_app(database: Path, credentials: dict[str, str], *, provider=None, au
             raise HTTPException(409, "Stored PDF integrity check failed") from exc
         result = select_table_cell(text, document, page=page, table=table, scope=scope, row=row, column=column)
         if result is None:
-            payload = {"status": "inconclusive", "reason": "No unique exact table cell matched the requested scope."}
+            location = next((loc for loc in document.get("locations", []) if loc["page"] == page), {})
+            if location.get("method") in {"ocr", "unverified_text"}:
+                payload = {"status": "inconclusive", "reason_code": "parser_uncertain",
+                           "reason": "Page layout is unverified. Check the table in the original PDF."}
+            else:
+                payload = {"status": "inconclusive", "reason": "No unique exact table cell matched the requested scope."}
         else:
             payload = {"source_id": source_id, "source_text_sha256": hashlib.sha256(text.encode()).hexdigest(), **result}
         return JSONResponse(payload, headers={"Cache-Control": "no-store"})
