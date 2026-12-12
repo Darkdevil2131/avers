@@ -13,3 +13,21 @@ For an approved original PMC OAI XML file, run
 The request object requires `pmcid`, `archive_sha256`, exact table `label` and `caption`, literal first-column `row`, ordered `headers` from outer to inner, and `unit`. Check the returned one-based physical XML row and cell, header coordinates, caption, conditions and footnotes against the original. A missing, ambiguous or unreported measurement is inconclusive. This offline check does not validate a PDF layout or feed a verdict.
 
 Quantitative draft suggestions include some negative findings, uncertainty and limitations. Check the packet's page warnings against the uploaded original. OCR, mixed reading order and table structure can still lose claims. Suggestions are editable leads and require independent evidence. Existing revision approval and original preservation rules still apply.
+
+## Body quantity checks
+
+New reviewed-claim reports may include a read-only calculation in the
+existing next steps. The source must be an original-verified XML article.
+A verified paired body lead can show the signed difference of two daily
+means. Selected body findings may show the ascending order of two filter
+wavelengths or the observed minus stated strength at an explicit curing
+age for one named mixture. The age must bind to the local measurement
+clause. No unit conversions, pooling, significance tests or causal
+interpretations are performed.
+
+The stored step records the exact quote, half-open Unicode interval,
+source ID, citation, text digest and original digest. Replay repeats the
+calculation. Ambiguous or unsupported wording can leave no calculation.
+Researchers must check the sample, study conditions, controls and
+uncertainty. Multiple leads may reflect the same data. This feature
+does not change ranked findings, automated stance, approval or scoring.

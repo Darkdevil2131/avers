@@ -246,6 +246,7 @@ class ResearchEngine:
                     pdf_documents = {}
                     archive_locations = {}
                     abstract_ranges = {}
+                    body_paragraphs = {}
                     paired = measurement_scope.paired_screen_request(run["question"])
                     verified_archive_sources = {}
                     verified_domain_sources = set()
@@ -306,6 +307,10 @@ class ResearchEngine:
                                         abstract_ranges[source_id] = [
                                             [loc["start"], loc["end"]] for loc in locations
                                             if str(loc.get("section", "")).lower() == "abstract"]
+                                        if run_selected_claim and len(locations) <= 2000:
+                                            body_paragraphs[source_id] = [
+                                                [loc['start'], loc['end']] for loc in locations
+                                                if loc.get('section') == 'body' and loc.get('kind') == 'p']
                                         if paired and (span := measurement_scope.body_comparison(
                                                 run["question"], original, locations)):
                                             start, end = span
@@ -331,6 +336,10 @@ class ResearchEngine:
                                      if citation["source_trace"]["original_verified"] and passage["origin"] != "ncbi_bioc_fulltext" else [])
                             ranges = [[a, b] for a, b in abstract_ranges.get(source_id, [])
                                       if a < citation["end_offset"] and citation["start_offset"] < b]
+                            paragraphs = [[a, b] for a, b in body_paragraphs.get(source_id, [])
+                                          if a < citation['end_offset'] and citation['start_offset'] < b]
+                            if 0 < len(paragraphs) <= 32:
+                                citation['body_paragraphs'] = paragraphs
                             if ranges:
                                 citation["abstract_ranges"] = ranges
                             if specialist_domain and source_id in verified_domain_sources:
@@ -752,6 +761,9 @@ class ResearchEngine:
                     }
                 if reviewed_claim:
                     report["reviewed_claim"] = reviewed_claim
+                    from . import quantity_review
+                    report["execution"]["quantity_review"] = quantity_review.POLICY
+                    next_steps[:0] = quantity_review.review_steps(report)
                     if screening is not None:
                         report["claim_screen"] = screening
                 lines = ["# Research evidence report", "", run["question"], "",
