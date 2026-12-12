@@ -80,3 +80,39 @@ merged cells, figures and table-free pages may be skipped. A missing match
 is not evidence against the requested value. Existing uploads are not
 rewritten or silently reprocessed. No ranker, assessment or deployment
 behavior changes.
+
+## Archival PDFs with OCR text already embedded
+
+An image-backed scan does not become a dependable table merely because
+`pdftotext` finds words. For new uploads, a bounded Poppler image inventory
+checks for a raster with page-like dimensions. Text remains available at
+exact stored offsets but is marked `ocr` with `ocr_origin: embedded_scan_text`.
+A small image on a normal page does not trigger this classification. When
+the image inventory cannot complete, the stored text is marked
+`unverified_text` and table lookups withhold a value. The existing local OCR
+budget for blank text layers is unchanged. No scan cell is automatically
+reconstructed or used for a verdict.
+
+Two unmodified archival reports were downloaded from NASA NTRS, which
+records public-use permission: [NASA-CR-115707](https://ntrs.nasa.gov/citations/19720021187)
+and [NASA-TM-79730](https://ntrs.nasa.gov/citations/19780014063). In the prior code
+both scoped table pages looked like native text. The new path flags the
+embedded OCR on those pages, supplies an explicit `parser_uncertain` status
+and directs researchers to the original without supplying a numeric value.
+The extracted text hash and the original downloads are unchanged on these
+files. This is an exposed archival development check, not broad scan accuracy
+or validation of automatic OCR table extraction.
+
+Download the two originals as `19720021187.pdf` and `19780014063.pdf`, then run:
+
+```sh
+PYTHONPATH=. ARES_LEXICAL_ONLY=1 ARES_CLAIM_REVIEW=off \
+    python -m scripts.replay_archival_scans /path/to/originals
+```
+
+The replay checks the original hashes, actual API, table abstention and
+outsider denial. It uses a temporary project and does not redistribute the
+scans. Existing stored snapshots are not silently reclassified. This
+conservative test does not detect every scan layout, such as pages tiled with
+individual small images. An image-backed page with genuine overlaid text
+is intentionally directed to visual review rather than presumed exact.

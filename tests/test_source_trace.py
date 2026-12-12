@@ -70,3 +70,17 @@ def test_spider_rechecks_only_one_discovered_doi_at_a_time():
     assert collector.cited_abstract_doi([one, native], [{"citation": "S1"}, {"citation": "S3"}]) is None
     collector.seen.update(["PMC1", "PMC2", "PMC3", "PMC4"])
     assert collector.cited_abstract_doi([one], [{"citation": "S1"}]) is None
+
+
+def test_pmc_alias_is_only_returned_for_an_identity_checked_intact_archive():
+    raw = b"""<article><front><article-meta>
+      <article-id pub-id-type="pmcid">PMC12345</article-id>
+      <permissions><license href="https://creativecommons.org/licenses/by/4.0/"/></permissions>
+      </article-meta></front><body><p>Software fixture.</p></body></article>"""
+    from ares.documents import parse_jats
+    record = parse_jats(raw,'PMC12345')
+    doc = record['document']
+    assert source_trace(record['origin'], record['license_status'], doc)['archive_pmcid'] == 'PMC12345'
+    damaged = {**doc, 'original_sha256': '1'*64}
+    assert 'archive_pmcid' not in source_trace(record['origin'],record['license_status'],damaged)
+    assert 'archive_pmcid' not in source_trace('user_supplied',record['license_status'],doc)

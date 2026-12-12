@@ -17,3 +17,14 @@ test('keeps a model-suggested opposition separate from the reviewed claim', () =
   expect(panel.getByText('Characters 0–27')).toBeTruthy();
   expect(view.getByText(claim.reason)).toBeTruthy();
 });
+
+test('shows linked reviewed aliases without calling other records independent', () => {
+  const claim = {statement:'A fixture statement.', reason:'Recorded reviewers only.', evidence:[],
+    study_dependency_audit:{truncated:false,candidates:[
+      {links:[{kind:'pmc_article',identifier:'PMC12345',evidence_ids:['one','two']}]}
+    ]}};
+  const view = render(<ReviewedClaim claim={claim}/>);
+  expect(view.getByText(/1 linked groups/)).toBeTruthy();
+  expect(view.getByText('PMC12345')).toBeTruthy();
+  expect(view.getByText(/Different identifiers do not prove independence/)).toBeTruthy();
+});

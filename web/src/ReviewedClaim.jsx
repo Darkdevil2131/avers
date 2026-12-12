@@ -6,6 +6,15 @@ export default function ReviewedClaim({claim, screen}) {
     <p><strong>{claim.statement}</strong></p>
     <p>{claim.reason}</p>
     <p>Based on recorded reviewer judgments. Study independence remains unverified.</p>
+    {claim.study_dependency_audit?.truncated &&
+      <p>Study-dependency review limit reached. The combined groups were not calculated.</p>}
+    {claim.study_dependency_audit?.candidates.length > 0 &&
+      <details>
+        <summary>Shared study or archive identifiers ({claim.study_dependency_audit.candidates.length} linked groups)</summary>
+        <p>Review these sources together. Different identifiers do not prove independence.</p>
+        {claim.study_dependency_audit.candidates.flatMap(group => group.links).map(link =>
+          <p key={link.kind + ':' + link.identifier}>{link.kind.replaceAll('_', ' ')} <code>{link.identifier}</code> · {link.evidence_ids.length} reviewed links</p>)}
+      </details>}
     {screen && <section aria-label="Automated claim screening">
       <h4>Automated claim screening</h4>
       <p>Model suggestions for human review. Only recorded reviewer judgments affect the assessment.</p>
