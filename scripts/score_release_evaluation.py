@@ -1,5 +1,6 @@
 """Score locked ARES release records offline; never supply gold to the worker."""
 import argparse
+from collections import Counter
 from datetime import datetime
 import hashlib
 import json
@@ -98,6 +99,10 @@ def summarize(cases):
         "false_contradictions": confusion["support"]["contradiction"] + confusion["insufficient"]["contradiction"],
         "abstentions": sum(confusion[label]["insufficient"] for label in STANCES),
         "failures": sum(confusion[label]["failed"] for label in STANCES),
+        "status_counts": dict(Counter(row["status"] for row in cases)),
+        "first_misses": len(eligible) - first["hits"],
+        "any_misses": len(eligible) - any_match["hits"],
+        "source_failures": sum(row.get("collection_status") == "unavailable" for row in cases),
         "partial_collection": sum(row.get("collection_status") == "partial" for row in cases),
         "unverified_finding_slots": sum(row.get("unverified_finding_slots", 0) for row in cases),
         "thresholds_met": bool(eligible and first["rate"] >= .85 and any_match["rate"] >= .90
@@ -152,10 +157,17 @@ def score(root, snapshots, expected_freeze):
                         if stance_status != "predicted" or prediction not in STANCES:
                             raise ValueError(f"Unknown output stance: {case_id}")
                     spans = output["findings"]
+                    if not isinstance(spans, list):
+                        raise ValueError(f"Findings must be an ordered list: {case_id}")
                     gap = output.get("evidence_gap")
                     explicit_abstention = prediction == "insufficient" and isinstance(gap, str) and gap.strip()
-                    if not spans and not explicit_abstention:
-                        status, prediction = "empty", "failed"
+                    # Unverified slots retain rank, but cannot qualify a prediction.
+                    # A documented evidence gap is distinct from an unavailable source.
+                    if not any(span is not None for span in spans[:k]):
+                        if output.get("collection_status") == "unavailable":
+                            status, prediction = "source_unavailable", "failed"
+                        elif spans or not explicit_abstention:
+                            status, prediction = "empty", "failed"
                     for span in spans[:k]:
                         if span is None:
                             if output.get("prediction_policy") != "unanimous-explicit-screen-v1":

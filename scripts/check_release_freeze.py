@@ -5,7 +5,9 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
-from urllib.parse import urlsplit
+import re
+import unicodedata
+from urllib.parse import unquote, urlsplit
 
 try:
     from .score_release_evaluation import DOMAINS, HASH, MODES, STANCES, digest, locked_rows, timestamp, verify_span
@@ -25,10 +27,49 @@ def identifier(value):
 
 def study_key(value):
     value = identifier(value)
-    for prefix in ("https://doi.org/", "https://dx.doi.org/", "doi:"):
+    for prefix in ("https://doi.org/", "https://dx.doi.org/", "http://doi.org/", "http://dx.doi.org/", "doi:"):
         if value.startswith(prefix):
             return identifier(value[len(prefix):].strip())
     return value
+
+
+WORKER_FIELDS = {"case_id", "claim", "question", "domain", "run_mode", "allowed_context",
+                 "fingerprint", "corpus_sha256"}
+FINGERPRINT_FIELDS = {"subject", "variable", "units", "population_or_material", "conditions",
+                      "study_design", "outcome", "measurement", "timeframe"}
+PUBLICATION_ID = re.compile(r"(?<!\d)10\.\d{4,9}/\S+|\bpmc\s*\d+\b|\bpmid\s*:?\s*\d+\b")
+
+
+def normalized(value):
+    return " ".join(unicodedata.normalize("NFKC", unquote(value)).casefold().split())
+
+
+def worker_input_errors(case, spans):
+    """Check the complete input envelope, even for discovery cases with no gold spans."""
+    fields = case.keys() - {"fingerprint"}
+    fingerprint = case.get("fingerprint", {})
+    if (not fields <= WORKER_FIELDS or not isinstance(fingerprint, dict)
+            or not fingerprint.keys() <= FINGERPRINT_FIELDS
+            or any(not isinstance(case[k], str) for k in fields)
+            or any(not isinstance(value, str) for value in fingerprint.values())):
+        yield "unexpected_worker_input"
+        return
+    if case["run_mode"] != "discovery":
+        return
+    values = [normalized(case[k]) for k in fields] + [normalized(v) for v in fingerprint.values()]
+    studies = {normalized(study_key(span["canonical_study_id"])) for span in spans}
+    identifiers = {study for study in studies if study.startswith(("10.", "pmc"))}
+    identifiers.update(normalized(span["source_url"]) for span in spans)
+    if (any(PUBLICATION_ID.search(value) for value in values)
+            or any(key in value for key in identifiers for value in values)):
+        yield "discovery_contains_gold_identifier"
+    # Catch copied passages without rejecting ordinary shared terms or a numeric cell.
+    # Short quotations, paraphrases and indirect hints still need curator inspection.
+    for span in spans:
+        quote = normalized(span["quote"])
+        if len(quote.split()) >= 4 and any(quote in value for value in values):
+            yield "discovery_contains_gold_quote"
+            break
 
 
 def evidence_keys(span):
@@ -117,7 +158,7 @@ def examine(root, snapshots, archives, expected_freeze):
             failures.append({"case_id": case_id, "reason": "empty_claim"})
         if mode == "discovery" and (case.get("corpus_sha256") or case.get("target_study_ids")):
             failures.append({"case_id": case_id, "reason": "discovery_input_contains_target_or_corpus"})
-        if mode == "provided_corpus" and not HASH.fullmatch(case.get("corpus_sha256", "")):
+        if mode == "provided_corpus" and not HASH.fullmatch(str(case.get("corpus_sha256", ""))):
             failures.append({"case_id": case_id, "reason": "missing_provided_corpus_digest"})
         review_ids = annotation["reviewer_ids"]
         adjudication = identifier(annotation["adjudication_id"])
@@ -142,12 +183,6 @@ def examine(root, snapshots, archives, expected_freeze):
         current = {("observation", cluster)}
         for span in spans:
             verify_span(span, snapshots, cache, quote_required=True)
-            if mode == "discovery":
-                study = study_key(span["canonical_study_id"])
-                if (study.startswith("10.") or study.startswith("pmc")) and any(
-                    isinstance(case.get(key), str) and study in case[key].casefold()
-                    for key in ("claim", "question", "allowed_context")):
-                    failures.append({"case_id": case_id, "reason": "discovery_contains_gold_identifier"})
             verify_archive(span, archives, checked_archives)
             url = urlsplit(span["source_url"])
             require(url.scheme == "https" and url.hostname and not url.username and not url.password,
@@ -156,6 +191,8 @@ def examine(root, snapshots, archives, expected_freeze):
             if span["reuse_status"] != "open_reuse":
                 failures.append({"case_id": case_id, "reason": "snapshot_has_no_open_reuse_declaration"})
             current.update(evidence_keys(span))
+        for reason in worker_input_errors(case, spans):
+            failures.append({"case_id": case_id, "reason": reason})
         leaked = sorted({kind for kind, _ in current & forbidden})
         if leaked:
             failures.append({"case_id": case_id, "reason": "development_overlap", "matched_on": leaked})
