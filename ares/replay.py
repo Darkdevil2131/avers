@@ -132,6 +132,12 @@ def replay_markdown(bundle):
         expected = compare_evidence(report['findings'], report['citations'], report['question'])
         if report['evidence_comparison'] != expected:
             raise ValueError('Archived comparison does not match the verified findings.')
+    from . import quantity_review
+    policy = (report.get('execution') or {}).get('quantity_review')
+    recorded = [step for step in report.get('evidence_next_steps', []) if step.get('code') == quantity_review.POLICY]
+    if policy or recorded:
+        if policy != quantity_review.POLICY or recorded != quantity_review.review_steps(report):
+            raise ValueError('Archived quantity checks do not reproduce from the original spans.')
     return export_markdown(bundle['saved_markdown'], report, [])
 
 
